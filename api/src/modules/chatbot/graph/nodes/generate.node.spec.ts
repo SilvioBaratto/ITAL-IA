@@ -39,9 +39,27 @@ describe('createGenerateNode', () => {
     const runnable = { invoke: jest.fn().mockResolvedValue(fakeRagAnswer()) };
     const node = createGenerateNode(runnable as any);
 
-    const result = await node(fakeState({ question: 'q' }));
+    const result = await node(fakeState({ question: 'cosa vedere a Trieste?' }));
 
     expect(result.answer).toEqual(fakeRagAnswer());
-    expect(runnable.invoke).toHaveBeenCalled();
+    const [messages] = runnable.invoke.mock.calls[0];
+    expect(JSON.stringify(messages)).toContain('cosa vedere a Trieste?');
+  });
+
+  it('passes the RunnableConfig through to invoke so an abort signal propagates', async () => {
+    const runnable = { invoke: jest.fn().mockResolvedValue(fakeRagAnswer()) };
+    const node = createGenerateNode(runnable as any);
+    const config = { signal: new AbortController().signal };
+
+    await node(fakeState({}), config as any);
+
+    expect(runnable.invoke).toHaveBeenCalledWith(expect.anything(), config);
+  });
+
+  it('propagates a runnable failure instead of swallowing it', async () => {
+    const runnable = { invoke: jest.fn().mockRejectedValue(new Error('generation failed')) };
+    const node = createGenerateNode(runnable as any);
+
+    await expect(node(fakeState({}))).rejects.toThrow('generation failed');
   });
 });

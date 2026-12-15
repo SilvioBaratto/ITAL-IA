@@ -3,7 +3,7 @@ import { StateGraph, START, END } from '@langchain/langgraph';
 import type { ChatOpenAI } from '@langchain/openai';
 import { CHAT_MODEL } from '../../llm/llm.tokens';
 import { QdrantService } from '../../qdrant/qdrant.service';
-import { ChatGraphState } from './chat-graph.state';
+import { CHAT_GRAPH_NODES, ChatGraphState } from './chat-graph.state';
 import { QueryClassificationSchema } from './schemas/query-classification.schema';
 import { RagAnswerLlmSchema, type RagAnswerLlm } from './schemas/rag-answer.schema';
 import { createClassifyNode } from './nodes/classify.node';
@@ -41,6 +41,15 @@ export type ChatGraphEvent =
   | { kind: 'answer'; answer: RagAnswerLlm };
 
 /**
+ * Shared `withStructuredOutput` options for both runnables. `method:
+ * 'jsonSchema'` is load-bearing, not stylistic: Task 1's streaming spike
+ * found that it is the only method that streams token-level text inside a
+ * LangGraph node — the default risks resolving to function-calling
+ * internally, which does not.
+ */
+const STRUCTURED_OUTPUT_OPTIONS = { method: 'jsonSchema', strict: true } as const;
+
+/**
  * Assembles and drives the chat LangGraph — classify, then retrieve (with a
  * relaxed-retrieval retry when the filtered search starves), then generate —
  * surfacing the `generate` node's structured answer as it streams.
@@ -75,25 +84,23 @@ export class ChatGraphService {
   private static buildGraph(chatModel: ChatOpenAI, qdrant: QdrantService, logger: Logger) {
     const classifierRunnable = chatModel.withStructuredOutput(QueryClassificationSchema, {
       name: 'query_classification',
-      method: 'jsonSchema',
-      strict: true,
+      ...STRUCTURED_OUTPUT_OPTIONS,
     });
     const ragAnswerRunnable = chatModel.withStructuredOutput(RagAnswerLlmSchema, {
       name: 'rich_chat_response',
-      method: 'jsonSchema',
-      strict: true,
+      ...STRUCTURED_OUTPUT_OPTIONS,
     });
 
     return new StateGraph(ChatGraphState)
-      .addNode('classify', createClassifyNode(classifierRunnable, logger))
-      .addNode('retrieve', createRetrieveNode(qdrant))
-      .addNode('retrieve_relaxed', createRetrieveRelaxedNode(qdrant))
-      .addNode('generate', createGenerateNode(ragAnswerRunnable))
-      .addEdge(START, 'classify')
-      .addEdge('classify', 'retrieve')
-      .addConditionalEdges('retrieve', shouldRelax)
-      .addEdge('retrieve_relaxed', 'generate')
-      .addEdge('generate', END)
+      .addNode(CHAT_GRAPH_NODES.CLASSIFY, createClassifyNode(classifierRunnable, logger))
+      .addNode(CHAT_GRAPH_NODES.RETRIEVE, createRetrieveNode(qdrant))
+      .addNode(CHAT_GRAPH_NODES.RETRIEVE_RELAXED, createRetrieveRelaxedNode(qdrant))
+      .addNode(CHAT_GRAPH_NODES.GENERATE, createGenerateNode(ragAnswerRunnable))
+      .addEdge(START, CHAT_GRAPH_NODES.CLASSIFY)
+      .addEdge(CHAT_GRAPH_NODES.CLASSIFY, CHAT_GRAPH_NODES.RETRIEVE)
+      .addConditionalEdges(CHAT_GRAPH_NODES.RETRIEVE, shouldRelax)
+      .addEdge(CHAT_GRAPH_NODES.RETRIEVE_RELAXED, CHAT_GRAPH_NODES.GENERATE)
+      .addEdge(CHAT_GRAPH_NODES.GENERATE, END)
       .compile();
   }
 
@@ -122,12 +129,15 @@ export class ChatGraphService {
     for await (const streamEvent of graphStream) {
       if (streamEvent[0] === 'messages') {
         const [chunk, metadata] = streamEvent[1];
-        if (metadata.langgraph_node !== 'generate') {
+        if (metadata.langgraph_node !== CHAT_GRAPH_NODES.GENERATE) {
           continue;
         }
         yield* assembler.push(chunk.text);
-      } else if (streamEvent[1].generate?.answer) {
-        yield { kind: 'answer', answer: streamEvent[1].generate.answer };
+      } else {
+        const generateUpdate = streamEvent[1][CHAT_GRAPH_NODES.GENERATE];
+        if (generateUpdate?.answer) {
+          yield { kind: 'answer', answer: generateUpdate.answer };
+        }
       }
     }
   }

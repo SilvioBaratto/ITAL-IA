@@ -34,3 +34,17 @@ export const ChatGraphState = Annotation.Root({
 });
 
 export type ChatGraphStateType = typeof ChatGraphState.State;
+
+/**
+ * Names of the chat graph's nodes, shared between `ChatGraphService`'s
+ * `addNode` calls, its streamed-event filter (matched against
+ * `messages`-mode metadata) and `shouldRelax`'s conditional-edge return
+ * value. A single source avoids a silently broken stream if one of these
+ * literals is ever renamed in only one of those three places.
+ */
+export const CHAT_GRAPH_NODES = {
+  CLASSIFY: 'classify',
+  RETRIEVE: 'retrieve',
+  RETRIEVE_RELAXED: 'retrieve_relaxed',
+  GENERATE: 'generate',
+} as const;

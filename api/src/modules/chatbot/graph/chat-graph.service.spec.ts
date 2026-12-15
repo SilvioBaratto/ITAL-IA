@@ -21,19 +21,12 @@ interface ScriptedCallOptions extends BaseChatModelCallOptions {
  * Fake `ChatOpenAI`-shaped chat model for exercising `ChatGraphService`
  * without the real OpenAI client.
  *
- * `@langchain/core`'s own `FakeListChatModel` was tried first (per Task 8's
- * brief) and its `withStructuredOutput()` does avoid the base class's
- * `strict`-option throw, and does stream token-by-token through a LangGraph
- * `messages` streamMode run — both confirmed against the real package here.
- * It was dropped anyway because its response rotation is a single counter
- * shared by every call into the model, and `ChatGraphService` deliberately
- * builds two runnables (classify, generate) off of one shared model
- * instance, just like production does off of one `ChatOpenAI`. With a
- * single shared counter, a classify call and a generate call racing inside
- * `Promise.all` could consume each other's queue slots and get a classify
- * call a RagAnswerLlm-shaped script (or vice versa), corrupting the graph
- * run in a way that has nothing to do with the concurrency behavior this
- * test is actually pinning.
+ * `ChatGraphService` builds two runnables (classify, generate) off one
+ * shared model instance, exactly like production does off one `ChatOpenAI`.
+ * A fake with a single shared response counter would let a concurrent
+ * classify call and generate call race for each other's queue slot and get
+ * the wrong shape of scripted answer, corrupting the run in a way that has
+ * nothing to do with the concurrency behavior this test actually pins.
  *
  * This fake instead routes `withStructuredOutput`'s `config.name` to an
  * independent response queue per name, and threads the chosen response
@@ -194,9 +187,14 @@ describe('ChatGraphService', () => {
 
     // Which call draws which scripted slot is a race (both read the fake
     // model's shared, per-name queue), so only their mutual distinctness is
-    // pinned here, not which specific script either one lands on.
+    // pinned here, not which specific script either one lands on. The real
+    // point of this test: each stream's own streamed text must match its
+    // own resolved answer, not the other call's — that is what a shared
+    // (rather than per-call) assembler would break.
     expect(textA).not.toBe(textB);
     expect(resolvedAnswerA).not.toEqual(resolvedAnswerB);
+    expect(textA).toBe(resolvedAnswerA?.text);
+    expect(textB).toBe(resolvedAnswerB?.text);
     expect([answerA, answerB]).toContainEqual(resolvedAnswerA);
     expect([answerA, answerB]).toContainEqual(resolvedAnswerB);
   });
