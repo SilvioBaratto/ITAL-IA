@@ -5,7 +5,12 @@ import {
 import { AIMessage, AIMessageChunk, type BaseMessage } from '@langchain/core/messages';
 import { ChatGenerationChunk, type ChatResult } from '@langchain/core/outputs';
 import { RunnableLambda, type RunnableConfig } from '@langchain/core/runnables';
-import { ChatGraphService, type ChatGraphEvent, type ChatGraphInput } from './chat-graph.service';
+import {
+  ChatGraphService,
+  STRUCTURED_OUTPUT_NAMES,
+  type ChatGraphEvent,
+  type ChatGraphInput,
+} from './chat-graph.service';
 import type { RagAnswerLlm } from './schemas/rag-answer.schema';
 
 /**
@@ -100,10 +105,10 @@ function buildFakeStructuredChatModel(responses: {
   answers?: RagAnswerLlm[];
 }): ScriptedStructuredChatModel {
   return new ScriptedStructuredChatModel({
-    query_classification: (responses.classification ?? [{ categories: [], comune: null }]).map(
-      (classification) => JSON.stringify(classification),
-    ),
-    rich_chat_response: (responses.answers ?? [fakeRagAnswer()]).map((answer) =>
+    [STRUCTURED_OUTPUT_NAMES.CLASSIFICATION]: (
+      responses.classification ?? [{ categories: [], comune: null }]
+    ).map((classification) => JSON.stringify(classification)),
+    [STRUCTURED_OUTPUT_NAMES.RAG_ANSWER]: (responses.answers ?? [fakeRagAnswer()]).map((answer) =>
       JSON.stringify(answer),
     ),
   });
@@ -197,5 +202,27 @@ describe('ChatGraphService', () => {
     expect(textB).toBe(resolvedAnswerB?.text);
     expect([answerA, answerB]).toContainEqual(resolvedAnswerA);
     expect([answerA, answerB]).toContainEqual(resolvedAnswerB);
+  });
+
+  it('retries retrieval relaxed when the filtered search starves, then still answers', async () => {
+    const answer = fakeRagAnswer({ text: 'Ecco alcuni posti nella zona.' });
+    const fakeModel = buildFakeStructuredChatModel({
+      classification: [{ categories: ['RESTAURANT'], comune: null }],
+      answers: [answer],
+    });
+    const search = jest
+      .fn()
+      .mockResolvedValueOnce([]) // filtered attempt: no chunks, triggers the relaxed retry
+      .mockResolvedValueOnce([{ score: 1, payload: {} }]); // relaxed attempt: region-only, finds something
+    const qdrant = { search };
+    const service = new ChatGraphService(fakeModel as any, qdrant as any);
+
+    const events = await collect(service.stream(fakeInput()));
+
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search.mock.calls[0][3]).toEqual(['RESTAURANT']);
+    expect(search.mock.calls[1][3]).toBeUndefined();
+    expect(search.mock.calls[1][4]).toBeUndefined();
+    expect(events.at(-1)).toEqual({ kind: 'answer', answer });
   });
 });

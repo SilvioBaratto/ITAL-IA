@@ -42,12 +42,21 @@ export type ChatGraphEvent =
 
 /**
  * Shared `withStructuredOutput` options for both runnables. `method:
- * 'jsonSchema'` is load-bearing, not stylistic: Task 1's streaming spike
- * found that it is the only method that streams token-level text inside a
- * LangGraph node — the default risks resolving to function-calling
- * internally, which does not.
+ * 'jsonSchema'` is load-bearing, not stylistic: it is the only method
+ * confirmed to stream token-level text inside a LangGraph node — the
+ * default risks resolving to function-calling internally, which does not.
  */
 const STRUCTURED_OUTPUT_OPTIONS = { method: 'jsonSchema', strict: true } as const;
+
+/**
+ * Names passed to `withStructuredOutput`, shared with the test fakes that
+ * route a scripted response by this same string, so production and tests
+ * can't silently drift apart.
+ */
+export const STRUCTURED_OUTPUT_NAMES = {
+  CLASSIFICATION: 'query_classification',
+  RAG_ANSWER: 'rich_chat_response',
+} as const;
 
 /**
  * Assembles and drives the chat LangGraph — classify, then retrieve (with a
@@ -83,11 +92,11 @@ export class ChatGraphService {
    */
   private static buildGraph(chatModel: ChatOpenAI, qdrant: QdrantService, logger: Logger) {
     const classifierRunnable = chatModel.withStructuredOutput(QueryClassificationSchema, {
-      name: 'query_classification',
+      name: STRUCTURED_OUTPUT_NAMES.CLASSIFICATION,
       ...STRUCTURED_OUTPUT_OPTIONS,
     });
     const ragAnswerRunnable = chatModel.withStructuredOutput(RagAnswerLlmSchema, {
-      name: 'rich_chat_response',
+      name: STRUCTURED_OUTPUT_NAMES.RAG_ANSWER,
       ...STRUCTURED_OUTPUT_OPTIONS,
     });
 
