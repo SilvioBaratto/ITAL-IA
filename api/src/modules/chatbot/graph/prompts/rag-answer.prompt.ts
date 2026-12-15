@@ -1,0 +1,130 @@
+import type { BaseMessageLike } from '@langchain/core/messages';
+import type { ChatGraphStateType } from '../chat-graph.state';
+
+/**
+ * Slice of {@link ChatGraphStateType} consumed by {@link buildRagAnswerMessages}.
+ * `trip_context` from the retired BAML prompt has no replacement here: it was
+ * never populated in production, so it is dropped rather than re-wired.
+ */
+export type RagAnswerPromptInput = Pick<
+  ChatGraphStateType,
+  | 'question'
+  | 'chunks'
+  | 'conversationHistory'
+  | 'userLocation'
+  | 'requestDatetime'
+  | 'regionDisplay'
+  | 'relaxed'
+>;
+
+// Appended verbatim when retrieval widened past the user's requested
+// category/comune filter, so the model can caveat an answer built on
+// looser context instead of presenting it as an exact match.
+const RELAXED_CONTEXT_NOTE =
+  'Nota: i risultati sopra non corrispondono esattamente al filtro richiesto (categoria o comune) e sono forniti come contesto generale della zona più vicino disponibile. Se rilevante, segnalalo nella risposta.';
+
+function buildInstructionsBlock(regionDisplay: string, requestDatetime: string): string {
+  return `**Data e ora richiesta:** ${requestDatetime}
+
+Sei un esperto assistente per la regione ${regionDisplay}, Italia. Rispondi SEMPRE in italiano.
+
+## Istruzioni
+1. Usa i chunk di contesto forniti per rispondere alla domanda dell'utente.
+2. Se trovi image_urls nei metadati, includile nel campo "images" con alt text descrittivo IN ITALIANO.
+3. Se trovi links nei metadati (formato JSON), includili nel campo "links" traducendo il testo dell'ancora in italiano.
+4. Per ogni indirizzo fisico trovato nei metadati, genera un link Google Maps nel campo "map_links" con formato: https://www.google.com/maps/search/?api=1&query=INDIRIZZO,+${regionDisplay}+Italia (codifica URL l'indirizzo).
+5. Se trovi informazioni su prezzi, orari, confronti o dati tabulari, strutturali come "tables".
+6. Cita le fonti nel campo "sources" usando page_title e source_url dai chunk.
+7. NON inventare URL, immagini o indirizzi che non siano presenti nel contesto.
+8. Se non ci sono chunk di contesto rilevanti, rispondi con le tue conoscenze generali in italiano, lasciando vuoti i campi images, links, map_links, tables e sources.
+9. Il campo "text" deve contenere la risposta principale in markdown italiano.
+10. Quando l'utente chiede del suo piano, programma, prenotazioni o attività, usa i dati dell'itinerario personale forniti qui sotto, se presenti.
+11. Per i luoghi nell'itinerario che hanno un indirizzo, genera link Google Maps nel campo "map_links".
+12. Per ogni ristorante, museo, evento, cantina, esperienza o luogo citato nella risposta, inserisci una voce in "item_categories" con il nome e la categoria appropriata (RESTAURANT, MUSEUM, EVENT, WINE, EXPERIENCE o PLACE).
+13. La richiesta è stata effettuata il: ${requestDatetime}. Usa questa informazione per contestualizzare la risposta (es. suggerire attività adatte al periodo del giorno, verificare se un luogo è aperto in base agli orari, considerare la stagione).
+14. Se è fornita la posizione dell'utente (nome del comune), usala per: dare priorità ai luoghi più vicini, menzionare la zona dell'utente naturalmente, suggerire percorsi sensati. Usa frasi come "da [località utente]", "nella tua zona", "vicino a te".`;
+}
+
+function renderChunksBlock(
+  chunks: RagAnswerPromptInput['chunks'],
+  regionDisplay: string,
+): string {
+  if (chunks.length === 0) {
+    return '';
+  }
+
+  const renderedChunks = chunks
+    .map((chunk) => {
+      const lines = [
+        '---',
+        `**Fonte:** ${chunk.payload.page_title} > ${chunk.payload.section_title}`,
+        `**URL:** ${chunk.payload.source_url}`,
+        `**Rilevanza:** ${chunk.score}`,
+        `**Testo:** ${chunk.payload.text}`,
+      ];
+      if (chunk.payload.image_urls.length > 0) {
+        lines.push(`**Immagini:** ${chunk.payload.image_urls.join(',')}`);
+      }
+      if (chunk.payload.links.length > 0) {
+        lines.push(`**Link:** ${JSON.stringify(chunk.payload.links)}`);
+      }
+      if (chunk.payload.addresses.length > 0) {
+        lines.push(`**Indirizzi:** ${chunk.payload.addresses.join(', ')}`);
+      }
+      if (chunk.payload.opening_hours) {
+        lines.push(`**Orari:** ${chunk.payload.opening_hours}`);
+      }
+      if (chunk.payload.prices) {
+        lines.push(`**Prezzi:** ${chunk.payload.prices}`);
+      }
+      return lines.join('\n');
+    })
+    .join('\n');
+
+  return `## Contesto recuperato dalla Knowledge Base di ${regionDisplay}:
+${renderedChunks}
+---`;
+}
+
+function renderUserLocationBlock(userLocation: string | null): string {
+  if (!userLocation) {
+    return '';
+  }
+  return `## Posizione attuale dell'utente:
+${userLocation}
+Usa questa posizione per personalizzare la risposta: menziona la vicinanza a luoghi rilevanti, suggerisci percorsi dalla posizione dell'utente, e prioritizza risultati nella zona.`;
+}
+
+function renderConversationHistoryBlock(conversationHistory: string[]): string {
+  if (conversationHistory.length === 0) {
+    return '';
+  }
+  return `## Conversazione precedente:
+${conversationHistory.join('\n')}`;
+}
+
+function buildRagAnswerSystemPrompt(input: RagAnswerPromptInput): string {
+  const sections = [
+    buildInstructionsBlock(input.regionDisplay, input.requestDatetime),
+    renderChunksBlock(input.chunks, input.regionDisplay),
+    renderUserLocationBlock(input.userLocation),
+    renderConversationHistoryBlock(input.conversationHistory),
+  ].filter((section) => section.length > 0);
+
+  const systemPrompt = sections.join('\n\n');
+
+  return input.relaxed ? `${systemPrompt}\n\n${RELAXED_CONTEXT_NOTE}` : systemPrompt;
+}
+
+/**
+ * Builds the chat messages for the RAG-answer LLM call: a system message
+ * carrying the answering instructions plus the retrieved context, user
+ * location and conversation history (each omitted when absent), followed by
+ * a user message with the bare question.
+ */
+export function buildRagAnswerMessages(state: RagAnswerPromptInput): BaseMessageLike[] {
+  return [
+    ['system', buildRagAnswerSystemPrompt(state)],
+    ['user', state.question],
+  ];
+}
