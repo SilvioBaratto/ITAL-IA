@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Res, Request } from '@nestjs/common';
+import { Controller, Post, Get, Body, Res, Request, Logger } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Response } from 'express';
 import { ChatbotService } from './chatbot.service';
@@ -9,6 +9,8 @@ import { Public } from '../../common/decorators/public.decorator';
 @ApiBearerAuth()
 @Controller('chat')
 export class ChatbotController {
+  private readonly logger = new Logger(ChatbotController.name);
+
   constructor(private readonly chatbotService: ChatbotService) {}
 
   @Post('stream')
@@ -43,6 +45,7 @@ export class ChatbotController {
         res.write(`data: ${JSON.stringify(chunk)}\n\n`);
       }
     } catch (error) {
+      this.logger.error(`SSE write/serialize error: ${error}`);
       if (!isClosed()) {
         res.write(
           `data: ${JSON.stringify({ type: 'error', data: { text: 'Error generating response' }, done: true })}\n\n`,

@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ChatRequestDto, StreamChunkDto } from './dto/chat.dto';
-import { ChatGraphService, type ChatGraphInput } from './graph/chat-graph.service';
+import {
+  ChatGraphService,
+  type ChatGraphInput,
+  type ChatGraphEvent,
+} from './graph/chat-graph.service';
 
 /**
  * Slug → display name for the 20 Italian regions. Kept inline rather than
@@ -108,46 +112,15 @@ export class ChatbotService {
 
   async *streamChat(
     request: ChatRequestDto,
-    // Unused now that trip-context lookup (its only consumer, retired with
-    // BAML) is gone. Kept so the controller's call site and any future
-    // per-user personalization don't need a signature change.
+    // No current consumer. Kept so the controller's call site doesn't need
+    // a signature change if per-user personalization is added later.
     userId?: string,
     signal?: AbortSignal,
   ): AsyncGenerator<StreamChunkDto> {
     try {
-      // Normalize region up front so slug (for Qdrant) and display name
-      // (for LLM prompts) come from a single source of truth.
-      const regionSlug = toRegionSlug(request.region);
-      const regionDisplay = regionDisplayName(regionSlug);
-
-      const userLocationStr = request.comune_name
-        ? `L'utente si trova a ${request.comune_name}`
-        : request.user_location
-          ? `Lat ${request.user_location.latitude.toFixed(5)}, Lon ${request.user_location.longitude.toFixed(5)} (precisione: ~${Math.round(request.user_location.accuracy)}m)`
-          : null;
-
-      const input: ChatGraphInput = {
-        question: request.user_question,
-        regionSlug,
-        regionDisplay,
-        requestDatetime: buildRequestDatetime(),
-        conversationHistory: request.conversation_history?.messages ?? [],
-        userLocation: userLocationStr,
-        requestComune: request.comune_name ?? null,
-      };
-
+      const input = buildGraphInput(request);
       for await (const event of this.chatGraph.stream(input, signal)) {
-        if (event.kind === 'text') {
-          yield { type: 'partial', data: { text: event.text }, done: false };
-        } else if (event.kind === 'field') {
-          yield {
-            type: 'partial',
-            data: { [event.field]: event.value } as StreamChunkDto['data'],
-            done: false,
-          };
-        } else {
-          yield { type: 'complete', data: event.answer, done: true };
-        }
+        yield toStreamChunk(event);
       }
     } catch (error) {
       this.logger.error(`Stream chat error: ${error}`);
@@ -160,4 +133,46 @@ export class ChatbotService {
       };
     }
   }
+}
+
+/**
+ * Builds the graph's input from a chat request: resolves the region slug
+ * (for Qdrant) and display name (for LLM prompts) from a single source of
+ * truth, and renders the user's location, if any, into the Italian
+ * sentence the RAG-answer prompt expects.
+ */
+function buildGraphInput(request: ChatRequestDto): ChatGraphInput {
+  const regionSlug = toRegionSlug(request.region);
+  const regionDisplay = regionDisplayName(regionSlug);
+
+  const userLocationStr = request.comune_name
+    ? `L'utente si trova a ${request.comune_name}`
+    : request.user_location
+      ? `Lat ${request.user_location.latitude.toFixed(5)}, Lon ${request.user_location.longitude.toFixed(5)} (precisione: ~${Math.round(request.user_location.accuracy)}m)`
+      : null;
+
+  return {
+    question: request.user_question,
+    regionSlug,
+    regionDisplay,
+    requestDatetime: buildRequestDatetime(),
+    conversationHistory: request.conversation_history?.messages ?? [],
+    userLocation: userLocationStr,
+    requestComune: request.comune_name ?? null,
+  };
+}
+
+/** Maps one `ChatGraphEvent` to the SSE chunk shape the controller writes. */
+function toStreamChunk(event: ChatGraphEvent): StreamChunkDto {
+  if (event.kind === 'text') {
+    return { type: 'partial', data: { text: event.text }, done: false };
+  }
+  if (event.kind === 'field') {
+    return {
+      type: 'partial',
+      data: { [event.field]: event.value } as StreamChunkDto['data'],
+      done: false,
+    };
+  }
+  return { type: 'complete', data: event.answer, done: true };
 }
