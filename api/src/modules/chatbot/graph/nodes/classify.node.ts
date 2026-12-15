@@ -27,8 +27,8 @@ const CLASSIFIER_HISTORY_TURNS = 6;
  * @param logger - Logger used to record classification failures.
  * @returns A LangGraph node function. On a classifier failure it logs a
  *   warning and resolves to an unfiltered classification rather than
- *   throwing, so a transient LLM error narrows retrieval instead of
- *   aborting the whole chat turn.
+ *   throwing, so a transient LLM error only widens retrieval to the whole
+ *   region instead of aborting the whole chat turn.
  */
 export function createClassifyNode(
   classifierRunnable: Runnable<BaseMessageLike[], QueryClassification>,
