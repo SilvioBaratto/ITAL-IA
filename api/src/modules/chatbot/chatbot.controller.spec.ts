@@ -112,6 +112,50 @@ describe('ChatbotController', () => {
         expect.any(AbortSignal),
       );
     });
+
+    it('aborts the in-flight stream signal when the client closes the connection', async () => {
+      async function* empty() { /* no chunks */ }
+      mockChatbotService.streamChat.mockReturnValue(empty());
+      const res = mockRes();
+
+      const pending = controller.streamChat({} as any, res as any, { user: { id: 'u1' } });
+
+      const closeHandler = res.on.mock.calls.find(([event]) => event === 'close')?.[1];
+      expect(closeHandler).toBeDefined();
+      const [, , signal] = mockChatbotService.streamChat.mock.calls[0];
+      expect(signal.aborted).toBe(false);
+
+      closeHandler();
+      expect(signal.aborted).toBe(true);
+
+      await pending;
+    });
+
+    it('stops writing chunks and does not call res.end() when the response is already closed (writableEnded)', async () => {
+      const chunk = { type: 'partial', data: { text: 'hi' }, done: false };
+      async function* withChunk() { yield chunk; }
+      mockChatbotService.streamChat.mockReturnValue(withChunk());
+      const res = mockRes();
+      res.writableEnded = true;
+
+      await controller.streamChat({} as any, res as any, { user: { id: 'u1' } });
+
+      expect(res.write).not.toHaveBeenCalled();
+      expect(res.end).not.toHaveBeenCalled();
+    });
+
+    it('does not write an error chunk or call res.end() when the response is already destroyed and the service throws', async () => {
+      mockChatbotService.streamChat.mockImplementation(() => {
+        throw new Error('Service failure');
+      });
+      const res = mockRes();
+      res.destroyed = true;
+
+      await controller.streamChat({} as any, res as any, { user: { id: 'u1' } });
+
+      expect(res.write).not.toHaveBeenCalled();
+      expect(res.end).not.toHaveBeenCalled();
+    });
   });
 
   describe('health', () => {

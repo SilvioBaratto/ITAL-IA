@@ -29,25 +29,27 @@ export class ChatbotController {
     const abortController = new AbortController();
     res.on('close', () => abortController.abort());
 
+    // The 'close' listener above can fire mid-loop; writing to an
+    // already-closed response throws or emits an async stream error.
+    const isClosed = () => res.writableEnded || res.destroyed;
+
     try {
       for await (const chunk of this.chatbotService.streamChat(
         chatRequest,
         req.user?.id,
         abortController.signal,
       )) {
-        // The 'close' listener above can fire mid-loop; writing to an
-        // already-closed response throws or emits an async stream error.
-        if (res.writableEnded || res.destroyed) break;
+        if (isClosed()) break;
         res.write(`data: ${JSON.stringify(chunk)}\n\n`);
       }
     } catch (error) {
-      if (!res.writableEnded && !res.destroyed) {
+      if (!isClosed()) {
         res.write(
           `data: ${JSON.stringify({ type: 'error', data: { text: 'Error generating response' }, done: true })}\n\n`,
         );
       }
     } finally {
-      if (!res.writableEnded && !res.destroyed) res.end();
+      if (!isClosed()) res.end();
     }
   }
 
