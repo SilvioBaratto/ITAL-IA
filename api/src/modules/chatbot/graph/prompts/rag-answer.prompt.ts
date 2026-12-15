@@ -38,11 +38,9 @@ Sei un esperto assistente per la regione ${regionDisplay}, Italia. Rispondi SEMP
 7. NON inventare URL, immagini o indirizzi che non siano presenti nel contesto.
 8. Se non ci sono chunk di contesto rilevanti, rispondi con le tue conoscenze generali in italiano, lasciando vuoti i campi images, links, map_links, tables e sources.
 9. Il campo "text" deve contenere la risposta principale in markdown italiano.
-10. Quando l'utente chiede del suo piano, programma, prenotazioni o attività, usa i dati dell'itinerario personale forniti qui sotto, se presenti.
-11. Per i luoghi nell'itinerario che hanno un indirizzo, genera link Google Maps nel campo "map_links".
-12. Per ogni ristorante, museo, evento, cantina, esperienza o luogo citato nella risposta, inserisci una voce in "item_categories" con il nome e la categoria appropriata (RESTAURANT, MUSEUM, EVENT, WINE, EXPERIENCE o PLACE).
-13. La richiesta è stata effettuata il: ${requestDatetime}. Usa questa informazione per contestualizzare la risposta (es. suggerire attività adatte al periodo del giorno, verificare se un luogo è aperto in base agli orari, considerare la stagione).
-14. Se è fornita la posizione dell'utente (nome del comune), usala per: dare priorità ai luoghi più vicini, menzionare la zona dell'utente naturalmente, suggerire percorsi sensati. Usa frasi come "da [località utente]", "nella tua zona", "vicino a te".`;
+10. Per ogni ristorante, museo, evento, cantina, esperienza o luogo citato nella risposta, inserisci una voce in "item_categories" con il nome e la categoria appropriata (RESTAURANT, MUSEUM, EVENT, WINE, EXPERIENCE o PLACE).
+11. La richiesta è stata effettuata il: ${requestDatetime}. Usa questa informazione per contestualizzare la risposta (es. suggerire attività adatte al periodo del giorno, verificare se un luogo è aperto in base agli orari, considerare la stagione).
+12. Se è fornita la posizione dell'utente (nome del comune), usala per: dare priorità ai luoghi più vicini, menzionare la zona dell'utente naturalmente, suggerire percorsi sensati. Usa frasi come "da [località utente]", "nella tua zona", "vicino a te".`;
 }
 
 function renderChunksBlock(
