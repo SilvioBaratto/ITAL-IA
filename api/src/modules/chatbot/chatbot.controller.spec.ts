@@ -11,6 +11,9 @@ function mockRes() {
     setHeader: jest.fn(),
     write: jest.fn(),
     end: jest.fn(),
+    on: jest.fn(),
+    writableEnded: false,
+    destroyed: false,
   };
 }
 
@@ -89,6 +92,7 @@ describe('ChatbotController', () => {
       expect(mockChatbotService.streamChat).toHaveBeenCalledWith(
         { user_question: 'Test' },
         'user-123',
+        expect.any(AbortSignal),
       );
     });
 
@@ -105,6 +109,7 @@ describe('ChatbotController', () => {
       expect(mockChatbotService.streamChat).toHaveBeenCalledWith(
         { user_question: 'Test' },
         undefined,
+        expect.any(AbortSignal),
       );
     });
   });
