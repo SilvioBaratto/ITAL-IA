@@ -1,5 +1,5 @@
 import * as fc from 'fast-check';
-import { AssemblerEvent, RagAnswerStreamAssembler } from './rag-answer-stream.assembler';
+import { AssemblerEvent, RagAnswerFieldAssemblyError, RagAnswerStreamAssembler } from './rag-answer-stream.assembler';
 import type { RagAnswerLlm } from './schemas/rag-answer.schema';
 
 /** Splits a string into consecutive chunks at the given character offsets. */
@@ -111,7 +111,7 @@ describe('RagAnswerStreamAssembler', () => {
     expect(events[0].value).toEqual([{ url: 'u', alt: 'a' }]);
   });
 
-  it('handles a chunk boundary splitting a multi-byte Italian character', () => {
+  it('handles a chunk boundary landing inside an accented Italian word', () => {
     const full = '{"text":"città"}';
     const splitPoint = full.indexOf('tà') + 1;
     const assembler = new RagAnswerStreamAssembler();
@@ -119,6 +119,27 @@ describe('RagAnswerStreamAssembler', () => {
     const events = [...assembler.push(full.slice(0, splitPoint)), ...assembler.push(full.slice(splitPoint))];
 
     expect(textEventsOf(events).at(-1)).toBe('città');
+  });
+
+  it('handles a chunk boundary splitting an emoji surrogate pair', () => {
+    const full = '{"text":"ciao 😀"}';
+    const emojiIndex = full.indexOf('😀');
+    const assembler = new RagAnswerStreamAssembler();
+
+    const events = [
+      ...assembler.push(full.slice(0, emojiIndex + 1)),
+      ...assembler.push(full.slice(emojiIndex + 1)),
+    ];
+
+    expect(textEventsOf(events).at(-1)).toBe('ciao 😀');
+  });
+
+  it('throws once a field boundary is found but its value fails to parse', () => {
+    const malformed =
+      '{"text":"hi","images":{oops},"links":[],"map_links":[],"tables":[],"sources":[],"item_categories":[]}';
+    const assembler = new RagAnswerStreamAssembler();
+
+    expect(() => assembler.push(malformed)).toThrow(RagAnswerFieldAssemblyError);
   });
 
   it('property: text events are strictly-growing prefixes ending at the full text, and every field is emitted exactly once in order', () => {

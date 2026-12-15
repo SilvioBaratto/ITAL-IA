@@ -41,6 +41,20 @@ export type AssemblerEvent =
   | { kind: 'field'; field: keyof RagAnswerLlm; value: unknown };
 
 /**
+ * Thrown when a field's closing boundary (the next field's key) has been
+ * found in the buffer, but the slice between the two keys fails to parse.
+ * Per the class's own closure invariant, finding that boundary means the
+ * LLM already finished writing this field's value, so this signals
+ * malformed model output rather than a value still mid-stream.
+ */
+export class RagAnswerFieldAssemblyError extends Error {
+  constructor(readonly field: keyof RagAnswerLlm, cause: unknown) {
+    super(`Failed to parse field "${field}" after its closing boundary was found`, { cause });
+    this.name = 'RagAnswerFieldAssemblyError';
+  }
+}
+
+/**
  * Incrementally reconstructs a `RagAnswerLlm` object from the raw,
  * still-growing JSON text streamed token-by-token from the LLM.
  *
@@ -167,8 +181,8 @@ export class RagAnswerStreamAssembler {
 
     try {
       return JSON.parse(this.buffer.slice(valueStart, valueEnd));
-    } catch {
-      return NOT_CLOSED;
+    } catch (cause) {
+      throw new RagAnswerFieldAssemblyError(field, cause);
     }
   }
 }
