@@ -3,6 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { createChatModel } from './chat-model.factory';
 import { CHAT_MODEL } from './llm.tokens';
 
+const DEFAULT_CHAT_MODEL = 'gpt-5.2';
+const RUNTIME_CHAT_MAX_RETRIES = 1;
+const RUNTIME_CHAT_TIMEOUT_MS = 30_000;
+
 /**
  * Provides the shared ChatOpenAI client used by runtime chat consumers
  * (behind the CHAT_MODEL token). Ingestion scripts build their own
@@ -17,10 +21,10 @@ import { CHAT_MODEL } from './llm.tokens';
       useFactory: (config: ConfigService) =>
         createChatModel({
           apiKey: config.getOrThrow<string>('OPENAI_API_KEY'),
-          model: config.get<string>('OPENAI_CHAT_MODEL') ?? 'gpt-5.2',
+          model: config.get<string>('OPENAI_CHAT_MODEL') ?? DEFAULT_CHAT_MODEL,
           baseURL: config.get<string>('OPENAI_BASE_URL'),
-          maxRetries: 1,
-          timeoutMs: 30_000,
+          maxRetries: RUNTIME_CHAT_MAX_RETRIES,
+          timeoutMs: RUNTIME_CHAT_TIMEOUT_MS,
         }),
     },
   ],
