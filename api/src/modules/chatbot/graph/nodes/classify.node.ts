@@ -9,6 +9,14 @@ import type { QueryClassification } from '../schemas/query-classification.schema
 const EMPTY_CLASSIFICATION: QueryClassification = { categories: [], comune: null };
 
 /**
+ * Conversation turns passed to the classifier. Only recent context is
+ * included because older turns rarely change category intent — the
+ * classifier needs to handle follow-ups like "e a Udine?" which only make
+ * sense with the immediately preceding question.
+ */
+const CLASSIFIER_HISTORY_TURNS = 6;
+
+/**
  * Builds the LangGraph node that classifies the user's question into POI
  * categories and an optional comune, narrowing the Qdrant search that
  * follows it in the graph.
@@ -33,7 +41,7 @@ export function createClassifyNode(
     const messages = buildClassifyMessages({
       question: state.question,
       region: state.regionDisplay,
-      recentHistory: state.conversationHistory.slice(-6).join('\n'),
+      recentHistory: state.conversationHistory.slice(-CLASSIFIER_HISTORY_TURNS).join('\n'),
     });
 
     try {

@@ -43,6 +43,42 @@ Sei un esperto assistente per la regione ${regionDisplay}, Italia. Rispondi SEMP
 12. Se è fornita la posizione dell'utente (nome del comune), usala per: dare priorità ai luoghi più vicini, menzionare la zona dell'utente naturalmente, suggerire percorsi sensati. Usa frasi come "da [località utente]", "nella tua zona", "vicino a te".`;
 }
 
+/**
+ * Renders one retrieved chunk. Qdrant payloads reach here via an unchecked
+ * cast (`QdrantService.search()`), so the array fields are defensively
+ * nulled out with `?? []` rather than assumed present, mirroring the guard
+ * the retired BAML-era `chatbot.service.ts` applied for the same reason.
+ */
+function renderChunk(chunk: RagAnswerPromptInput['chunks'][number]): string {
+  const lines = [
+    '---',
+    `**Fonte:** ${chunk.payload.page_title} > ${chunk.payload.section_title}`,
+    `**URL:** ${chunk.payload.source_url}`,
+    `**Rilevanza:** ${chunk.score}`,
+    `**Testo:** ${chunk.payload.text}`,
+  ];
+
+  const imageUrls = chunk.payload.image_urls ?? [];
+  if (imageUrls.length > 0) {
+    lines.push(`**Immagini:** ${imageUrls.join(',')}`);
+  }
+  const links = chunk.payload.links ?? [];
+  if (links.length > 0) {
+    lines.push(`**Link:** ${JSON.stringify(links)}`);
+  }
+  const addresses = chunk.payload.addresses ?? [];
+  if (addresses.length > 0) {
+    lines.push(`**Indirizzi:** ${addresses.join(', ')}`);
+  }
+  if (chunk.payload.opening_hours) {
+    lines.push(`**Orari:** ${chunk.payload.opening_hours}`);
+  }
+  if (chunk.payload.prices) {
+    lines.push(`**Prezzi:** ${chunk.payload.prices}`);
+  }
+  return lines.join('\n');
+}
+
 function renderChunksBlock(
   chunks: RagAnswerPromptInput['chunks'],
   regionDisplay: string,
@@ -51,33 +87,7 @@ function renderChunksBlock(
     return '';
   }
 
-  const renderedChunks = chunks
-    .map((chunk) => {
-      const lines = [
-        '---',
-        `**Fonte:** ${chunk.payload.page_title} > ${chunk.payload.section_title}`,
-        `**URL:** ${chunk.payload.source_url}`,
-        `**Rilevanza:** ${chunk.score}`,
-        `**Testo:** ${chunk.payload.text}`,
-      ];
-      if (chunk.payload.image_urls.length > 0) {
-        lines.push(`**Immagini:** ${chunk.payload.image_urls.join(',')}`);
-      }
-      if (chunk.payload.links.length > 0) {
-        lines.push(`**Link:** ${JSON.stringify(chunk.payload.links)}`);
-      }
-      if (chunk.payload.addresses.length > 0) {
-        lines.push(`**Indirizzi:** ${chunk.payload.addresses.join(', ')}`);
-      }
-      if (chunk.payload.opening_hours) {
-        lines.push(`**Orari:** ${chunk.payload.opening_hours}`);
-      }
-      if (chunk.payload.prices) {
-        lines.push(`**Prezzi:** ${chunk.payload.prices}`);
-      }
-      return lines.join('\n');
-    })
-    .join('\n');
+  const renderedChunks = chunks.map(renderChunk).join('\n');
 
   return `## Contesto recuperato dalla Knowledge Base di ${regionDisplay}:
 ${renderedChunks}
