@@ -44,6 +44,41 @@ describe('RequestIdMiddleware', () => {
     expect(setHeader).toHaveBeenCalledWith('X-Request-Id', 'upstream-id-123');
   });
 
+  it('mints a fresh id instead of echoing a header containing a newline', () => {
+    const { req, res, setHeader } = mockReqRes({ 'x-request-id': 'evil\nX-Injected: true' });
+    const next = jest.fn();
+
+    middleware.use(req, res, next);
+
+    expect(setHeader).toHaveBeenCalledWith(
+      'X-Request-Id',
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    );
+  });
+
+  it('mints a fresh id instead of echoing a header over 128 characters', () => {
+    const { req, res, setHeader } = mockReqRes({ 'x-request-id': 'a'.repeat(129) });
+    const next = jest.fn();
+
+    middleware.use(req, res, next);
+
+    expect(setHeader).toHaveBeenCalledWith(
+      'X-Request-Id',
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    );
+  });
+
+  it('uses the first value and ignores the rest when the header arrives as an array', () => {
+    const { req, res, setHeader } = mockReqRes({
+      'x-request-id': ['first-id', 'second-id'],
+    });
+    const next = jest.fn();
+
+    middleware.use(req, res, next);
+
+    expect(setHeader).toHaveBeenCalledWith('X-Request-Id', 'first-id');
+  });
+
   it('makes the request id available to getCurrentRequestId() inside next()', () => {
     const { req, res } = mockReqRes({ 'x-request-id': 'req-abc' });
     let seenInsideNext: string | undefined;
