@@ -1,11 +1,16 @@
+import { Request, Response } from 'express';
 import { RequestIdMiddleware } from './request-id.middleware';
 import { getCurrentRequestId } from '../logger/request-context';
 import { AppLoggerService } from '../logger/app-logger.service';
 
-function mockReqRes(headers: Record<string, string | string[]> = {}) {
+function mockReqRes(headers: Record<string, string | string[]> = {}): {
+  req: Request;
+  res: Response;
+  setHeader: jest.Mock;
+} {
   const setHeader = jest.fn();
-  const req = { headers } as any;
-  const res = { setHeader } as any;
+  const req = { headers } as unknown as Request;
+  const res = { setHeader } as unknown as Response;
   return { req, res, setHeader };
 }
 
@@ -54,7 +59,7 @@ describe('RequestIdMiddleware', () => {
     expect(getCurrentRequestId()).toBeUndefined();
   });
 
-  it('keeps two concurrent requests from seeing each other\'s request id', async () => {
+  it("keeps two concurrent requests from seeing each other's request id", async () => {
     const { req: reqA, res: resA } = mockReqRes({ 'x-request-id': 'request-A' });
     const { req: reqB, res: resB } = mockReqRes({ 'x-request-id': 'request-B' });
     const seenByA: string[] = [];
@@ -64,19 +69,26 @@ describe('RequestIdMiddleware', () => {
     // under real concurrent load — each `next()` yields to the other via
     // setImmediate before reading the id back out of AsyncLocalStorage.
     const handlingA = new Promise<void>((resolve) => {
-      middleware.use(reqA, resA, async () => {
-        seenByA.push(getCurrentRequestId()!);
-        await flushMicrotasks();
-        seenByA.push(getCurrentRequestId()!);
-        resolve();
+      middleware.use(reqA, resA, () => {
+        // `next` is typed as a synchronous void-returning callback; the
+        // middleware fires it and moves on, so the async work below must
+        // run detached rather than be returned as this callback's result.
+        void (async () => {
+          seenByA.push(getCurrentRequestId()!);
+          await flushMicrotasks();
+          seenByA.push(getCurrentRequestId()!);
+          resolve();
+        })();
       });
     });
     const handlingB = new Promise<void>((resolve) => {
-      middleware.use(reqB, resB, async () => {
-        seenByB.push(getCurrentRequestId()!);
-        await flushMicrotasks();
-        seenByB.push(getCurrentRequestId()!);
-        resolve();
+      middleware.use(reqB, resB, () => {
+        void (async () => {
+          seenByB.push(getCurrentRequestId()!);
+          await flushMicrotasks();
+          seenByB.push(getCurrentRequestId()!);
+          resolve();
+        })();
       });
     });
 
@@ -86,31 +98,36 @@ describe('RequestIdMiddleware', () => {
     expect(seenByB).toEqual(['request-B', 'request-B']);
   });
 
-  it('tags each concurrent request\'s log lines with its own requestId end-to-end', async () => {
+  it("tags each concurrent request's log lines with its own requestId end-to-end", async () => {
     const logger = new AppLoggerService();
     const stdoutSpy = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    const linesFor = (requestId: string) =>
-      stdoutSpy.mock.calls
-        .map(([raw]) => JSON.parse(raw as string))
+    type LogLine = { requestId?: string; message: string };
+    const linesFor = (requestId: string): LogLine[] =>
+      (stdoutSpy.mock.calls as unknown[][])
+        .map(([raw]) => JSON.parse(raw as string) as LogLine)
         .filter((line) => line.requestId === requestId);
 
     const { req: reqA, res: resA } = mockReqRes({ 'x-request-id': 'log-request-A' });
     const { req: reqB, res: resB } = mockReqRes({ 'x-request-id': 'log-request-B' });
 
     const handlingA = new Promise<void>((resolve) => {
-      middleware.use(reqA, resA, async () => {
-        logger.log('handling A, step 1', 'SomeController');
-        await flushMicrotasks();
-        logger.log('handling A, step 2', 'SomeController');
-        resolve();
+      middleware.use(reqA, resA, () => {
+        void (async () => {
+          logger.log('handling A, step 1', 'SomeController');
+          await flushMicrotasks();
+          logger.log('handling A, step 2', 'SomeController');
+          resolve();
+        })();
       });
     });
     const handlingB = new Promise<void>((resolve) => {
-      middleware.use(reqB, resB, async () => {
-        logger.log('handling B, step 1', 'SomeController');
-        await flushMicrotasks();
-        logger.log('handling B, step 2', 'SomeController');
-        resolve();
+      middleware.use(reqB, resB, () => {
+        void (async () => {
+          logger.log('handling B, step 1', 'SomeController');
+          await flushMicrotasks();
+          logger.log('handling B, step 2', 'SomeController');
+          resolve();
+        })();
       });
     });
 

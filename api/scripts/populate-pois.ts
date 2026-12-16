@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 /**
  * Populate the `points_of_interest` table from the extracted JSON files.
  *
@@ -33,16 +32,13 @@ import { PrismaClient, PoiCategory } from '../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { SUPABASE_ROOT_CA_PEM } from '../src/common/certs/supabase-root-ca';
 
-const { readFileSync, existsSync, readdirSync, statSync } = fs;
-const { join } = path;
-
-dotenv.config({ path: join(__dirname, '..', '.env') });
+dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
 // ---------------------------------------------------------------------------
 // Config
 // ---------------------------------------------------------------------------
-const ROOT = join(__dirname, '..', '..');
-const KB_DIR = join(ROOT, 'kb');
+const ROOT = path.join(__dirname, '..', '..');
+const KB_DIR = path.join(ROOT, 'kb');
 const UPSERT_BATCH_SIZE = 50;
 
 // ---------------------------------------------------------------------------
@@ -92,25 +88,25 @@ function parseArgs(): CliOptions {
 // ---------------------------------------------------------------------------
 function discoverDatabaseFiles(opts: CliOptions): string[] {
   const paths: string[] = [];
-  if (!existsSync(KB_DIR)) return paths;
+  if (!fs.existsSync(KB_DIR)) return paths;
 
-  const regions = readdirSync(KB_DIR).filter((d) => {
+  const regions = fs.readdirSync(KB_DIR).filter((d) => {
     if (opts.region && d !== opts.region) return false;
-    const p = join(KB_DIR, d);
-    return statSync(p).isDirectory() && d !== 'chunked';
+    const p = path.join(KB_DIR, d);
+    return fs.statSync(p).isDirectory() && d !== 'chunked';
   });
 
   for (const region of regions) {
-    const regionDir = join(KB_DIR, region);
-    const categories = readdirSync(regionDir).filter((d) => {
+    const regionDir = path.join(KB_DIR, region);
+    const categories = fs.readdirSync(regionDir).filter((d) => {
       if (opts.category && d !== opts.category) return false;
-      const p = join(regionDir, d);
-      return statSync(p).isDirectory() && d === d.toUpperCase();
+      const p = path.join(regionDir, d);
+      return fs.statSync(p).isDirectory() && d === d.toUpperCase();
     });
 
     for (const category of categories) {
-      const poisJson = join(regionDir, category, '.database', 'pois.json');
-      if (existsSync(poisJson)) {
+      const poisJson = path.join(regionDir, category, '.database', 'pois.json');
+      if (fs.existsSync(poisJson)) {
         paths.push(poisJson);
       }
     }
@@ -215,7 +211,7 @@ async function main(): Promise<void> {
   type Parsed = { path: string; file: DatabaseFile; category: PoiCategory };
   const parsed: Parsed[] = [];
   for (const filePath of files) {
-    const raw = readFileSync(filePath, 'utf-8');
+    const raw = fs.readFileSync(filePath, 'utf-8');
     const file = JSON.parse(raw) as DatabaseFile;
 
     if (!file.region_id || !file.category || !Array.isArray(file.pois)) {

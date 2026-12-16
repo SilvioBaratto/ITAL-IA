@@ -172,7 +172,7 @@ function toStreamChunk(event: ChatGraphEvent): StreamChunkDto {
   if (event.kind === 'field') {
     return {
       type: 'partial',
-      data: { [event.field]: event.value } as StreamChunkDto['data'],
+      data: { [event.field]: event.value },
       done: false,
     };
   }

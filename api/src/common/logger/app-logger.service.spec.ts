@@ -20,8 +20,9 @@ describe('AppLoggerService', () => {
   });
 
   function lastWrittenLine(spy: jest.SpyInstance): Record<string, unknown> {
-    const [rawLine] = spy.mock.calls[spy.mock.calls.length - 1];
-    return JSON.parse(rawLine as string);
+    const calls = spy.mock.calls as unknown[][];
+    const rawLine = calls[calls.length - 1][0];
+    return JSON.parse(rawLine as string) as Record<string, unknown>;
   }
 
   describe('JSON output shape', () => {
@@ -32,7 +33,11 @@ describe('AppLoggerService', () => {
       logger.log('Application started', 'Bootstrap');
 
       const line = lastWrittenLine(stdoutSpy);
-      expect(line).toMatchObject({ level: 'log', message: 'Application started', context: 'Bootstrap' });
+      expect(line).toMatchObject({
+        level: 'log',
+        message: 'Application started',
+        context: 'Bootstrap',
+      });
       expect(typeof line.timestamp).toBe('string');
       expect(new Date(line.timestamp as string).toISOString()).toBe(line.timestamp);
     });
@@ -77,7 +82,12 @@ describe('AppLoggerService', () => {
       logger.error('boom', stack, 'SomeService');
 
       const line = lastWrittenLine(stderrSpy);
-      expect(line).toMatchObject({ level: 'error', message: 'boom', stack, context: 'SomeService' });
+      expect(line).toMatchObject({
+        level: 'error',
+        message: 'boom',
+        stack,
+        context: 'SomeService',
+      });
     });
 
     it('writes log/debug/verbose to stdout and warn/error to stderr', () => {

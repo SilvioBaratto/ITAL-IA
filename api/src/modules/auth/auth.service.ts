@@ -1,14 +1,20 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import { PrismaService } from '../../prisma/prisma.service';
+
+// `createClient()`'s return type carries generic defaults that don't
+// structurally match the bare `SupabaseClient` type re-exported by this
+// package version; typing these fields from the factory itself keeps the
+// assignment exact instead of relying on an `any`-widened generic slot.
+type SupabaseAuthClient = ReturnType<typeof createClient>;
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  private readonly supabase: SupabaseClient;
+  private readonly supabase: SupabaseAuthClient;
   private readonly supabaseUrl: string;
-  private adminClient: SupabaseClient | null = null;
+  private adminClient: SupabaseAuthClient | null = null;
 
   constructor(
     private readonly configService: ConfigService,
@@ -62,7 +68,7 @@ export class AuthService {
     this.logger.log(`Account fully deleted for user ${userId}`);
   }
 
-  private getAdminClient(): SupabaseClient {
+  private getAdminClient(): SupabaseAuthClient {
     if (!this.adminClient) {
       const serviceRoleKey = this.configService.getOrThrow<string>('SUPABASE_SERVICE_ROLE_KEY');
       this.adminClient = createClient(this.supabaseUrl, serviceRoleKey, {

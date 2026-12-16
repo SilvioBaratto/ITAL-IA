@@ -114,13 +114,13 @@ describe('AuthService', () => {
 
     it('deletes saved items before deleting the Supabase user', async () => {
       const callOrder: string[] = [];
-      mockPrisma.savedItem.deleteMany.mockImplementation(async () => {
+      mockPrisma.savedItem.deleteMany.mockImplementation(() => {
         callOrder.push('savedItems');
-        return { count: 0 };
+        return Promise.resolve({ count: 0 });
       });
-      adminClient.auth.admin.deleteUser.mockImplementation(async () => {
+      adminClient.auth.admin.deleteUser.mockImplementation(() => {
         callOrder.push('supabaseUser');
-        return { error: null };
+        return Promise.resolve({ error: null });
       });
 
       await service.deleteAccount(userId);

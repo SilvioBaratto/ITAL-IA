@@ -27,8 +27,7 @@ export class RequestIdMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction): void {
     const inboundHeader = req.headers[REQUEST_ID_HEADER.toLowerCase()];
     const inboundId = Array.isArray(inboundHeader) ? inboundHeader[0] : inboundHeader;
-    const requestId =
-      inboundId && VALID_REQUEST_ID.test(inboundId) ? inboundId : randomUUID();
+    const requestId = inboundId && VALID_REQUEST_ID.test(inboundId) ? inboundId : randomUUID();
 
     res.setHeader(REQUEST_ID_HEADER, requestId);
     requestContextStorage.run({ requestId }, next);

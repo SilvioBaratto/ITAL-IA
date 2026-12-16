@@ -1,7 +1,13 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from '@nestjs/common';
+import type { QdrantClient } from '@qdrant/js-client-rest';
 import { QdrantService } from './qdrant.service';
+
+/** Reaches the private `QdrantClient` field to stub its network calls directly. */
+function getClientStub(service: QdrantService): Pick<QdrantClient, 'search' | 'getCollection'> {
+  return (service as unknown as { client: Pick<QdrantClient, 'search' | 'getCollection'> }).client;
+}
 
 describe('QdrantService', () => {
   let service: QdrantService;
@@ -64,7 +70,7 @@ describe('QdrantService', () => {
         },
       },
     ]);
-    (service as any).client.search = mockSearch;
+    getClientStub(service).search = mockSearch;
   });
 
   it('should search without filter when no region is provided', async () => {
@@ -118,7 +124,7 @@ describe('QdrantService', () => {
     });
 
     it('returns true and logs nothing when the collection is reachable', async () => {
-      (service as any).client.getCollection = jest.fn().mockResolvedValue({ points_count: 10 });
+      getClientStub(service).getCollection = jest.fn().mockResolvedValue({ points_count: 10 });
 
       await expect(service.isHealthy()).resolves.toBe(true);
       expect(errorSpy).not.toHaveBeenCalled();
@@ -126,7 +132,7 @@ describe('QdrantService', () => {
 
     it('returns false and logs the underlying error when the collection check fails', async () => {
       const qdrantError = new Error('ECONNREFUSED');
-      (service as any).client.getCollection = jest.fn().mockRejectedValue(qdrantError);
+      getClientStub(service).getCollection = jest.fn().mockRejectedValue(qdrantError);
 
       await expect(service.isHealthy()).resolves.toBe(false);
 

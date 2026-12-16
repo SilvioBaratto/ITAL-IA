@@ -16,4 +16,9 @@ async function bootstrap() {
   logger.log(`Application is running on: http://localhost:${port}`);
   logger.log(`Swagger docs: http://localhost:${port}/docs`);
 }
-bootstrap();
+bootstrap().catch((error: unknown) => {
+  // A rejected bootstrap (e.g. DB unreachable) must crash the process
+  // loudly rather than leave an unhandled rejection with no exit code.
+  console.error('Failed to bootstrap application', error);
+  process.exitCode = 1;
+});

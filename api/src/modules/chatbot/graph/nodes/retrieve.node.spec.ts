@@ -1,9 +1,11 @@
-import {
-  createRetrieveNode,
-  createRetrieveRelaxedNode,
-  shouldRelax,
-} from './retrieve.node';
+import { createRetrieveNode, createRetrieveRelaxedNode, shouldRelax } from './retrieve.node';
+import type { QdrantService } from '../../../qdrant/qdrant.service';
 import type { ChatGraphStateType } from '../chat-graph.state';
+
+/** Casts a minimal `{ search }` test double to the node factories' `QdrantService` parameter. */
+function asQdrantService(qdrant: { search: jest.Mock }): QdrantService {
+  return qdrant as unknown as QdrantService;
+}
 
 /** Builds a plausible full `ChatGraphStateType` for tests, with the given fields overridden. */
 function fakeState(overrides: Partial<ChatGraphStateType>): ChatGraphStateType {
@@ -27,7 +29,7 @@ function fakeState(overrides: Partial<ChatGraphStateType>): ChatGraphStateType {
 describe('createRetrieveNode', () => {
   it('calls search with the configured default limit, region slug, category filter from classification, and classifier comune when present', async () => {
     const qdrant = { search: jest.fn().mockResolvedValue([]) };
-    const node = createRetrieveNode(qdrant as any);
+    const node = createRetrieveNode(asQdrantService(qdrant));
 
     await node(
       fakeState({
@@ -51,7 +53,7 @@ describe('createRetrieveNode', () => {
 
   it('passes undefined category filter when classification.categories is empty', async () => {
     const qdrant = { search: jest.fn().mockResolvedValue([]) };
-    const node = createRetrieveNode(qdrant as any);
+    const node = createRetrieveNode(asQdrantService(qdrant));
 
     await node(
       fakeState({
@@ -71,7 +73,7 @@ describe('createRetrieveNode', () => {
 
   it('falls back to requestComune when the classifier comune is whitespace-only', async () => {
     const qdrant = { search: jest.fn().mockResolvedValue([]) };
-    const node = createRetrieveNode(qdrant as any);
+    const node = createRetrieveNode(asQdrantService(qdrant));
 
     await node(
       fakeState({
@@ -95,7 +97,7 @@ describe('createRetrieveRelaxedNode', () => {
     const qdrant = {
       search: jest.fn().mockResolvedValue([{ score: 1, payload: {} }]),
     };
-    const node = createRetrieveRelaxedNode(qdrant as any);
+    const node = createRetrieveRelaxedNode(asQdrantService(qdrant));
 
     const result = await node(
       fakeState({
