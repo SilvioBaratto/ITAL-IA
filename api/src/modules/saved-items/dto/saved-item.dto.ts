@@ -16,19 +16,25 @@ export const SavedItemCategorySchema = z.enum(SAVED_ITEM_CATEGORIES);
 
 // ── Request DTOs ─────────────────────────────────────────────────────────────
 
+// Links only ever point at http(s) resources (Google Maps, venue websites,
+// hosted images) — restricting the scheme blocks `javascript:`/`data:` URLs
+// from being stored and later rendered back to a user.
+const HttpUrlSchema = z.url({ protocol: /^https?$/ });
+
 export const CreateSavedItemSchema = z.object({
   name: z.string().min(1, 'Name is required').max(500),
   category: SavedItemCategorySchema,
-  region: z.string().min(1, 'Region is required').max(100),
+  // Matches SavedItem.regionId @db.VarChar(50) in prisma/schema.prisma.
+  region: z.string().min(1, 'Region is required').max(50),
   description: z.string().min(1, 'Description is required'),
   address: z.string().max(500).optional(),
-  mapsUrl: z.string().url().max(1000).optional(),
-  website: z.string().url().max(1000).optional(),
-  imageUrl: z.string().url().max(1000).optional(),
+  mapsUrl: HttpUrlSchema.max(1000).optional(),
+  website: HttpUrlSchema.max(1000).optional(),
+  imageUrl: HttpUrlSchema.max(1000).optional(),
 });
 
 export const ListSavedItemsQuerySchema = z.object({
-  region: z.string().max(100).optional(),
+  region: z.string().max(50).optional(),
   category: SavedItemCategorySchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
@@ -36,7 +42,7 @@ export const ListSavedItemsQuerySchema = z.object({
 
 export const CheckSavedItemQuerySchema = z.object({
   name: z.string().min(1, 'Name is required'),
-  region: z.string().min(1, 'Region is required'),
+  region: z.string().min(1, 'Region is required').max(50),
   category: SavedItemCategorySchema,
 });
 

@@ -20,21 +20,28 @@ export const ChatRequestSchema = z.object({
   comune_name: z.string().max(200).optional(),
 });
 
+// These URLs render back into the client as clickable links/images (see
+// frontend markdown.pipe.ts), so restricting the scheme blocks a malicious
+// or hallucinated `javascript:`/`data:` value — from the LLM output or
+// from injected content in a retrieved KB chunk — from becoming an XSS
+// vector once rendered.
+const HttpUrlSchema = z.url({ protocol: /^https?$/ });
+
 // Rich response sub-types
 export const ImageItemSchema = z.object({
-  url: z.string().describe('Image URL'),
+  url: HttpUrlSchema.describe('Image URL'),
   alt: z.string().describe('Alt text in Italian'),
 });
 
 export const LinkItemSchema = z.object({
   text: z.string().describe('Link anchor text in Italian'),
-  url: z.string().describe('Link URL'),
+  url: HttpUrlSchema.describe('Link URL'),
 });
 
 export const MapLinkSchema = z.object({
   place_name: z.string().describe('Name of the place in Italian'),
   address: z.string().describe('Physical address'),
-  maps_url: z.string().describe('Google Maps URL'),
+  maps_url: HttpUrlSchema.describe('Google Maps URL'),
 });
 
 export const TableDataSchema = z.object({
@@ -45,7 +52,7 @@ export const TableDataSchema = z.object({
 
 export const SourceCitationSchema = z.object({
   title: z.string().describe('Source page title'),
-  url: z.string().describe('Source URL'),
+  url: HttpUrlSchema.describe('Source URL'),
 });
 
 export const ItemCategoryMapSchema = z.object({
