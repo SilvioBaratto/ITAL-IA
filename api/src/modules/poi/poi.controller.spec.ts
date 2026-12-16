@@ -77,7 +77,14 @@ describe('PoiController', () => {
   describe('findRelated', () => {
     it('should call PoiService.findRelated with id', async () => {
       const related = [
-        { id: 'poi-2', name: 'Osteria', category: 'RESTAURANT', imageUrl: null, address: 'Via Roma' },
+        {
+          id: 'poi-2',
+          name: 'Osteria',
+          category: 'RESTAURANT',
+          imageUrl: null,
+          address: 'Via Roma',
+          comune: { id: 'trieste', name: 'Trieste', province: 'TS', regionId: 'friuli-venezia-giulia' },
+        },
       ];
       mockPoiService.findRelated.mockResolvedValue(related);
 

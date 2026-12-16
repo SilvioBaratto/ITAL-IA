@@ -53,6 +53,10 @@ export const RelatedPoiItemSchema = z.object({
   category: z.nativeEnum(PoiCategory),
   imageUrl: z.string().nullable(),
   address: z.string().nullable(),
+  // PoiService.findRelated always selects the comune alongside the POI so the
+  // related-POIs card can show "{venue} — {comune}"; omitting it here would
+  // let response serialization silently strip a field the service returns.
+  comune: ComuneSummarySchema,
 });
 
 // ── DTO classes ─────────────────────────────────────────────────────────────
