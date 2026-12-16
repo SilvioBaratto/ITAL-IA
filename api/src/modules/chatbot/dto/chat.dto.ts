@@ -82,12 +82,5 @@ export const StreamChunkSchema = z.object({
   done: z.boolean(),
 });
 
-// Legacy response (backward compat)
-export const ChatResponseSchema = z.object({
-  answer: z.string(),
-});
-
 export class ChatRequestDto extends createZodDto(ChatRequestSchema) {}
-export class RichChatResponseDto extends createZodDto(RichChatResponseSchema) {}
 export class StreamChunkDto extends createZodDto(StreamChunkSchema) {}
-export class ChatResponseDto extends createZodDto(ChatResponseSchema) {}
