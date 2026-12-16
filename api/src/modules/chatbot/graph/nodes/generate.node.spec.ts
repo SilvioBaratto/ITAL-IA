@@ -62,4 +62,25 @@ describe('createGenerateNode', () => {
 
     await expect(node(fakeState({}))).rejects.toThrow('generation failed');
   });
+
+  it('throws instead of returning a structurally-invalid answer (wrong field type)', async () => {
+    const runnable = {
+      invoke: jest.fn().mockResolvedValue({ ...fakeRagAnswer(), images: 'not-an-array' }),
+    };
+    const node = createGenerateNode(runnable as any);
+
+    await expect(node(fakeState({}))).rejects.toThrow(/schema validation/);
+  });
+
+  it('throws instead of returning an answer with a disallowed URL scheme', async () => {
+    const runnable = {
+      invoke: jest.fn().mockResolvedValue({
+        ...fakeRagAnswer(),
+        links: [{ text: 'Click me', url: 'javascript:alert(1)' }],
+      }),
+    };
+    const node = createGenerateNode(runnable as any);
+
+    await expect(node(fakeState({}))).rejects.toThrow(/schema validation/);
+  });
 });
