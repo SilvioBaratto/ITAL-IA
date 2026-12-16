@@ -4,8 +4,8 @@ import type { BaseMessageLike } from '@langchain/core/messages';
 
 /**
  * Structured output contract for the POI-extraction ingestion call
- * (LangChain replacement for BAML's `PoiExtractionResult`/`ExtractedPoi`
- * classes in `baml_src/extraction.baml`).
+ * (LangChain replacement for the retired BAML `PoiExtractionResult`/
+ * `ExtractedPoi` classes).
  *
  * Nullable fields mirror the BAML `string?` fields verbatim so the
  * downstream clamping/`buildMapsUrl` post-processing in

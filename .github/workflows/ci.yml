@@ -45,12 +45,10 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: api/package-lock.json
-      # `generated/` (Prisma client + Zod schemas) and `baml_client/` are
-      # gitignored, so they must be regenerated here before build/test.
-      # postinstall already runs `prisma generate`; the explicit step keeps it
-      # deterministic, and baml has no postinstall hook.
+      # `generated/` (Prisma client + Zod schemas) is gitignored, so it must
+      # be regenerated here before build/test. postinstall already runs
+      # `prisma generate`; the explicit step keeps it deterministic.
       - run: npm ci
       - run: npx prisma generate
-      - run: npx baml-cli generate
       - run: npm run build
       - run: npm test
