@@ -25,7 +25,7 @@ function fakeState(overrides: Partial<ChatGraphStateType>): ChatGraphStateType {
 }
 
 describe('createRetrieveNode', () => {
-  it('calls search with top-k 8, region slug, category filter from classification, and classifier comune when present', async () => {
+  it('calls search with the configured default limit, region slug, category filter from classification, and classifier comune when present', async () => {
     const qdrant = { search: jest.fn().mockResolvedValue([]) };
     const node = createRetrieveNode(qdrant as any);
 
@@ -37,9 +37,12 @@ describe('createRetrieveNode', () => {
       }),
     );
 
+    // `undefined` leaves `QdrantService.search()`'s own default parameter
+    // (driven by `QDRANT_SEARCH_LIMIT`) in charge of the limit, instead of
+    // this node silently overriding the configured value.
     expect(qdrant.search).toHaveBeenCalledWith(
       expect.any(String),
-      8,
+      undefined,
       'friuli-venezia-giulia',
       ['RESTAURANT'],
       'Udine',
@@ -59,7 +62,7 @@ describe('createRetrieveNode', () => {
 
     expect(qdrant.search).toHaveBeenCalledWith(
       expect.any(String),
-      8,
+      undefined,
       expect.any(String),
       undefined,
       null,
@@ -79,7 +82,7 @@ describe('createRetrieveNode', () => {
 
     expect(qdrant.search).toHaveBeenCalledWith(
       expect.any(String),
-      8,
+      undefined,
       expect.any(String),
       undefined,
       'Trieste',
@@ -88,7 +91,7 @@ describe('createRetrieveNode', () => {
 });
 
 describe('createRetrieveRelaxedNode', () => {
-  it('drops the category and comune filters, keeps region only', async () => {
+  it('drops the category and comune filters, keeps region only, and leaves the limit to QdrantService default', async () => {
     const qdrant = {
       search: jest.fn().mockResolvedValue([{ score: 1, payload: {} }]),
     };
@@ -103,7 +106,7 @@ describe('createRetrieveRelaxedNode', () => {
 
     expect(qdrant.search).toHaveBeenCalledWith(
       expect.any(String),
-      8,
+      undefined,
       'r',
       undefined,
       undefined,

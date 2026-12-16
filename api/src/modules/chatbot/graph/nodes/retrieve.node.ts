@@ -2,8 +2,6 @@ import type { RunnableConfig } from '@langchain/core/runnables';
 import type { QdrantService } from '../../../qdrant/qdrant.service';
 import { CHAT_GRAPH_NODES, type ChatGraphStateType } from '../chat-graph.state';
 
-const SEARCH_TOP_K = 8;
-
 /**
  * Builds the LangGraph node that performs the first, filtered Qdrant
  * retrieval: narrowed by region, the category filter from classification
@@ -33,7 +31,10 @@ export function createRetrieveNode(qdrant: QdrantService) {
 
     const chunks = await qdrant.search(
       state.question,
-      SEARCH_TOP_K,
+      // Omitted, not a hardcoded top-K: `QdrantService.search()`'s own
+      // default parameter already resolves this from `QDRANT_SEARCH_LIMIT`,
+      // which must stay the single source of truth for this value.
+      undefined,
       state.regionSlug,
       categoryFilter,
       // QdrantService.search declares this parameter as `string | undefined`,
@@ -63,7 +64,9 @@ export function createRetrieveRelaxedNode(qdrant: QdrantService) {
   ): Promise<Partial<ChatGraphStateType>> => {
     const chunks = await qdrant.search(
       state.question,
-      SEARCH_TOP_K,
+      // See the comment in `createRetrieveNode` above: let the default
+      // parameter apply the `QDRANT_SEARCH_LIMIT`-derived limit.
+      undefined,
       state.regionSlug,
       undefined,
       undefined,
