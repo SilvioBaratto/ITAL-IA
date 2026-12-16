@@ -29,7 +29,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     try {
       await this.$queryRaw`SELECT 1`;
       return true;
-    } catch {
+    } catch (error) {
+      // Logged here, not just reflected in the boolean return, so an outage
+      // leaves a record of its actual cause for whoever checks later.
+      this.logger.error(
+        `Database health check failed: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      );
       return false;
     }
   }

@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { Logger } from '@nestjs/common';
 import { QdrantService } from './qdrant.service';
 
 describe('QdrantService', () => {
@@ -103,5 +104,36 @@ describe('QdrantService', () => {
     expect(results[0].score).toBe(0.9);
     expect(results[0].payload.region).toBe('Friuli Venezia Giulia');
     expect(results[0].payload.text).toBe('Test text');
+  });
+
+  describe('isHealthy', () => {
+    let errorSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      errorSpy.mockRestore();
+    });
+
+    it('returns true and logs nothing when the collection is reachable', async () => {
+      (service as any).client.getCollection = jest.fn().mockResolvedValue({ points_count: 10 });
+
+      await expect(service.isHealthy()).resolves.toBe(true);
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it('returns false and logs the underlying error when the collection check fails', async () => {
+      const qdrantError = new Error('ECONNREFUSED');
+      (service as any).client.getCollection = jest.fn().mockRejectedValue(qdrantError);
+
+      await expect(service.isHealthy()).resolves.toBe(false);
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('ECONNREFUSED'),
+        qdrantError.stack,
+      );
+    });
   });
 });
