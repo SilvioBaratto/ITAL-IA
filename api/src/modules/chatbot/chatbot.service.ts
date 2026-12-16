@@ -60,12 +60,14 @@ function toRegionSlug(input: string | undefined): string {
 
   // Display name form — normalize: lowercase, strip accents, replace
   // apostrophes and spaces with hyphens. Covers "Valle d'Aosta" → "valle-d-aosta"
-  // and "Emilia-Romagna" → "emilia-romagna".
+  // and "Emilia-Romagna" → "emilia-romagna". Must match both the ASCII
+  // apostrophe (U+0027) and the typographic right single quote (U+2019) —
+  // iOS/macOS smart punctuation sends the latter.
   const normalized = input
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/['']/g, '-')
+    .replace(/['\u2019]/g, '-')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');

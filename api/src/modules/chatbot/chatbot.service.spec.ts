@@ -78,6 +78,24 @@ describe('ChatbotService', () => {
       );
     });
 
+    it('should resolve a region name typed with a Unicode right single quote (U+2019), not just a plain apostrophe', async () => {
+      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
+
+      // iOS/macOS smart punctuation turns "d'" into "d’" (curly apostrophe).
+      for await (const _ of service.streamChat({
+        user_question: 'Test question',
+        region: 'Valle d’Aosta',
+      })) { /* drain */ }
+
+      expect(mockChatGraph.stream).toHaveBeenCalledWith(
+        expect.objectContaining({
+          regionSlug: 'valle-d-aosta',
+          regionDisplay: "Valle d'Aosta",
+        }),
+        undefined,
+      );
+    });
+
     it('should yield partial chunks for each text/field event', async () => {
       mockChatGraph.stream.mockImplementation(
         makeEventStream([
