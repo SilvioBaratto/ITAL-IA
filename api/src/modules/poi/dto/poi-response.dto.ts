@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
 import { PoiCategory, RegionGroup } from '../../../../generated/prisma/client';
+import { ApiDateTimeSchema } from '../../../common/schemas/api-date-time.schema';
 
 // ── Shared ──────────────────────────────────────────────────────────────────
 
@@ -30,8 +31,8 @@ export const PoiResponseSchema = z.object({
   mapsUrl: z.string().nullable(),
   imageUrl: z.string().nullable(),
   description: z.string().nullable(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
+  createdAt: ApiDateTimeSchema,
+  updatedAt: ApiDateTimeSchema,
   comune: ComuneSummarySchema.optional(),
 });
 

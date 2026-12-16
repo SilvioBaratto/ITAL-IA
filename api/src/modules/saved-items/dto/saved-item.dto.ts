@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
+import { ApiDateTimeSchema } from '../../../common/schemas/api-date-time.schema';
 
 // ── Shared ──────────────────────────────────────────────────────────────────
 
@@ -59,7 +60,7 @@ export const SavedItemResponseSchema = z.object({
   mapsUrl: z.string().nullable(),
   website: z.string().nullable(),
   imageUrl: z.string().nullable(),
-  savedAt: z.date(),
+  savedAt: ApiDateTimeSchema,
 });
 
 export const PaginatedSavedItemsResponseSchema = z.object({
