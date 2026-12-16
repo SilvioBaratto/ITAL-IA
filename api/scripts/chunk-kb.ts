@@ -8,10 +8,10 @@
  *
  * Each per-comune file is already clean Italian markdown — typically
  * `## {comune}` followed by `### {venue}` sections. We feed the file
- * through BAML `ChunkPage` to get one-chunk-per-venue semantic chunks,
- * then flatten everything into `kb/chunked/all-chunks.json` with enough
- * metadata (region, category, comune_name, province) that the Qdrant
- * upload script doesn't have to re-parse paths.
+ * through `chunkPage` (`scripts/llm/chunk-page.ts`) to get one-chunk-per-venue
+ * semantic chunks, then flatten everything into `kb/chunked/all-chunks.json`
+ * with enough metadata (region, category, comune_name, province) that the
+ * Qdrant upload script doesn't have to re-parse paths.
  *
  * Replaces the old `chunk-pages.ts` which read from `kb/scraped/` — that
  * pipeline has been deleted. All runtime KB content now flows from the
@@ -27,6 +27,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
+import type { ChatOpenAI } from '@langchain/openai';
+import { createIngestionChatModel } from './llm/ingestion-chat-model';
+import { chunkPage } from './llm/chunk-page';
 
 const { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync } = fs;
 const { join, basename, dirname } = path;
@@ -267,11 +270,9 @@ function discoverSources(opts: CliOptions): SourceFile[] {
 // ---------------------------------------------------------------------------
 // Process a single source file
 // ---------------------------------------------------------------------------
-type BamlClient = typeof import('../baml_client').b;
-
 async function processFile(
   source: SourceFile,
-  b: BamlClient,
+  chatModel: ChatOpenAI,
 ): Promise<{ relSourceFile: string; flatChunks: FlatChunk[]; pageJson: unknown } | null> {
   const raw = readFileSync(source.filePath, 'utf-8');
 
@@ -298,7 +299,12 @@ async function processFile(
       `  LARGE (${raw.length} chars) → ${batches.length} batches: ${source.region}/${source.category}/${source.comuneSlug}`,
     );
     for (let i = 0; i < batches.length; i++) {
-      const result = await b.ChunkPage(source.comuneName, source.category, sourceUrl, batches[i]);
+      const result = await chunkPage(chatModel, {
+        pageTitle: source.comuneName,
+        category: source.category,
+        sourceUrl,
+        markdownContent: batches[i],
+      });
       if (i === 0) {
         pageTitle = result.page_title || source.comuneName;
         pageSummary = result.page_summary;
@@ -306,7 +312,12 @@ async function processFile(
       allChunks.push(...result.chunks);
     }
   } else {
-    const result = await b.ChunkPage(source.comuneName, source.category, sourceUrl, raw);
+    const result = await chunkPage(chatModel, {
+      pageTitle: source.comuneName,
+      category: source.category,
+      sourceUrl,
+      markdownContent: raw,
+    });
     pageTitle = result.page_title || source.comuneName;
     pageSummary = result.page_summary;
     allChunks.push(...result.chunks);
@@ -388,7 +399,7 @@ async function main(): Promise<void> {
   if (opts.region) console.log(`Region filter: ${opts.region}`);
   if (opts.category) console.log(`Category filter: ${opts.category}`);
   if (opts.force) console.log(`Force mode: ignoring progress file`);
-  if (opts.dryRun) console.log(`Dry run: no BAML calls, no file writes`);
+  if (opts.dryRun) console.log(`Dry run: no LLM calls, no file writes`);
   console.log();
 
   // Dry run: print the first 10 discovered files and exit. Useful to
@@ -405,7 +416,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const { b } = await import('../baml_client');
+  const chatModel = createIngestionChatModel();
   mkdirSync(CHUNKED_DIR, { recursive: true });
 
   let succeeded = 0;
@@ -421,7 +432,7 @@ async function main(): Promise<void> {
         console.log(
           `[${idx}/${pending.length}] ${source.region}/${source.category}/${source.comuneSlug}`,
         );
-        return processFile(source, b);
+        return processFile(source, chatModel);
       }),
     );
 
