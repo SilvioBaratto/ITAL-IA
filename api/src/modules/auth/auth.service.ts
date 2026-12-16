@@ -36,16 +36,30 @@ export class AuthService {
   }
 
   async deleteAccount(userId: string): Promise<void> {
-    // Delete from Supabase auth first — invalidates the user's JWT immediately
-    // and is the operation that cannot be rolled back, so it must succeed before
-    // we touch application data.
+    // Saved items go first because deleteMany is idempotent — a retry after a
+    // transient DB failure here just matches zero rows. Deleting the Supabase
+    // user last means the one irreversible step (it invalidates the user's
+    // JWT and removes their only way to retry) only runs once nothing else
+    // can fail, so a failed deletion never strands orphaned data with a user
+    // who can no longer log back in to retry.
+    try {
+      await this.prisma.savedItem.deleteMany({ where: { userId } });
+    } catch (error) {
+      this.logger.error(
+        `Failed to delete saved items for user ${userId} during account deletion: ${
+          error instanceof Error ? error.message : 'Unknown error'
+        }`,
+      );
+      throw new Error('Failed to delete account');
+    }
+
     const { error } = await this.getAdminClient().auth.admin.deleteUser(userId);
     if (error) {
       this.logger.error(`Failed to delete Supabase user ${userId}: ${error.message}`);
       throw new Error('Failed to delete account');
     }
 
-    await this.prisma.savedItem.deleteMany({ where: { userId } });
+    this.logger.log(`Account fully deleted for user ${userId}`);
   }
 
   private getAdminClient(): SupabaseClient {
