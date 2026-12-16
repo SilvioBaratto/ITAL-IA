@@ -13,11 +13,15 @@ import {
   Request,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ZodResponse } from 'nestjs-zod';
 import { SavedItemsService } from './saved-items.service';
 import {
   CreateSavedItemDto,
   ListSavedItemsQueryDto,
   CheckSavedItemQueryDto,
+  SavedItemResponseDto,
+  PaginatedSavedItemsResponseDto,
+  CheckSavedItemResponseDto,
 } from './dto/saved-item.dto';
 
 @ApiTags('SavedItems')
@@ -31,6 +35,7 @@ export class SavedItemsController {
   @Post()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Upsert a saved item for the authenticated user' })
+  @ZodResponse({ type: SavedItemResponseDto })
   async upsert(@Body() dto: CreateSavedItemDto, @Request() req: any) {
     const userId = req.user.id;
     return this.savedItemsService.upsert(userId, dto);
@@ -38,6 +43,7 @@ export class SavedItemsController {
 
   @Get('check')
   @ApiOperation({ summary: 'Check if an item is already saved' })
+  @ZodResponse({ type: CheckSavedItemResponseDto })
   async check(@Query() query: CheckSavedItemQueryDto, @Request() req: any) {
     const userId = req.user.id;
     return this.savedItemsService.check(userId, query);
@@ -45,6 +51,7 @@ export class SavedItemsController {
 
   @Get()
   @ApiOperation({ summary: 'List saved items for the authenticated user, optionally filtered by region or category' })
+  @ZodResponse({ type: PaginatedSavedItemsResponseDto })
   async list(@Query() query: ListSavedItemsQueryDto, @Request() req: any) {
     const userId = req.user.id;
     return this.savedItemsService.listForUser(userId, query);

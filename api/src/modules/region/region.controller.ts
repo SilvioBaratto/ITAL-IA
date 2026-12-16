@@ -1,8 +1,9 @@
-import { Controller, Get, Logger, Res } from '@nestjs/common';
+import { Controller, Get, Header, Logger } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ZodResponse } from 'nestjs-zod';
 import { Public } from '../../common/decorators/public.decorator';
 import { RegionService } from './region.service';
-import type { Response } from 'express';
+import { RegionResponseDto } from './dto/region.dto';
 
 @ApiTags('Regions')
 @Controller('regions')
@@ -13,10 +14,10 @@ export class RegionController {
 
   @Get()
   @Public()
+  @Header('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800')
   @ApiOperation({ summary: 'List all Italian regions with KB availability' })
-  async findAll(@Res({ passthrough: true }) res: Response) {
-    const regions = await this.regionService.findAll();
-    res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
-    return regions;
+  @ZodResponse({ type: [RegionResponseDto] })
+  async findAll() {
+    return this.regionService.findAll();
   }
 }
