@@ -4,6 +4,9 @@
   "description": "ITAL-IA API — Italy regional discovery",
   "private": true,
   "license": "MIT",
+  "overrides": {
+    "effect": "3.22.6"
+  },
   "scripts": {
     "build": "nest build",
     "vercel-build": "npx prisma generate && nest build && tsc-alias -p tsconfig.json",
