@@ -43,6 +43,32 @@ describe('createClassifyNode', () => {
     expect(warn).toHaveBeenCalled();
   });
 
+  it('falls back to an empty classification when the structured result has an invalid category enum value', async () => {
+    const runnable = {
+      invoke: jest.fn().mockResolvedValue({ categories: ['NOT_A_REAL_CATEGORY'], comune: 'Udine' }),
+    };
+    const warn = jest.spyOn(Logger.prototype, 'warn');
+    const node = createClassifyNode(runnable as any, new Logger());
+
+    const result = await node(fakeState({}));
+
+    expect(result.classification).toEqual({ categories: [], comune: null });
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('falls back to an empty classification when item_categories-shaped output is malformed (categories not an array)', async () => {
+    const runnable = {
+      invoke: jest.fn().mockResolvedValue({ categories: 'RESTAURANT', comune: null }),
+    };
+    const warn = jest.spyOn(Logger.prototype, 'warn');
+    const node = createClassifyNode(runnable as any, new Logger());
+
+    const result = await node(fakeState({}));
+
+    expect(result.classification).toEqual({ categories: [], comune: null });
+    expect(warn).toHaveBeenCalled();
+  });
+
   it('passes the RunnableConfig through to invoke so callbacks/streaming propagate', async () => {
     const runnable = { invoke: jest.fn().mockResolvedValue({ categories: [], comune: null }) };
     const node = createClassifyNode(runnable as any, new Logger());

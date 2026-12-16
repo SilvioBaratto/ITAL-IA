@@ -3,7 +3,7 @@ import type { Runnable, RunnableConfig } from '@langchain/core/runnables';
 import type { BaseMessageLike } from '@langchain/core/messages';
 import { buildClassifyMessages } from '../prompts/classify.prompt';
 import type { ChatGraphStateType } from '../chat-graph.state';
-import type { QueryClassification } from '../schemas/query-classification.schema';
+import { QueryClassificationSchema, type QueryClassification } from '../schemas/query-classification.schema';
 
 /** Classification applied when the LLM call fails: no category filter, no comune. */
 const EMPTY_CLASSIFICATION: QueryClassification = { categories: [], comune: null };
@@ -25,10 +25,12 @@ const CLASSIFIER_HISTORY_TURNS = 6;
  *   from `chatModel.withStructuredOutput(QueryClassificationSchema, ...)`)
  *   that turns classify messages into a `QueryClassification`.
  * @param logger - Logger used to record classification failures.
- * @returns A LangGraph node function. On a classifier failure it logs a
- *   warning and resolves to an unfiltered classification rather than
- *   throwing, so a transient LLM error only widens retrieval to the whole
- *   region instead of aborting the whole chat turn.
+ * @returns A LangGraph node function. On a classifier failure — the call
+ *   itself rejecting, or its structured result failing schema validation —
+ *   it logs a warning and resolves to an unfiltered classification rather
+ *   than throwing, so a transient LLM error (or a model/gateway that
+ *   returns a shape the schema doesn't accept) only widens retrieval to the
+ *   whole region instead of aborting the whole chat turn.
  */
 export function createClassifyNode(
   classifierRunnable: Runnable<BaseMessageLike[], QueryClassification>,
@@ -41,12 +43,27 @@ export function createClassifyNode(
     const messages = buildClassifyMessages({
       question: state.question,
       region: state.regionDisplay,
-      recentHistory: state.conversationHistory.slice(-CLASSIFIER_HISTORY_TURNS).join('\n'),
+      recentHistory: state.conversationHistory.slice(-CLASSIFIER_HISTORY_TURNS),
     });
 
     try {
-      const classification = await classifierRunnable.invoke(messages, config);
-      return { classification };
+      // `withStructuredOutput`'s streaming path does not actually run this
+      // schema as a runtime validator (it parses the model's raw JSON text
+      // and returns it as-is), so a misbehaving model or gateway can hand
+      // back a shape the schema would reject. Re-validating here is what
+      // makes the schema a real contract instead of a type-level promise.
+      const rawClassification = await classifierRunnable.invoke(messages, config);
+      const parseResult = QueryClassificationSchema.safeParse(rawClassification);
+      if (!parseResult.success) {
+        // `.issues` never carries the invalid value itself (just path/
+        // expected-shape metadata), so this can't leak user text echoed
+        // back by the model into the logs.
+        logger.warn(
+          `Query classification failed schema validation, proceeding unfiltered: ${JSON.stringify(parseResult.error.issues)}`,
+        );
+        return { classification: EMPTY_CLASSIFICATION };
+      }
+      return { classification: parseResult.data };
     } catch (error) {
       logger.warn(`Query classification failed, proceeding unfiltered: ${error}`);
       return { classification: EMPTY_CLASSIFICATION };
