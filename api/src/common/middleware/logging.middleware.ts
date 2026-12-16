@@ -7,15 +7,16 @@ export class LoggingMiddleware implements NestMiddleware {
 
   use(req: Request, res: Response, next: NextFunction): void {
     const startTime = Date.now();
-    const { method, originalUrl } = req;
+    // req.path (unlike originalUrl) excludes the query string — logging it
+    // verbatim would write coordinates, search terms and other user input
+    // straight into logs (e.g. /comuni/nearest?latitude=...&longitude=...).
+    const { method, path } = req;
 
     res.on('finish', () => {
       const duration = Date.now() - startTime;
       const { statusCode } = res;
 
-      this.logger.log(
-        `${method} ${originalUrl} ${statusCode} - ${duration}ms`,
-      );
+      this.logger.log(`${method} ${path} ${statusCode} - ${duration}ms`);
     });
 
     next();
