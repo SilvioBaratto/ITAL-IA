@@ -1,43 +1,22 @@
-jest.mock('../../../baml_client', () => ({
-  b: {
-    ClassifyQuery: jest.fn(),
-    stream: {
-      StreamRAGChat: jest.fn(),
-    },
-  },
-}));
-
 import { Test, TestingModule } from '@nestjs/testing';
 import { ChatbotService } from './chatbot.service';
-import { QdrantService } from '../qdrant/qdrant.service';
+import { ChatGraphService, type ChatGraphEvent } from './graph/chat-graph.service';
+import type { RagAnswerLlm } from './graph/schemas/rag-answer.schema';
 
-type MockedBaml = { b: { ClassifyQuery: jest.Mock; stream: { StreamRAGChat: jest.Mock } } };
-const mockBaml = jest.requireMock('../../../baml_client') as MockedBaml;
-const mockClassifyQuery = mockBaml.b.ClassifyQuery;
-const mockStreamRAGChat = mockBaml.b.stream.StreamRAGChat;
-
-const mockQdrantService = {
-  search: jest.fn(),
+const mockChatGraph = {
+  stream: jest.fn(),
 };
 
-function makeSearchResult(text = 'Sample text') {
-  return {
-    score: 0.9,
-    payload: {
-      text,
-      page_title: 'Test Page',
-      section_title: 'Test Section',
-      source_url: 'https://example.com',
-      links: [],
-      addresses: [],
-      image_urls: [],
-      opening_hours: null,
-      prices: null,
-    },
+/** Builds a fake `ChatGraphService.stream()` async generator from a fixed list of events. */
+function makeEventStream(events: ChatGraphEvent[]) {
+  return async function* () {
+    for (const event of events) {
+      yield event;
+    }
   };
 }
 
-function makeFinalResponse() {
+function makeAnswer(overrides: Partial<RagAnswerLlm> = {}): RagAnswerLlm {
   return {
     text: 'Final response text',
     images: [],
@@ -46,92 +25,84 @@ function makeFinalResponse() {
     tables: [],
     sources: [],
     item_categories: [],
+    ...overrides,
   };
 }
 
-function makeMockStream(events: object[], finalResponse: object) {
-  return {
-    [Symbol.asyncIterator]: async function* () {
-      for (const event of events) {
-        yield event;
-      }
-    },
-    getFinalResponse: jest.fn().mockResolvedValue(finalResponse),
-  };
+async function buildService(): Promise<ChatbotService> {
+  const module: TestingModule = await Test.createTestingModule({
+    providers: [ChatbotService, { provide: ChatGraphService, useValue: mockChatGraph }],
+  }).compile();
+
+  return module.get<ChatbotService>(ChatbotService);
 }
 
 describe('ChatbotService', () => {
   let service: ChatbotService;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        ChatbotService,
-        { provide: QdrantService, useValue: mockQdrantService },
-      ],
-    }).compile();
-
-    service = module.get<ChatbotService>(ChatbotService);
     jest.clearAllMocks();
-    mockClassifyQuery.mockResolvedValue({ categories: [], comune: null });
+    service = await buildService();
   });
 
   describe('streamChat', () => {
-    it('should call QdrantService.search with the user question and region', async () => {
-      mockStreamRAGChat.mockReturnValue(makeMockStream([], makeFinalResponse()));
-      mockQdrantService.search.mockResolvedValue([]);
+    it('should call ChatGraphService.stream with the user question and region', async () => {
+      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
 
       for await (const _ of service.streamChat({
         user_question: 'What to eat in Trieste?',
         region: 'Friuli Venezia Giulia',
       })) { /* drain */ }
 
-      expect(mockQdrantService.search).toHaveBeenCalledWith(
-        'What to eat in Trieste?',
-        8,
-        'friuli-venezia-giulia',
-        undefined,
+      expect(mockChatGraph.stream).toHaveBeenCalledWith(
+        expect.objectContaining({
+          question: 'What to eat in Trieste?',
+          regionSlug: 'friuli-venezia-giulia',
+          regionDisplay: 'Friuli Venezia Giulia',
+        }),
         undefined,
       );
     });
 
     it('should default to Friuli Venezia Giulia when no region is provided', async () => {
-      mockStreamRAGChat.mockReturnValue(makeMockStream([], makeFinalResponse()));
-      mockQdrantService.search.mockResolvedValue([]);
+      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
 
       for await (const _ of service.streamChat({ user_question: 'Test question' })) { /* drain */ }
 
-      expect(mockStreamRAGChat).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(Array),
+      expect(mockChatGraph.stream).toHaveBeenCalledWith(
+        expect.objectContaining({
+          regionSlug: 'friuli-venezia-giulia',
+          regionDisplay: 'Friuli Venezia Giulia',
+        }),
         undefined,
-        null,
-        'Friuli Venezia Giulia',
-        expect.any(String),
-        null,
       );
     });
 
-    it('should yield partial chunks for each BAML stream event', async () => {
-      const events = [{ text: 'Ciao' }, { text: 'Ciao mondo' }];
-      mockStreamRAGChat.mockReturnValue(makeMockStream(events, makeFinalResponse()));
-      mockQdrantService.search.mockResolvedValue([]);
+    it('should yield partial chunks for each text/field event', async () => {
+      mockChatGraph.stream.mockImplementation(
+        makeEventStream([
+          { kind: 'text', text: 'Ciao' },
+          { kind: 'text', text: 'Ciao mondo' },
+          { kind: 'field', field: 'images', value: [] },
+          { kind: 'answer', answer: makeAnswer() },
+        ]),
+      );
 
       const chunks: object[] = [];
       for await (const chunk of service.streamChat({ user_question: 'Test' })) {
         chunks.push(chunk);
       }
 
-      // 2 partial + 1 complete
-      expect(chunks).toHaveLength(3);
+      // 2 text + 1 field + 1 complete
+      expect(chunks).toHaveLength(4);
       expect(chunks[0]).toMatchObject({ type: 'partial', done: false, data: { text: 'Ciao' } });
       expect(chunks[1]).toMatchObject({ type: 'partial', done: false, data: { text: 'Ciao mondo' } });
+      expect(chunks[2]).toMatchObject({ type: 'partial', done: false, data: { images: [] } });
     });
 
-    it('should yield a final complete chunk with done=true', async () => {
-      const finalResponse = makeFinalResponse();
-      mockStreamRAGChat.mockReturnValue(makeMockStream([], finalResponse));
-      mockQdrantService.search.mockResolvedValue([]);
+    it('should yield a final complete chunk with done=true built from the answer event', async () => {
+      const answer = makeAnswer();
+      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer }]));
 
       const chunks: object[] = [];
       for await (const chunk of service.streamChat({ user_question: 'Test' })) {
@@ -145,25 +116,9 @@ describe('ChatbotService', () => {
       expect((last.data as Record<string, unknown>).images).toEqual([]);
     });
 
-    it('should yield an error chunk when QdrantService.search throws', async () => {
-      mockQdrantService.search.mockRejectedValue(new Error('Qdrant unavailable'));
-
-      const chunks: object[] = [];
-      for await (const chunk of service.streamChat({ user_question: 'Test' })) {
-        chunks.push(chunk);
-      }
-
-      expect(chunks).toHaveLength(1);
-      expect(chunks[0]).toMatchObject({ type: 'error', done: true });
-    });
-
-    it('should yield an error chunk when the BAML stream throws', async () => {
-      mockQdrantService.search.mockResolvedValue([]);
-      mockStreamRAGChat.mockReturnValue({
-        [Symbol.asyncIterator]: async function* () {
-          throw new Error('BAML stream failure');
-        },
-        getFinalResponse: jest.fn(),
+    it('should yield a single error chunk when ChatGraphService.stream throws on the first iteration', async () => {
+      mockChatGraph.stream.mockImplementation(async function* () {
+        throw new Error('graph unavailable');
       });
 
       const chunks: object[] = [];
@@ -175,45 +130,53 @@ describe('ChatbotService', () => {
       expect(chunks[0]).toMatchObject({ type: 'error', done: true });
     });
 
-    it('should pass conversation_history to BAML when provided', async () => {
+    it('yields a clean error chunk and does not throw when the client aborts mid-stream', async () => {
+      mockChatGraph.stream.mockImplementation(async function* () {
+        yield { kind: 'text', text: 'partial' };
+        throw new Error('aborted');
+      });
+
+      const chunks: object[] = [];
+      for await (const chunk of service.streamChat({ user_question: 'Test' })) {
+        chunks.push(chunk);
+      }
+
+      expect(chunks.at(-1)).toEqual(expect.objectContaining({ type: 'error', done: true }));
+    });
+
+    it('should pass conversation_history to ChatGraphService as a plain message array', async () => {
       const history = { messages: ['prev message'] };
-      mockStreamRAGChat.mockReturnValue(makeMockStream([], makeFinalResponse()));
-      mockQdrantService.search.mockResolvedValue([]);
+      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
 
       for await (const _ of service.streamChat({
         user_question: 'Test',
         conversation_history: history,
       })) { /* drain */ }
 
-      expect(mockStreamRAGChat).toHaveBeenCalledWith(
-        'Test',
-        expect.any(Array),
-        history,
-        null,
-        'Friuli Venezia Giulia',
-        expect.any(String),
-        null,
+      expect(mockChatGraph.stream).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationHistory: ['prev message'] }),
+        undefined,
       );
     });
 
-    it('should map search results to context chunks passed to BAML', async () => {
-      const searchResult = makeSearchResult('Trieste history');
-      mockStreamRAGChat.mockReturnValue(makeMockStream([], makeFinalResponse()));
-      mockQdrantService.search.mockResolvedValue([searchResult]);
+    it('should default conversationHistory to an empty array when no history is provided', async () => {
+      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
 
       for await (const _ of service.streamChat({ user_question: 'Test' })) { /* drain */ }
 
-      expect(mockStreamRAGChat).toHaveBeenCalledWith(
-        'Test',
-        expect.arrayContaining([
-          expect.objectContaining({ text: 'Trieste history', relevance_score: 0.9 }),
-        ]),
+      expect(mockChatGraph.stream).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationHistory: [] }),
         undefined,
-        null,
-        'Friuli Venezia Giulia',
-        expect.any(String),
-        null,
       );
+    });
+
+    it('should forward the abort signal to ChatGraphService.stream', async () => {
+      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
+      const controller = new AbortController();
+
+      for await (const _ of service.streamChat({ user_question: 'Test' }, undefined, controller.signal)) { /* drain */ }
+
+      expect(mockChatGraph.stream).toHaveBeenCalledWith(expect.anything(), controller.signal);
     });
   });
 });

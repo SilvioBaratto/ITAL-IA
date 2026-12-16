@@ -1,0 +1,157 @@
+import {
+  createRetrieveNode,
+  createRetrieveRelaxedNode,
+  shouldRelax,
+} from './retrieve.node';
+import type { ChatGraphStateType } from '../chat-graph.state';
+
+/** Builds a plausible full `ChatGraphStateType` for tests, with the given fields overridden. */
+function fakeState(overrides: Partial<ChatGraphStateType>): ChatGraphStateType {
+  return {
+    question: 'cosa vedere a Udine?',
+    regionSlug: 'friuli-venezia-giulia',
+    regionDisplay: 'Friuli-Venezia Giulia',
+    requestDatetime: '2026-12-15T10:00:00.000Z',
+    conversationHistory: [],
+    userLocation: null,
+    requestComune: null,
+    classification: { categories: [], comune: null },
+    effectiveComune: null,
+    chunks: [],
+    relaxed: false,
+    answer: null,
+    ...overrides,
+  };
+}
+
+describe('createRetrieveNode', () => {
+  it('calls search with top-k 8, region slug, category filter from classification, and classifier comune when present', async () => {
+    const qdrant = { search: jest.fn().mockResolvedValue([]) };
+    const node = createRetrieveNode(qdrant as any);
+
+    await node(
+      fakeState({
+        regionSlug: 'friuli-venezia-giulia',
+        classification: { categories: ['RESTAURANT'], comune: 'Udine' },
+        requestComune: 'Trieste',
+      }),
+    );
+
+    expect(qdrant.search).toHaveBeenCalledWith(
+      expect.any(String),
+      8,
+      'friuli-venezia-giulia',
+      ['RESTAURANT'],
+      'Udine',
+    );
+  });
+
+  it('passes undefined category filter when classification.categories is empty', async () => {
+    const qdrant = { search: jest.fn().mockResolvedValue([]) };
+    const node = createRetrieveNode(qdrant as any);
+
+    await node(
+      fakeState({
+        classification: { categories: [], comune: null },
+        requestComune: null,
+      }),
+    );
+
+    expect(qdrant.search).toHaveBeenCalledWith(
+      expect.any(String),
+      8,
+      expect.any(String),
+      undefined,
+      null,
+    );
+  });
+
+  it('falls back to requestComune when the classifier comune is whitespace-only', async () => {
+    const qdrant = { search: jest.fn().mockResolvedValue([]) };
+    const node = createRetrieveNode(qdrant as any);
+
+    await node(
+      fakeState({
+        classification: { categories: [], comune: '   ' },
+        requestComune: 'Trieste',
+      }),
+    );
+
+    expect(qdrant.search).toHaveBeenCalledWith(
+      expect.any(String),
+      8,
+      expect.any(String),
+      undefined,
+      'Trieste',
+    );
+  });
+});
+
+describe('createRetrieveRelaxedNode', () => {
+  it('drops the category and comune filters, keeps region only', async () => {
+    const qdrant = {
+      search: jest.fn().mockResolvedValue([{ score: 1, payload: {} }]),
+    };
+    const node = createRetrieveRelaxedNode(qdrant as any);
+
+    const result = await node(
+      fakeState({
+        regionSlug: 'r',
+        classification: { categories: ['RESTAURANT'], comune: 'X' },
+      }),
+    );
+
+    expect(qdrant.search).toHaveBeenCalledWith(
+      expect.any(String),
+      8,
+      'r',
+      undefined,
+      undefined,
+    );
+    expect(result.relaxed).toBe(true);
+  });
+});
+
+describe('shouldRelax', () => {
+  it('routes to retrieve_relaxed when chunks are empty and a filter was applied', () => {
+    expect(
+      shouldRelax(
+        fakeState({
+          chunks: [],
+          classification: { categories: ['RESTAURANT'], comune: null },
+        }),
+      ),
+    ).toBe('retrieve_relaxed');
+
+    expect(
+      shouldRelax(
+        fakeState({
+          chunks: [],
+          effectiveComune: 'Udine',
+          classification: { categories: [], comune: null },
+        }),
+      ),
+    ).toBe('retrieve_relaxed');
+  });
+
+  it('routes to generate when chunks are non-empty, or when empty but no filter was applied', () => {
+    expect(
+      shouldRelax(
+        fakeState({
+          chunks: [{ score: 1, payload: {} } as any],
+          classification: { categories: ['RESTAURANT'], comune: null },
+        }),
+      ),
+    ).toBe('generate');
+
+    expect(
+      shouldRelax(
+        fakeState({
+          chunks: [],
+          classification: { categories: [], comune: null },
+          effectiveComune: null,
+        }),
+      ),
+    ).toBe('generate');
+  });
+});

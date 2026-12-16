@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { QdrantService, SearchResult } from '../qdrant/qdrant.service';
-import { ChatRequestDto, ItemCategoryMapSchema, StreamChunkDto } from './dto/chat.dto';
-import type { QueryClassification } from '../../../baml_client/types';
-import { z } from 'zod';
-
-type ItemCategoryMap = z.infer<typeof ItemCategoryMapSchema>;
+import { ChatRequestDto, StreamChunkDto } from './dto/chat.dto';
+import {
+  ChatGraphService,
+  type ChatGraphInput,
+  type ChatGraphEvent,
+} from './graph/chat-graph.service';
 
 /**
  * Slug → display name for the 20 Italian regions. Kept inline rather than
@@ -77,36 +77,6 @@ function regionDisplayName(slug: string): string {
   return REGION_DISPLAY_NAMES[slug] ?? 'Italia';
 }
 
-/**
- * Serialize the last few turns of conversation into a plain-text block for
- * the classifier prompt. We only pass recent context because older turns
- * rarely change category intent — the classifier needs to handle
- * follow-ups like "e a Udine?" which only make sense with the immediately
- * preceding question.
- */
-function serializeRecentHistory(
-  history: { messages: string[] } | undefined,
-  lastN = 6,
-): string {
-  if (!history?.messages || history.messages.length === 0) return '';
-  return history.messages.slice(-lastN).join('\n');
-}
-
-function toRetrievedChunks(results: SearchResult[]) {
-  return results.map((r) => ({
-    text: r.payload.text,
-    page_title: r.payload.page_title,
-    section_title: r.payload.section_title,
-    source_url: r.payload.source_url,
-    links: JSON.stringify(r.payload.links ?? []),
-    addresses: (r.payload.addresses ?? []).join(', '),
-    image_urls: (r.payload.image_urls ?? []).join(', '),
-    opening_hours: r.payload.opening_hours ?? null,
-    prices: r.payload.prices ?? null,
-    relevance_score: r.score,
-  }));
-}
-
 function buildRequestDatetime(): string {
   const now = new Date();
   const dateStr = now.toLocaleDateString('it-IT', {
@@ -138,121 +108,20 @@ function buildRequestDatetime(): string {
 export class ChatbotService {
   private readonly logger = new Logger(ChatbotService.name);
 
-  constructor(private readonly qdrantService: QdrantService) {}
+  constructor(private readonly chatGraph: ChatGraphService) {}
 
   async *streamChat(
     request: ChatRequestDto,
+    // No current consumer. Kept so the controller's call site doesn't need
+    // a signature change if per-user personalization is added later.
     userId?: string,
+    signal?: AbortSignal,
   ): AsyncGenerator<StreamChunkDto> {
     try {
-      const { b } = await import('../../../baml_client');
-
-      // Normalize region up front so slug (for Qdrant) and display name
-      // (for LLM prompts) come from a single source of truth.
-      const regionSlug = toRegionSlug(request.region);
-      const regionDisplay = regionDisplayName(regionSlug);
-
-      const requestDatetime = buildRequestDatetime();
-      const recentHistory = serializeRecentHistory(request.conversation_history);
-
-      // Classify the question in parallel with the trip-context fetch.
-      // The Qdrant search is gated on the classification result so it runs
-      // sequentially after, but at least the slower DB-free classifier and
-      // the DB-bound trip context overlap.
-      const classifierFallback: QueryClassification = {
-        categories: [],
-        comune: null,
-      };
-
-      const [classification, tripContext] = await Promise.all([
-        b
-          .ClassifyQuery(request.user_question, regionDisplay, recentHistory)
-          .catch((err): QueryClassification => {
-            // Classifier is a soft dependency. If it fails for any reason
-            // (API blip, parse error), fall back to an unfiltered search
-            // so the chat still works — degraded, not dead.
-            this.logger.warn(`ClassifyQuery failed, proceeding unfiltered: ${err}`);
-            return classifierFallback;
-          }),
-        userId ? this.getUserTripContext(userId) : Promise.resolve(null),
-      ]);
-
-      // Effective comune precedence: explicit mention in the question
-      // beats the user's current geolocation. Someone sitting in Trieste
-      // who asks "ristoranti a Udine?" wants Udine results.
-      const effectiveComune =
-        (classification.comune && classification.comune.trim().length > 0
-          ? classification.comune.trim()
-          : request.comune_name) ?? undefined;
-
-      this.logger.debug(
-        `ClassifyQuery → region=${regionSlug} ` +
-          `categories=[${(classification.categories ?? []).join(',')}] ` +
-          `comune=${effectiveComune ?? 'null'}`,
-      );
-
-      // Cast category enum values to plain strings for the Qdrant filter.
-      // Qdrant stores `category` as a plain string in the payload, so a
-      // match against the BAML enum value works directly — the enum
-      // members and the Prisma `poi_category` values are identical by design.
-      const categoryFilter = (classification.categories ?? []).map((c) => String(c));
-
-      const searchResults = await this.qdrantService.search(
-        request.user_question,
-        // Top-K is the relevance gate now (score_threshold is just a low floor).
-        8,
-        regionSlug,
-        categoryFilter.length > 0 ? categoryFilter : undefined,
-        effectiveComune,
-      );
-      const contextChunks = toRetrievedChunks(searchResults);
-
-      const userLocationStr = request.comune_name
-        ? `L'utente si trova a ${request.comune_name}`
-        : request.user_location
-          ? `Lat ${request.user_location.latitude.toFixed(5)}, Lon ${request.user_location.longitude.toFixed(5)} (precisione: ~${Math.round(request.user_location.accuracy)}m)`
-          : null;
-
-      const stream = b.stream.StreamRAGChat(
-        request.user_question,
-        contextChunks,
-        request.conversation_history,
-        tripContext,
-        regionDisplay,
-        requestDatetime,
-        userLocationStr,
-      );
-
-      for await (const event of stream) {
-        yield {
-          type: 'partial',
-          data: {
-            text: event?.text ?? undefined,
-            images: event?.images ?? undefined,
-            links: event?.links ?? undefined,
-            map_links: event?.map_links ?? undefined,
-            tables: event?.tables ?? undefined,
-            sources: event?.sources ?? undefined,
-            item_categories: (event?.item_categories ?? undefined) as ItemCategoryMap[] | undefined,
-          },
-          done: false,
-        };
+      const input = buildGraphInput(request);
+      for await (const event of this.chatGraph.stream(input, signal)) {
+        yield toStreamChunk(event);
       }
-
-      const final = await stream.getFinalResponse();
-      yield {
-        type: 'complete',
-        data: {
-          text: final.text ?? '',
-          images: final.images ?? [],
-          links: final.links ?? [],
-          map_links: final.map_links ?? [],
-          tables: final.tables ?? [],
-          sources: final.sources ?? [],
-          item_categories: (final.item_categories ?? []) as ItemCategoryMap[],
-        },
-        done: true,
-      };
     } catch (error) {
       this.logger.error(`Stream chat error: ${error}`);
       yield {
@@ -264,8 +133,46 @@ export class ChatbotService {
       };
     }
   }
+}
 
-  private getUserTripContext(_userId: string): Promise<null> {
-    return Promise.resolve(null);
+/**
+ * Builds the graph's input from a chat request: resolves the region slug
+ * (for Qdrant) and display name (for LLM prompts) from a single source of
+ * truth, and renders the user's location, if any, into the Italian
+ * sentence the RAG-answer prompt expects.
+ */
+function buildGraphInput(request: ChatRequestDto): ChatGraphInput {
+  const regionSlug = toRegionSlug(request.region);
+  const regionDisplay = regionDisplayName(regionSlug);
+
+  const userLocationStr = request.comune_name
+    ? `L'utente si trova a ${request.comune_name}`
+    : request.user_location
+      ? `Lat ${request.user_location.latitude.toFixed(5)}, Lon ${request.user_location.longitude.toFixed(5)} (precisione: ~${Math.round(request.user_location.accuracy)}m)`
+      : null;
+
+  return {
+    question: request.user_question,
+    regionSlug,
+    regionDisplay,
+    requestDatetime: buildRequestDatetime(),
+    conversationHistory: request.conversation_history?.messages ?? [],
+    userLocation: userLocationStr,
+    requestComune: request.comune_name ?? null,
+  };
+}
+
+/** Maps one `ChatGraphEvent` to the SSE chunk shape the controller writes. */
+function toStreamChunk(event: ChatGraphEvent): StreamChunkDto {
+  if (event.kind === 'text') {
+    return { type: 'partial', data: { text: event.text }, done: false };
   }
+  if (event.kind === 'field') {
+    return {
+      type: 'partial',
+      data: { [event.field]: event.value } as StreamChunkDto['data'],
+      done: false,
+    };
+  }
+  return { type: 'complete', data: event.answer, done: true };
 }
