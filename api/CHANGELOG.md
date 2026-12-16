@@ -19,6 +19,9 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   `X-RateLimit-Remaining`, matching what `@nestjs/throttler` actually sends
   — any client code that referenced the old (incorrect, and never actually
   readable) header name needs updating.
+- Chat retrieval's result count now follows `QDRANT_SEARCH_LIMIT` instead
+  of an ignored, hardcoded value of 8 — operators who already set this
+  variable will see retrieval behavior actually change to match it.
 
 ### Added
 
@@ -45,6 +48,13 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   schemes, rejecting `javascript:`/`data:` values.
 - Database connections now verify the Supabase server's TLS certificate
   against a pinned root CA, instead of disabling certificate verification.
+- The HTTP request log no longer writes the query string, only the path
+  — coordinates and search terms no longer land in plaintext logs.
+- The chat pipeline no longer places client-supplied conversation history,
+  knowledge-base content, or location data directly in the LLM's system
+  message: history is sent as separate user/assistant messages, and the
+  remaining reference data is fenced with an explicit "not instructions"
+  marker. Closes a prompt-injection path.
 
 ### Removed
 
@@ -60,3 +70,16 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
 - Region-name normalization now matches both the ASCII apostrophe and the
   Unicode right single quotation mark (e.g. "Valle d'Aosta" typed with a
   smart quote no longer silently falls back to the default region).
+- The chat pipeline's query-classification and answer-generation steps now
+  re-validate the LLM's structured output against their Zod schemas before
+  trusting it (the SDK's own schema enforcement doesn't always run on the
+  streaming path used here). Invalid classifier output falls back to an
+  unfiltered search instead of propagating; invalid generator output ends
+  the turn with the existing generic error message instead of reaching
+  the client. A streamed answer field that fails this check is dropped
+  from that update rather than sent through unvalidated.
+- Account deletion now removes a user's saved items before deleting their
+  Supabase account, not after. Previously, a failure deleting saved items
+  that happened *after* the Supabase account was already gone left the
+  user locked out with no way to retry and orphaned data behind; now that
+  failure leaves the account intact so the user can retry.

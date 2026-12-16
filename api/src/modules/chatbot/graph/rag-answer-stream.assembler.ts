@@ -86,8 +86,9 @@ export class RagAnswerStreamAssembler {
    * @returns The events this call newly produced: at most one `text` event
    *   carrying the longest parseable prefix of the `text` field seen so
    *   far, followed by one `field` event for every field whose value newly
-   *   closed, in schema order. Each field event fires exactly once per
-   *   instance.
+   *   closed *and* passed its own schema validation, in schema order. A
+   *   field that fails validation produces no event at all — it's dropped,
+   *   not substituted — and fires at most once per instance.
    */
   push(rawChunkText: string): AssemblerEvent[] {
     this.buffer += rawChunkText;
