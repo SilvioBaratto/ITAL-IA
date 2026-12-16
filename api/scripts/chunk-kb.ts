@@ -86,11 +86,6 @@ interface FlatChunk {
   total_chunks_in_page: number;
 }
 
-interface ComuneRow {
-  name: string;
-  province: string;
-}
-
 interface SourceFile {
   filePath: string; // absolute path
   region: string; // slug, e.g. 'friuli-venezia-giulia'

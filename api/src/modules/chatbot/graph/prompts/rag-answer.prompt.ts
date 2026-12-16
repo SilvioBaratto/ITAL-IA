@@ -45,10 +45,10 @@ Sei un esperto assistente per la regione ${regionDisplay}, Italia. Rispondi SEMP
 }
 
 /**
- * Renders one retrieved chunk. Qdrant payloads reach here via an unchecked
- * cast (`QdrantService.search()`), so the array fields are defensively
- * nulled out with `?? []` rather than assumed present, mirroring the guard
- * the retired BAML-era `chatbot.service.ts` applied for the same reason.
+ * Renders one retrieved chunk. `QdrantService.search()` now schema-validates
+ * every payload and drops a hit outright if these array fields are missing,
+ * so the `?? []` here is defense-in-depth against a future schema change
+ * that makes a field optional, not a guard against today's real payloads.
  */
 function renderChunk(chunk: RagAnswerPromptInput['chunks'][number]): string {
   const lines = [

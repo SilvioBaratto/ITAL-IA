@@ -37,7 +37,6 @@ export default tseslint.config(
       // several places and get validated later by Zod schemas; banning
       // `any` outright would force casts that are less honest than the type.
       '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-floating-promises': 'warn',
       // Pervasive on the Prisma/Qdrant/LangChain/Supabase SDK boundaries,
       // which this project doesn't control the typings of, and in Jest
       // mocks of them; type-checked linting flags these constantly without
@@ -54,10 +53,9 @@ export default tseslint.config(
       '@typescript-eslint/no-require-imports': 'warn',
       // Matches the leading-underscore convention already used across this
       // codebase (e.g. LangGraph node params, drain loops in tests) to mark
-      // a binding as intentionally unused. Severity stays at the
-      // typescript-eslint default (warn) rather than escalating to error.
+      // a binding as intentionally unused.
       '@typescript-eslint/no-unused-vars': [
-        'warn',
+        'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
       ],
     },

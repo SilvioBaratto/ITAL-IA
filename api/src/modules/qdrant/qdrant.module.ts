@@ -9,9 +9,10 @@ import { QDRANT_SERVICE } from './qdrant.tokens';
     EmbeddingsClientService,
     QdrantService,
     // `useExisting` so the concrete class and the token resolve to the
-    // same instance — existing code that still injects `QdrantService`
-    // directly (e.g. scripts/debug-retrieval.ts) and new code injecting
-    // via `QDRANT_SERVICE` both see one Qdrant connection.
+    // same instance — code injecting the concrete `QdrantService` and
+    // code injecting via `QDRANT_SERVICE`/`IQdrantService` both see one
+    // Qdrant connection, not two. `scripts/debug-retrieval.ts` builds its
+    // own standalone module and isn't a consumer of this one.
     { provide: QDRANT_SERVICE, useExisting: QdrantService },
   ],
   exports: [QdrantService, QDRANT_SERVICE, EmbeddingsClientService],

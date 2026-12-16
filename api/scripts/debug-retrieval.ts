@@ -1,5 +1,7 @@
 /**
- * Retrieval-quality inspector — ad-hoc debug tool (NOT committed).
+ * Retrieval-quality inspector — ad-hoc debug tool, run manually; not part
+ * of the app's runtime (CI still lints and format-checks it, like every
+ * other file under scripts/).
  *
  * Shows the FULL ranked Qdrant result for a query WITH cosine scores, INCLUDING
  * the sub-threshold matches the runtime QdrantService.search() hides — so you can
