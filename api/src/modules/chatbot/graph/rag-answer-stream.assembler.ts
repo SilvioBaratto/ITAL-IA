@@ -1,5 +1,6 @@
+import { Logger } from '@nestjs/common';
 import { parsePartialJson } from '@langchain/core/output_parsers';
-import type { RagAnswerLlm } from './schemas/rag-answer.schema';
+import { RagAnswerLlmSchema, type RagAnswerLlm } from './schemas/rag-answer.schema';
 
 /**
  * Field order mirrors `RagAnswerLlmSchema`'s declaration order. The
@@ -18,6 +19,9 @@ const FIELD_ORDER: Array<keyof RagAnswerLlm> = [
 
 /** Sentinel distinguishing "field not closed yet" from any valid JSON value, including falsy ones. */
 const NOT_CLOSED: unique symbol = Symbol('rag-answer-field-not-closed');
+
+/** Sentinel for a closed field whose value failed schema validation and must not reach the client. */
+const SKIP_FIELD: unique symbol = Symbol('rag-answer-field-skip');
 
 /**
  * Reports whether a buffer ends mid-way through a JSON string escape
@@ -66,6 +70,7 @@ export class RagAnswerFieldAssemblyError extends Error {
  * closing boundary (or, for the last field, by a full `JSON.parse`).
  */
 export class RagAnswerStreamAssembler {
+  private readonly logger = new Logger(RagAnswerStreamAssembler.name);
   private buffer = '';
   private lastEmittedText = '';
   /** Index into `FIELD_ORDER` of the next field (after `text`) still to emit. */
@@ -136,11 +141,37 @@ export class RagAnswerStreamAssembler {
         break;
       }
 
-      events.push({ kind: 'field', field, value });
+      const validated = this.validateField(field, value);
+      if (validated !== SKIP_FIELD) {
+        events.push({ kind: 'field', field, value: validated });
+      }
       this.nextFieldIndex += 1;
     }
 
     return events;
+  }
+
+  /**
+   * Re-validates a just-closed field against its own schema shape before it
+   * is allowed into an SSE chunk. `withStructuredOutput`'s streaming path
+   * never runs `RagAnswerLlmSchema` as a runtime validator (see
+   * `generate.node.ts`'s own end-of-turn re-validation for why), so without
+   * this check a misbehaving model or gateway could get a disallowed value
+   * — e.g. a `javascript:`-scheme URL in `links` — in front of the client
+   * mid-stream, before that end-of-turn check ever runs. Skipping the
+   * update (rather than substituting a placeholder) is safe here: the
+   * eventual `complete` chunk carries the fully re-validated answer
+   * regardless of what partial updates were sent along the way.
+   */
+  private validateField(field: keyof RagAnswerLlm, value: unknown): unknown {
+    const result = RagAnswerLlmSchema.shape[field].safeParse(value);
+    if (!result.success) {
+      this.logger.warn(
+        `Dropping streamed "${field}" update that failed schema validation: ${JSON.stringify(result.error.issues)}`,
+      );
+      return SKIP_FIELD;
+    }
+    return result.data;
   }
 
   /** Closure signal for the final field: the whole buffer is valid JSON. */

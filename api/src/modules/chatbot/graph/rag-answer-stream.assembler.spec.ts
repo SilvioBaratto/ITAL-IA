@@ -40,12 +40,18 @@ function ragAnswerTextArbitrary(): fc.Arbitrary<string> {
 /** Generates a valid `RagAnswerLlm`-shaped object with small, bounded field sizes. */
 function ragAnswerLlmArbitrary(): fc.Arbitrary<RagAnswerLlm> {
   const shortString = fc.string({ maxLength: 10 });
+  // Every url-bearing field is schema-restricted to https URLs (see
+  // `rag-answer-stream.assembler.ts`'s field re-validation); generating
+  // arbitrary strings there would make the assembler legitimately drop
+  // fields, breaking this property test's "every field is emitted exactly
+  // once" invariant for reasons unrelated to what it's testing.
+  const httpsUrl = fc.webUrl({ validSchemes: ['https'] });
 
   return fc.record({
     text: ragAnswerTextArbitrary(),
-    images: fc.array(fc.record({ url: shortString, alt: shortString }), { maxLength: 3 }),
-    links: fc.array(fc.record({ text: shortString, url: shortString }), { maxLength: 3 }),
-    map_links: fc.array(fc.record({ place_name: shortString, address: shortString, maps_url: shortString }), {
+    images: fc.array(fc.record({ url: httpsUrl, alt: shortString }), { maxLength: 3 }),
+    links: fc.array(fc.record({ text: shortString, url: httpsUrl }), { maxLength: 3 }),
+    map_links: fc.array(fc.record({ place_name: shortString, address: shortString, maps_url: httpsUrl }), {
       maxLength: 3,
     }),
     tables: fc.array(
@@ -56,7 +62,7 @@ function ragAnswerLlmArbitrary(): fc.Arbitrary<RagAnswerLlm> {
       }),
       { maxLength: 2 },
     ),
-    sources: fc.array(fc.record({ title: shortString, url: shortString }), { maxLength: 3 }),
+    sources: fc.array(fc.record({ title: shortString, url: httpsUrl }), { maxLength: 3 }),
     item_categories: fc.array(
       fc.record({ name: shortString, category: fc.constantFrom(...SAVED_ITEM_CATEGORIES) }),
       { maxLength: 3 },
@@ -90,7 +96,7 @@ describe('RagAnswerStreamAssembler', () => {
     const assembler = new RagAnswerStreamAssembler();
     const full = JSON.stringify({
       text: 'hi',
-      images: [{ url: 'u', alt: 'a' }],
+      images: [{ url: 'https://example.com/image.png', alt: 'a' }],
       links: [],
       map_links: [],
       tables: [],
@@ -108,7 +114,7 @@ describe('RagAnswerStreamAssembler', () => {
       'sources',
       'item_categories',
     ]);
-    expect(events[0].value).toEqual([{ url: 'u', alt: 'a' }]);
+    expect(events[0].value).toEqual([{ url: 'https://example.com/image.png', alt: 'a' }]);
   });
 
   it('handles a chunk boundary landing inside an accented Italian word', () => {
@@ -132,6 +138,29 @@ describe('RagAnswerStreamAssembler', () => {
     ];
 
     expect(textEventsOf(events).at(-1)).toBe('ciao 😀');
+  });
+
+  it('drops a closed field update whose value fails its own sub-schema (disallowed URL scheme)', () => {
+    const full = JSON.stringify({
+      text: 'hi',
+      images: [{ url: 'javascript:alert(1)', alt: 'a' }],
+      links: [],
+      map_links: [],
+      tables: [],
+      sources: [],
+      item_categories: [],
+    });
+    const assembler = new RagAnswerStreamAssembler();
+
+    const events = fieldEventsOf(assembler.push(full));
+
+    expect(events.map((event) => event.field)).toEqual([
+      'links',
+      'map_links',
+      'tables',
+      'sources',
+      'item_categories',
+    ]);
   });
 
   it('throws once a field boundary is found but its value fails to parse', () => {
