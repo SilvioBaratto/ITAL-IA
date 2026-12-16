@@ -83,3 +83,20 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   that happened *after* the Supabase account was already gone left the
   user locked out with no way to retry and orphaned data behind; now that
   failure leaves the account intact so the user can retry.
+- Updated dependencies to clear 25 high/critical `npm audit` findings
+  (`@nestjs/core`, `@nestjs/platform-express`, `@nestjs/swagger`,
+  `@nestjs/config`, `body-parser`, `multer`, `path-to-regexp`,
+  `cross-spawn`, `proxy-addr`, `undici`, `js-yaml`, `lodash`); no
+  `package.json` version ranges changed, only the resolved lockfile
+  versions. Pinned `effect` (a transitive dependency of Prisma's CLI
+  tooling, never loaded by the running API) to `3.22.6` via an override
+  to clear its one remaining ReDoS advisory without downgrading Prisma.
+
+### Security
+
+- CI now runs ESLint, a Prettier format check, and `npm audit
+  --omit=dev --audit-level=high` on every push to `main`/`development`
+  and every pull request, alongside the existing build and test steps
+  (now run with coverage enforcement). The `lint` script's glob was also
+  fixed — it pointed at a `test/` directory that doesn't exist in this
+  project, so it silently linted nothing before.
