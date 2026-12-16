@@ -120,7 +120,10 @@ describe('QdrantService', () => {
   });
 
   it('should return mapped results with score and payload', async () => {
-    const results = await service.search('test query', { limit: 5, region: 'Friuli Venezia Giulia' });
+    const results = await service.search('test query', {
+      limit: 5,
+      region: 'Friuli Venezia Giulia',
+    });
 
     expect(results).toHaveLength(1);
     expect(results[0].score).toBe(0.9);
@@ -155,7 +158,9 @@ describe('QdrantService', () => {
   });
 
   it('does not retry a non-retryable 4xx Qdrant response', async () => {
-    const badRequest = new QdrantClientUnexpectedResponseError('Unexpected Response: 400 (Bad Request)');
+    const badRequest = new QdrantClientUnexpectedResponseError(
+      'Unexpected Response: 400 (Bad Request)',
+    );
     mockSearch.mockRejectedValue(badRequest);
 
     await expect(service.search('test query')).rejects.toBe(badRequest);

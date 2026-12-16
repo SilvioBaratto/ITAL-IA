@@ -51,10 +51,7 @@ describe('QdrantModule DI wiring', () => {
     };
 
     const moduleRef = await Test.createTestingModule({
-      providers: [
-        FakeQdrantConsumer,
-        { provide: QDRANT_SERVICE, useValue: fakeQdrant },
-      ],
+      providers: [FakeQdrantConsumer, { provide: QDRANT_SERVICE, useValue: fakeQdrant }],
     }).compile();
 
     const consumer = moduleRef.get(FakeQdrantConsumer);

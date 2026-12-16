@@ -39,7 +39,10 @@ const UNEXPECTED_RESPONSE_STATUS_PATTERN = /^Unexpected Response: (\d{3})/;
  * other thrown error is treated as a network-level failure and retried.
  */
 function isRetryableQdrantError(error: unknown): boolean {
-  if (error instanceof QdrantClientTimeoutError || error instanceof QdrantClientResourceExhaustedError) {
+  if (
+    error instanceof QdrantClientTimeoutError ||
+    error instanceof QdrantClientResourceExhaustedError
+  ) {
     return true;
   }
   if (error instanceof QdrantClientUnexpectedResponseError) {
@@ -161,7 +164,9 @@ export class QdrantService implements IQdrantService, OnModuleInit {
         delayMs: QDRANT_SEARCH_RETRY_DELAY_MS,
         isRetryable: isRetryableQdrantError,
         onRetry: (error, attempt) =>
-          this.logger.warn(`Qdrant search failed on attempt ${attempt}, retrying: ${String(error)}`),
+          this.logger.warn(
+            `Qdrant search failed on attempt ${attempt}, retrying: ${String(error)}`,
+          ),
       },
     );
 
