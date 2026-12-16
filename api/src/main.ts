@@ -19,6 +19,12 @@ async function bootstrap() {
 bootstrap().catch((error: unknown) => {
   // A rejected bootstrap (e.g. DB unreachable) must crash the process
   // loudly rather than leave an unhandled rejection with no exit code.
-  console.error('Failed to bootstrap application', error);
+  // configureApp() has already swapped in the structured AppLoggerService
+  // by the time this can fire, so route through Logger instead of
+  // console.error to keep this line in the same JSON log stream.
+  new Logger('Bootstrap').fatal(
+    `Failed to bootstrap application: ${error instanceof Error ? error.message : String(error)}`,
+    error instanceof Error ? error.stack : undefined,
+  );
   process.exitCode = 1;
 });

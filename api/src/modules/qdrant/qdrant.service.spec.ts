@@ -6,7 +6,7 @@ import {
   QdrantClientTimeoutError,
   QdrantClientUnexpectedResponseError,
 } from '@qdrant/js-client-rest';
-import { QdrantService } from './qdrant.service';
+import { QDRANT_REQUEST_TIMEOUT_MS, QdrantService } from './qdrant.service';
 import { EmbeddingsClientService } from './embeddings-client.service';
 import type { ItaliaKBPayload } from './schemas/italia-kb-payload.schema';
 
@@ -204,5 +204,55 @@ describe('QdrantService', () => {
         qdrantError.stack,
       );
     });
+  });
+});
+
+describe('QdrantService constructor', () => {
+  it('passes the timeout to the QdrantClient constructor in milliseconds, unconverted', async () => {
+    const actualModule =
+      jest.requireActual<typeof import('@qdrant/js-client-rest')>('@qdrant/js-client-rest');
+    const ActualQdrantClient = actualModule.QdrantClient;
+    const ctorSpy = jest
+      .spyOn(actualModule, 'QdrantClient')
+      .mockImplementation(
+        (...args: ConstructorParameters<typeof ActualQdrantClient>) =>
+          new ActualQdrantClient(...args),
+      );
+
+    const module = await Test.createTestingModule({
+      providers: [
+        QdrantService,
+        {
+          provide: ConfigService,
+          useValue: {
+            getOrThrow: jest.fn((key: string) => {
+              const env: Record<string, string> = {
+                QDRANT_URL: 'http://localhost:6333',
+                QDRANT_API_KEY: 'test-key',
+                QDRANT_COLLECTION_NAME: 'italia-kb',
+                QDRANT_SCORE_THRESHOLD: '0.3',
+                QDRANT_SEARCH_LIMIT: '5',
+                OPENAI_EMBEDDINGS_MODEL: 'text-embedding-3-large',
+                OPENAI_API_KEY: 'test-openai-key',
+                OPENAI_EMBEDDINGS_DIM: '3072',
+              };
+              return env[key];
+            }),
+            get: jest.fn(() => undefined),
+          },
+        },
+        EmbeddingsClientService,
+      ],
+    }).compile();
+    module.get(QdrantService);
+
+    expect(ctorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ timeout: QDRANT_REQUEST_TIMEOUT_MS }),
+    );
+    // A regression guard for the ms/seconds mixup this test exists to catch:
+    // 8 would mean the value was wrongly divided down to "seconds".
+    expect(ctorSpy.mock.calls[0]?.[0]?.timeout).toBeGreaterThan(1000);
+
+    ctorSpy.mockRestore();
   });
 });

@@ -79,12 +79,14 @@ export class QdrantService implements IQdrantService, OnModuleInit {
     this.client = new QdrantClient({
       url: config.getOrThrow<string>('QDRANT_URL'),
       apiKey: config.getOrThrow<string>('QDRANT_API_KEY'),
-      // Seconds, not ms: the SDK's own request timeout, documented as
-      // wrapping every call in `fetch`'s AbortSignal internally. This is
+      // Milliseconds: the SDK passes this straight to `setTimeout` for its
+      // internal AbortController (see api-client.js), not to the server as
+      // a request-body `timeout` field (that one's docstrings do say
+      // seconds, but it's a different option on a different call). This is
       // the only timeout lever `QdrantClient.search()` exposes — its
       // per-call options don't accept a signal — so it's set here instead
       // of at each call site.
-      timeout: Math.ceil(QDRANT_REQUEST_TIMEOUT_MS / 1000),
+      timeout: QDRANT_REQUEST_TIMEOUT_MS,
     });
 
     this.collectionName = config.getOrThrow<string>('QDRANT_COLLECTION_NAME');

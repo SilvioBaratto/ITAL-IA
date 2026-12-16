@@ -14,6 +14,8 @@ export const EMBEDDINGS_REQUEST_TIMEOUT_MS = 8_000;
 
 const EMBEDDINGS_MAX_ATTEMPTS = 2; // 1 retry
 const EMBEDDINGS_RETRY_DELAY_MS = 300;
+const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+const ERROR_BODY_PREVIEW_LENGTH = 500;
 
 /**
  * Thrown for a non-2xx OpenAI embeddings response. Carries the HTTP status
@@ -71,7 +73,7 @@ export class EmbeddingsClientService {
   private readonly vectorSize: number;
 
   constructor(config: ConfigService) {
-    const baseUrl = (config.get<string>('OPENAI_BASE_URL') ?? 'https://api.openai.com/v1').replace(
+    const baseUrl = (config.get<string>('OPENAI_BASE_URL') ?? DEFAULT_OPENAI_BASE_URL).replace(
       /\/+$/,
       '',
     );
@@ -135,7 +137,7 @@ export class EmbeddingsClientService {
       const body = await res.text().catch(() => '');
       throw new EmbeddingsHttpError(
         res.status,
-        `OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, 500)}`,
+        `OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, ERROR_BODY_PREVIEW_LENGTH)}`,
       );
     }
 
