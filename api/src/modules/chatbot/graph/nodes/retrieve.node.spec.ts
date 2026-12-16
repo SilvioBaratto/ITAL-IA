@@ -1,10 +1,10 @@
 import { createRetrieveNode, createRetrieveRelaxedNode, shouldRelax } from './retrieve.node';
-import type { QdrantService } from '../../../qdrant/qdrant.service';
+import type { IQdrantService } from '../../../qdrant/qdrant.interface';
 import type { ChatGraphStateType } from '../chat-graph.state';
 
-/** Casts a minimal `{ search }` test double to the node factories' `QdrantService` parameter. */
-function asQdrantService(qdrant: { search: jest.Mock }): QdrantService {
-  return qdrant as unknown as QdrantService;
+/** Casts a minimal `{ search }` test double to the node factories' `IQdrantService` parameter. */
+function asQdrantService(qdrant: { search: jest.Mock }): IQdrantService {
+  return qdrant as unknown as IQdrantService;
 }
 
 /** Builds a plausible full `ChatGraphStateType` for tests, with the given fields overridden. */
@@ -39,16 +39,14 @@ describe('createRetrieveNode', () => {
       }),
     );
 
-    // `undefined` leaves `QdrantService.search()`'s own default parameter
-    // (driven by `QDRANT_SEARCH_LIMIT`) in charge of the limit, instead of
+    // `limit` is absent from the options object, leaving `QdrantService.search()`'s
+    // own default (driven by `QDRANT_SEARCH_LIMIT`) in charge of it, instead of
     // this node silently overriding the configured value.
-    expect(qdrant.search).toHaveBeenCalledWith(
-      expect.any(String),
-      undefined,
-      'friuli-venezia-giulia',
-      ['RESTAURANT'],
-      'Udine',
-    );
+    expect(qdrant.search).toHaveBeenCalledWith(expect.any(String), {
+      region: 'friuli-venezia-giulia',
+      categories: ['RESTAURANT'],
+      comuneName: 'Udine',
+    });
   });
 
   it('passes undefined category filter when classification.categories is empty', async () => {
@@ -62,13 +60,11 @@ describe('createRetrieveNode', () => {
       }),
     );
 
-    expect(qdrant.search).toHaveBeenCalledWith(
-      expect.any(String),
-      undefined,
-      expect.any(String),
-      undefined,
-      null,
-    );
+    expect(qdrant.search).toHaveBeenCalledWith(expect.any(String), {
+      region: expect.any(String),
+      categories: undefined,
+      comuneName: undefined,
+    });
   });
 
   it('falls back to requestComune when the classifier comune is whitespace-only', async () => {
@@ -82,13 +78,11 @@ describe('createRetrieveNode', () => {
       }),
     );
 
-    expect(qdrant.search).toHaveBeenCalledWith(
-      expect.any(String),
-      undefined,
-      expect.any(String),
-      undefined,
-      'Trieste',
-    );
+    expect(qdrant.search).toHaveBeenCalledWith(expect.any(String), {
+      region: expect.any(String),
+      categories: undefined,
+      comuneName: 'Trieste',
+    });
   });
 });
 
@@ -106,13 +100,7 @@ describe('createRetrieveRelaxedNode', () => {
       }),
     );
 
-    expect(qdrant.search).toHaveBeenCalledWith(
-      expect.any(String),
-      undefined,
-      'r',
-      undefined,
-      undefined,
-    );
+    expect(qdrant.search).toHaveBeenCalledWith(expect.any(String), { region: 'r' });
     expect(result.relaxed).toBe(true);
   });
 });

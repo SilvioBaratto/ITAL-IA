@@ -1,5 +1,5 @@
 import type { RunnableConfig } from '@langchain/core/runnables';
-import type { QdrantService } from '../../../qdrant/qdrant.service';
+import type { IQdrantService } from '../../../qdrant/qdrant.interface';
 import { CHAT_GRAPH_NODES, type ChatGraphStateType } from '../chat-graph.state';
 
 /**
@@ -13,7 +13,7 @@ import { CHAT_GRAPH_NODES, type ChatGraphStateType } from '../chat-graph.state';
  *   comune filter actually applied, and `relaxed: false` to mark this as
  *   the unrelaxed attempt.
  */
-export function createRetrieveNode(qdrant: QdrantService) {
+export function createRetrieveNode(qdrant: IQdrantService) {
   return async (
     state: ChatGraphStateType,
     _config?: RunnableConfig,
@@ -29,20 +29,14 @@ export function createRetrieveNode(qdrant: QdrantService) {
       ? state.classification.categories
       : undefined;
 
-    const chunks = await qdrant.search(
-      state.question,
-      // Omitted, not a hardcoded top-K: `QdrantService.search()`'s own
-      // default parameter already resolves this from `QDRANT_SEARCH_LIMIT`,
-      // which must stay the single source of truth for this value.
-      undefined,
-      state.regionSlug,
-      categoryFilter,
-      // QdrantService.search declares this parameter as `string | undefined`,
-      // predating the `string | null` classifier/request comune fields it is
-      // fed from here; null is treated identically to undefined at runtime
-      // (both skip the comune filter), so the assertion is safe.
-      effectiveComune as string | undefined,
-    );
+    const chunks = await qdrant.search(state.question, {
+      // `limit` omitted, not a hardcoded top-K: `QdrantService.search()`'s
+      // own default resolves this from `QDRANT_SEARCH_LIMIT`, which must
+      // stay the single source of truth for this value.
+      region: state.regionSlug,
+      categories: categoryFilter,
+      comuneName: effectiveComune ?? undefined,
+    });
 
     return { effectiveComune, chunks, relaxed: false };
   };
@@ -57,20 +51,14 @@ export function createRetrieveNode(qdrant: QdrantService) {
  * @returns A LangGraph node function resolving to the unfiltered chunks and
  *   `relaxed: true` to mark this as the relaxed attempt.
  */
-export function createRetrieveRelaxedNode(qdrant: QdrantService) {
+export function createRetrieveRelaxedNode(qdrant: IQdrantService) {
   return async (
     state: ChatGraphStateType,
     _config?: RunnableConfig,
   ): Promise<Partial<ChatGraphStateType>> => {
-    const chunks = await qdrant.search(
-      state.question,
-      // See the comment in `createRetrieveNode` above: let the default
-      // parameter apply the `QDRANT_SEARCH_LIMIT`-derived limit.
-      undefined,
-      state.regionSlug,
-      undefined,
-      undefined,
-    );
+    // `limit` omitted — see the comment in `createRetrieveNode` above —
+    // and every narrowing filter dropped except region.
+    const chunks = await qdrant.search(state.question, { region: state.regionSlug });
 
     return { chunks, relaxed: true };
   };

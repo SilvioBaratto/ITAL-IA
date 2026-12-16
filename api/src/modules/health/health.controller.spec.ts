@@ -3,7 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import type { Response } from 'express';
 import { HealthController } from './health.controller';
 import { PrismaService } from '../../prisma/prisma.service';
-import { QdrantService } from '../qdrant/qdrant.service';
+import { QDRANT_SERVICE } from '../qdrant/qdrant.tokens';
 
 describe('HealthController', () => {
   let controller: HealthController;
@@ -20,7 +20,7 @@ describe('HealthController', () => {
       controllers: [HealthController],
       providers: [
         { provide: PrismaService, useValue: mockPrisma },
-        { provide: QdrantService, useValue: mockQdrant },
+        { provide: QDRANT_SERVICE, useValue: mockQdrant },
       ],
     }).compile();
 

@@ -223,9 +223,8 @@ describe('ChatGraphService', () => {
     const events = await collect(service.stream(fakeInput()));
 
     expect(search).toHaveBeenCalledTimes(2);
-    expect(search.mock.calls[0][3]).toEqual(['RESTAURANT']);
-    expect(search.mock.calls[1][3]).toBeUndefined();
-    expect(search.mock.calls[1][4]).toBeUndefined();
+    expect(search.mock.calls[0][1]).toMatchObject({ categories: ['RESTAURANT'] });
+    expect(search.mock.calls[1][1]).toEqual({ region: expect.any(String) });
     expect(events.at(-1)).toEqual({ kind: 'answer', answer });
   });
 });

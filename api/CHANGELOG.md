@@ -34,6 +34,10 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
 - Structured JSON logging (one object per line: timestamp, level, message,
   context, request id) replacing Nest's default colorized text output.
 - `GET /api/v1/health` now also checks Qdrant, not just the database.
+- Chat retrieval's Qdrant search and OpenAI embeddings calls now time out
+  (8s each) and retry once on a transient failure (a timeout, a network
+  error, a 5xx, or a 429) instead of a hung or flaky upstream call hanging
+  the whole chat request indefinitely.
 
 ### Changed
 

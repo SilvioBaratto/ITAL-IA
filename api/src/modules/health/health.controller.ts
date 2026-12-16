@@ -1,9 +1,10 @@
-import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Inject, Res } from '@nestjs/common';
 import { ApiOperation, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
 import type { Response } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
-import { QdrantService } from '../qdrant/qdrant.service';
+import type { IQdrantService } from '../qdrant/qdrant.interface';
+import { QDRANT_SERVICE } from '../qdrant/qdrant.tokens';
 import { Public } from '../../common/decorators/public.decorator';
 import { HealthCheckResponseDto } from './dto/health-check-response.dto';
 
@@ -13,7 +14,7 @@ import { HealthCheckResponseDto } from './dto/health-check-response.dto';
 export class HealthController {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly qdrant: QdrantService,
+    @Inject(QDRANT_SERVICE) private readonly qdrant: IQdrantService,
   ) {}
 
   @Get()

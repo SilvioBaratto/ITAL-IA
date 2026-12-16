@@ -14,9 +14,14 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { QdrantClient } from '@qdrant/js-client-rest';
-import { QdrantService, ItaliaKBPayload } from '../src/modules/qdrant/qdrant.service';
+import { EmbeddingsClientService } from '../src/modules/qdrant/embeddings-client.service';
+import { QdrantService } from '../src/modules/qdrant/qdrant.service';
+import type { ItaliaKBPayload } from '../src/modules/qdrant/schemas/italia-kb-payload.schema';
 
-@Module({ imports: [ConfigModule.forRoot({ isGlobal: true })], providers: [QdrantService] })
+@Module({
+  imports: [ConfigModule.forRoot({ isGlobal: true })],
+  providers: [EmbeddingsClientService, QdrantService],
+})
 class DebugModule {}
 
 const DEFAULT_LIMIT = 15;
