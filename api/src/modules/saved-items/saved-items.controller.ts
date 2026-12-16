@@ -4,6 +4,7 @@ import {
   Post,
   Delete,
   Param,
+  ParseUUIDPipe,
   Body,
   Query,
   HttpCode,
@@ -52,7 +53,7 @@ export class SavedItemsController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a saved item (verifies user ownership)' })
-  async delete(@Param('id') id: string, @Request() req: any) {
+  async delete(@Param('id', ParseUUIDPipe) id: string, @Request() req: any) {
     const userId = req.user.id;
     await this.savedItemsService.delete(id, userId);
   }
