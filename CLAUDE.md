@@ -58,7 +58,6 @@ Helmet -> CORS -> `/api/v1` prefix -> LoggingMiddleware -> ThrottlerGuard (100 r
 - **saved-items** — user bookmarks. Upsert with async best-effort POI linking (case-insensitive name match against PointOfInterest table, non-blocking).
 - **qdrant** — wraps `@qdrant/js-client-rest`. `embed()` POSTs to the OpenAI `/v1/embeddings` endpoint with `text-embedding-3-large` (3072-dim, via `OPENAI_API_KEY` / `OPENAI_EMBEDDINGS_MODEL`, optional `OPENAI_BASE_URL`), with a runtime guard that throws if the returned vector length != `OPENAI_EMBEDDINGS_DIM`. `search()` does cosine similarity with optional region filter.
 - **health** — `@Public()`, checks DB with `SELECT 1`.
-- **test** — in-memory CRUD for testing.
 
 ### Database (Prisma)
 

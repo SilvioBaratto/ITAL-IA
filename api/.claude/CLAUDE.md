@@ -28,7 +28,7 @@ Helmet -> CORS -> `/api/v1` prefix -> LoggingMiddleware -> ThrottlerGuard (100 r
 
 ### Modules
 
-`auth`, `chatbot`, `chat-conversation`, `region`, `poi`, `saved-items`, `qdrant`, `health`, `test`. See root `CLAUDE.md` for details on each.
+`auth`, `chatbot`, `chat-conversation`, `region`, `poi`, `saved-items`, `qdrant`, `health`. See root `CLAUDE.md` for details on each.
 
 ### Key patterns
 
