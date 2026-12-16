@@ -53,7 +53,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       const detail = exception instanceof Error ? exception.message : String(exception);
       const stack = exception instanceof Error ? exception.stack : undefined;
-      this.logger.error(`Unhandled ${status} exception on ${request.url}: ${detail}`, stack);
+      this.logger.error(`Unhandled ${status} exception on ${request.path}: ${detail}`, stack);
     }
 
     response.status(status).json({
