@@ -31,8 +31,6 @@ export function createChatModel(options: ChatModelOptions): ChatOpenAI {
     timeout: options.timeoutMs,
     useResponsesApi: true,
     zdrEnabled: true,
-    configuration: options.baseURL
-      ? { baseURL: options.baseURL }
-      : undefined,
+    configuration: options.baseURL ? { baseURL: options.baseURL } : undefined,
   });
 }

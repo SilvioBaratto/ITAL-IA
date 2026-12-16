@@ -75,10 +75,13 @@ class ScriptedStructuredChatModel extends BaseChatModel<ScriptedCallOptions> {
     const name = config?.name ?? 'default';
     return RunnableLambda.from(async (input: unknown, runConfig?: RunnableConfig) => {
       const scriptedResponseText = this.takeNextResponse(name);
-      const message = await this.invoke(input as BaseMessage[], {
-        ...runConfig,
-        scriptedResponseText,
-      } as ScriptedCallOptions);
+      const message = await this.invoke(
+        input as BaseMessage[],
+        {
+          ...runConfig,
+          scriptedResponseText,
+        } as ScriptedCallOptions,
+      );
       const content = typeof message.content === 'string' ? message.content : '';
       return JSON.parse(content) as RunOutput;
     });

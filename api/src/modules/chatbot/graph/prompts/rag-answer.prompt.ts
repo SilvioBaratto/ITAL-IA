@@ -96,10 +96,7 @@ ${body}
 <<< FINE ${label} <<<`;
 }
 
-function renderChunksBlock(
-  chunks: RagAnswerPromptInput['chunks'],
-  regionDisplay: string,
-): string {
+function renderChunksBlock(chunks: RagAnswerPromptInput['chunks'], regionDisplay: string): string {
   if (chunks.length === 0) {
     return '';
   }

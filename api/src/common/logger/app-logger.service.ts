@@ -164,8 +164,7 @@ export class AppLoggerService implements LoggerService {
 
   private write(line: LogLine): void {
     const output = `${JSON.stringify(line)}\n`;
-    const isErrorLevel =
-      line.level === 'error' || line.level === 'warn' || line.level === 'fatal';
+    const isErrorLevel = line.level === 'error' || line.level === 'warn' || line.level === 'fatal';
     const stream = isErrorLevel ? process.stderr : process.stdout;
     stream.write(output);
   }

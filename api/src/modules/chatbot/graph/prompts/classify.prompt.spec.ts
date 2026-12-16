@@ -15,7 +15,10 @@ describe('buildClassifyMessages', () => {
     const messages = buildClassifyMessages({
       question: 'e a Udine?',
       region: 'Friuli Venezia Giulia',
-      recentHistory: ['user: dove mangiare a Trieste?', 'assistant: Ti consiglio il Caffè degli Specchi.'],
+      recentHistory: [
+        'user: dove mangiare a Trieste?',
+        'assistant: Ti consiglio il Caffè degli Specchi.',
+      ],
     });
 
     expect(messages).toEqual([
@@ -36,6 +39,9 @@ describe('buildClassifyMessages', () => {
       recentHistory: ['not a role-prefixed entry'],
     });
 
-    expect(messages[1]).toEqual(['human', '[Cronologia, turno non riconosciuto] not a role-prefixed entry']);
+    expect(messages[1]).toEqual([
+      'human',
+      '[Cronologia, turno non riconosciuto] not a role-prefixed entry',
+    ]);
   });
 });

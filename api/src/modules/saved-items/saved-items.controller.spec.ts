@@ -88,7 +88,12 @@ describe('SavedItemsController', () => {
     const query = { limit: 20, offset: 0 };
 
     it('should call SavedItemsService.listForUser with userId and query', async () => {
-      mockSavedItemsService.listForUser.mockResolvedValue({ data: [], total: 0, limit: 20, offset: 0 });
+      mockSavedItemsService.listForUser.mockResolvedValue({
+        data: [],
+        total: 0,
+        limit: 20,
+        offset: 0,
+      });
 
       await controller.list(query as any, mockReq as any);
 

@@ -23,9 +23,7 @@ import { RagAnswerLlmSchema, type RagAnswerLlm } from '../schemas/rag-answer.sch
  *   misbehaving model/gateway could hand unvalidated content (e.g. a
  *   disallowed URL scheme) straight to the SSE stream.
  */
-export function createGenerateNode(
-  ragAnswerRunnable: Runnable<BaseMessageLike[], RagAnswerLlm>,
-) {
+export function createGenerateNode(ragAnswerRunnable: Runnable<BaseMessageLike[], RagAnswerLlm>) {
   return async (
     state: ChatGraphStateType,
     config?: RunnableConfig,

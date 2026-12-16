@@ -8,9 +8,7 @@ import { RagAnswerLlm } from './schemas/rag-answer.schema';
  * Derived from the method's own return type so the graph state can never
  * drift from the service it is fed by.
  */
-export type RetrievedChunk = Awaited<
-  ReturnType<QdrantService['search']>
->[number];
+export type RetrievedChunk = Awaited<ReturnType<QdrantService['search']>>[number];
 
 /**
  * Shared state threaded through every node of the chat LangGraph. Each field

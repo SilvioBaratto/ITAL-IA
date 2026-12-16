@@ -89,8 +89,7 @@ export function createRetrieveRelaxedNode(qdrant: QdrantService) {
 export function shouldRelax(
   state: ChatGraphStateType,
 ): typeof CHAT_GRAPH_NODES.RETRIEVE_RELAXED | typeof CHAT_GRAPH_NODES.GENERATE {
-  const aFilterWasApplied =
-    state.classification.categories.length > 0 || !!state.effectiveComune;
+  const aFilterWasApplied = state.classification.categories.length > 0 || !!state.effectiveComune;
 
   return state.chunks.length === 0 && aFilterWasApplied
     ? CHAT_GRAPH_NODES.RETRIEVE_RELAXED

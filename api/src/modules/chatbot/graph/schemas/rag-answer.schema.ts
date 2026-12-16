@@ -20,9 +20,7 @@ export const RagAnswerLlmSchema = z.object({
   text: z.string().describe('Main answer in Italian, markdown formatted'),
   images: z.array(ImageItemSchema).describe('Relevant images from sources'),
   links: z.array(LinkItemSchema).describe('Useful links from sources'),
-  map_links: z
-    .array(MapLinkSchema)
-    .describe('Google Maps links for mentioned places'),
+  map_links: z.array(MapLinkSchema).describe('Google Maps links for mentioned places'),
   tables: z.array(TableDataSchema).describe('Structured data as tables'),
   sources: z.array(SourceCitationSchema).describe('Source citations'),
   item_categories: z

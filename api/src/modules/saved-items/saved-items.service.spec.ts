@@ -46,9 +46,35 @@ describe('SavedItemsService', () => {
     };
 
     it('should upsert a saved item', async () => {
-      const mockResult = { id: 'abc', userId, name: dto.name, category: dto.category, regionId: dto.region, description: dto.description, address: null, mapsUrl: null, website: null, imageUrl: null, poiId: null, savedAt: new Date() };
+      const mockResult = {
+        id: 'abc',
+        userId,
+        name: dto.name,
+        category: dto.category,
+        regionId: dto.region,
+        description: dto.description,
+        address: null,
+        mapsUrl: null,
+        website: null,
+        imageUrl: null,
+        poiId: null,
+        savedAt: new Date(),
+      };
       mockPrisma.savedItem.upsert.mockResolvedValue(mockResult);
-      const expected = { id: 'abc', userId, name: dto.name, category: dto.category, region: dto.region, description: dto.description, address: null, mapsUrl: null, website: null, imageUrl: null, poiId: null, savedAt: new Date() };
+      const expected = {
+        id: 'abc',
+        userId,
+        name: dto.name,
+        category: dto.category,
+        region: dto.region,
+        description: dto.description,
+        address: null,
+        mapsUrl: null,
+        website: null,
+        imageUrl: null,
+        poiId: null,
+        savedAt: new Date(),
+      };
 
       const result = await service.upsert(userId, dto);
 

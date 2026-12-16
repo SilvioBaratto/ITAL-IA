@@ -75,10 +75,7 @@ function configureCors(app: INestApplication): void {
  */
 function configureGlobalFilters(app: INestApplication): void {
   const { httpAdapter } = app.get(HttpAdapterHost);
-  app.useGlobalFilters(
-    new HttpExceptionFilter(),
-    new PrismaClientExceptionFilter(httpAdapter),
-  );
+  app.useGlobalFilters(new HttpExceptionFilter(), new PrismaClientExceptionFilter(httpAdapter));
 }
 
 function configureSwaggerDocs(app: INestApplication): void {

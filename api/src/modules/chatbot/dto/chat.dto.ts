@@ -12,9 +12,7 @@ export const UserLocationSchema = z.object({
 // Request
 export const ChatRequestSchema = z.object({
   user_question: z.string().min(1, 'Question is required').max(2000),
-  conversation_history: z
-    .object({ messages: z.array(z.string().max(5000)).max(50) })
-    .optional(),
+  conversation_history: z.object({ messages: z.array(z.string().max(5000)).max(50) }).optional(),
   region: z.string().optional(),
   user_location: UserLocationSchema.optional(),
   comune_name: z.string().max(200).optional(),
@@ -59,9 +57,7 @@ export const ItemCategoryMapSchema = z.object({
   name: z.string().describe('The place, restaurant, museum or item name'),
   category: z
     .enum(SavedItemCategory)
-    .describe(
-      'One of: RESTAURANT, MUSEUM, EVENT, WINE, EXPERIENCE, PLACE',
-    ),
+    .describe('One of: RESTAURANT, MUSEUM, EVENT, WINE, EXPERIENCE, PLACE'),
 });
 
 // Full rich response

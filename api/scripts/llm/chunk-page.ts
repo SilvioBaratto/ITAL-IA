@@ -24,7 +24,7 @@ export const PageChunkingResultSchema = z.object({
         text: z
           .string()
           .describe(
-            "The complete venue section as it appears in the source markdown: the heading, the metadata lines (Indirizzo/Telefono/Orari/Prezzi), and the full description paragraph(s). Keep the original Italian voice and structure — do NOT rewrite or summarize. Typical length: 100-500 words.",
+            'The complete venue section as it appears in the source markdown: the heading, the metadata lines (Indirizzo/Telefono/Orari/Prezzi), and the full description paragraph(s). Keep the original Italian voice and structure — do NOT rewrite or summarize. Typical length: 100-500 words.',
           ),
         metadata: z.object({
           section_title: z
@@ -40,7 +40,9 @@ export const PageChunkingResultSchema = z.object({
                   .describe(
                     "Anchor text from the markdown link, kept verbatim (no translation). Example: 'sito ufficiale del ristorante'.",
                   ),
-                url: z.string().describe('Original URL kept exactly as it appears in the source markdown.'),
+                url: z
+                  .string()
+                  .describe('Original URL kept exactly as it appears in the source markdown.'),
               }),
             )
             .describe(
@@ -71,7 +73,9 @@ export const PageChunkingResultSchema = z.object({
         }),
       }),
     )
-    .describe('One chunk per venue H3 section. Empty array is valid if the file contains no concrete venues.'),
+    .describe(
+      'One chunk per venue H3 section. Empty array is valid if the file contains no concrete venues.',
+    ),
 });
 
 export type PageChunkingResult = z.infer<typeof PageChunkingResultSchema>;
@@ -90,7 +94,9 @@ export interface ChunkPageInput {
  * section, with the call's own page title, category and source URL
  * interpolated in place of BAML's `{{ ... }}` mustache syntax.
  */
-function buildSystemPrompt(input: Pick<ChunkPageInput, 'pageTitle' | 'category' | 'sourceUrl'>): string {
+function buildSystemPrompt(
+  input: Pick<ChunkPageInput, 'pageTitle' | 'category' | 'sourceUrl'>,
+): string {
   return `Sei un redattore esperto di guide turistiche italiane. Il tuo
 compito è processare un file markdown che descrive tutti i punti
 di interesse di una specifica categoria all'interno di UN singolo
@@ -197,6 +203,9 @@ export async function chunkPage(
 
   return structuredModel.invoke([
     { role: 'system', content: buildSystemPrompt(input) },
-    { role: 'user', content: `Processa il seguente markdown secondo le regole sopra:\n\n${input.markdownContent}` },
+    {
+      role: 'user',
+      content: `Processa il seguente markdown secondo le regole sopra:\n\n${input.markdownContent}`,
+    },
   ]);
 }

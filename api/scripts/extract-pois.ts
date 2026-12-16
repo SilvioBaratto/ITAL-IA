@@ -132,12 +132,45 @@ function sleep(ms: number): Promise<void> {
 }
 
 const ITALIAN_LOWERCASE_WORDS = new Set([
-  'di', 'del', 'della', 'dello', 'dei', 'delle', 'degli',
-  'da', 'dal', 'dalla', 'dallo', 'dai', 'dalle', 'dagli',
-  'a', 'al', 'alla', 'allo', 'ai', 'alle', 'agli',
-  'in', 'nel', 'nella', 'nello', 'nei', 'nelle', 'negli',
-  'con', 'su', 'sul', 'sulla', 'sullo', 'sui', 'sulle', 'sugli',
-  'e', 'ed', 'o',
+  'di',
+  'del',
+  'della',
+  'dello',
+  'dei',
+  'delle',
+  'degli',
+  'da',
+  'dal',
+  'dalla',
+  'dallo',
+  'dai',
+  'dalle',
+  'dagli',
+  'a',
+  'al',
+  'alla',
+  'allo',
+  'ai',
+  'alle',
+  'agli',
+  'in',
+  'nel',
+  'nella',
+  'nello',
+  'nei',
+  'nelle',
+  'negli',
+  'con',
+  'su',
+  'sul',
+  'sulla',
+  'sullo',
+  'sui',
+  'sulle',
+  'sugli',
+  'e',
+  'ed',
+  'o',
 ]);
 
 function deslugifyComune(slug: string): string {
@@ -204,9 +237,10 @@ function buildMapsUrl(name: string, address: string | null, comuneName: string):
   // query and Google Maps usually lands on the exact pin. Fall back to
   // "name, comune" when we only have the comune, which still narrows
   // the search region. Never just the bare name — too ambiguous.
-  const query = address && address.trim().length > 0
-    ? `${trimmedName}, ${address.trim()}`
-    : `${trimmedName}, ${comuneName.trim()}`;
+  const query =
+    address && address.trim().length > 0
+      ? `${trimmedName}, ${address.trim()}`
+      : `${trimmedName}, ${comuneName.trim()}`;
   const encoded = encodeURIComponent(query);
   const url = `${MAPS_SEARCH_BASE}${encoded}`;
   return url.length > 1000 ? url.slice(0, 1000) : url;
@@ -291,10 +325,7 @@ function saveProgress(region: string, category: string, progress: ProgressMap): 
 // ---------------------------------------------------------------------------
 // Process a single source file
 // ---------------------------------------------------------------------------
-async function processFile(
-  source: SourceFile,
-  chatModel: ChatOpenAI,
-): Promise<PoiRecord[] | null> {
+async function processFile(source: SourceFile, chatModel: ChatOpenAI): Promise<PoiRecord[] | null> {
   const raw = readFileSync(source.filePath, 'utf-8');
 
   if (Buffer.byteLength(raw, 'utf-8') < MIN_FILE_BYTES) {
@@ -346,9 +377,9 @@ function rebuildAggregate(region: string, category: string): DatabaseFile {
   if (existsSync(comuneCacheDir)) {
     const files = readdirSync(comuneCacheDir).filter((f) => f.endsWith('.json'));
     for (const f of files) {
-      const cache = JSON.parse(
-        readFileSync(join(comuneCacheDir, f), 'utf-8'),
-      ) as { pois: PoiRecord[] };
+      const cache = JSON.parse(readFileSync(join(comuneCacheDir, f), 'utf-8')) as {
+        pois: PoiRecord[];
+      };
       if (Array.isArray(cache.pois)) {
         // Backfill maps_url for older caches written before we started
         // deriving it locally. Always regenerate rather than trusting
@@ -394,7 +425,10 @@ async function main(): Promise<void> {
 
   // Group by (region, category) so we can manage progress/aggregation
   // one pair at a time.
-  const byRegionCategory = new Map<string, { region: string; category: string; sources: SourceFile[] }>();
+  const byRegionCategory = new Map<
+    string,
+    { region: string; category: string; sources: SourceFile[] }
+  >();
   for (const s of sources) {
     const key = `${s.region}/${s.category}`;
     const existing = byRegionCategory.get(key);
@@ -439,7 +473,9 @@ async function main(): Promise<void> {
     const alreadyDone = groupSources.length - pending.length;
 
     console.log(`\n=== ${region}/${category} ===`);
-    console.log(`  Sources: ${groupSources.length} (pending: ${pending.length}, already done: ${alreadyDone})`);
+    console.log(
+      `  Sources: ${groupSources.length} (pending: ${pending.length}, already done: ${alreadyDone})`,
+    );
 
     for (let i = 0; i < pending.length; i += CONCURRENCY) {
       const batch = pending.slice(i, i + CONCURRENCY);
@@ -447,9 +483,7 @@ async function main(): Promise<void> {
       const results = await Promise.allSettled(
         batch.map(async (source) => {
           const idx = i + batch.indexOf(source) + 1;
-          console.log(
-            `  [${idx}/${pending.length}] ${source.comuneName}`,
-          );
+          console.log(`  [${idx}/${pending.length}] ${source.comuneName}`);
           return { source, pois: await processFile(source, chatModel) };
         }),
       );

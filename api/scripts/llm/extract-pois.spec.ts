@@ -3,10 +3,14 @@ import { extractPois, PoiExtractionResultSchema } from './extract-pois';
 describe('extractPois', () => {
   it('calls withStructuredOutput and returns the parsed result', async () => {
     const fakeResult = {
-      pois: [{ name: 'Castello', address: null, website_url: null, image_url: null, description: null }],
+      pois: [
+        { name: 'Castello', address: null, website_url: null, image_url: null, description: null },
+      ],
     };
     const model = {
-      withStructuredOutput: jest.fn().mockReturnValue({ invoke: jest.fn().mockResolvedValue(fakeResult) }),
+      withStructuredOutput: jest
+        .fn()
+        .mockReturnValue({ invoke: jest.fn().mockResolvedValue(fakeResult) }),
     };
 
     const result = await extractPois(model as any, {

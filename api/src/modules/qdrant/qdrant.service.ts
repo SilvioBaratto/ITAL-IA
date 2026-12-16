@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { QdrantClient } from '@qdrant/js-client-rest';
 
@@ -57,17 +53,9 @@ export class QdrantService implements OnModuleInit {
     });
 
     this.collectionName = config.getOrThrow<string>('QDRANT_COLLECTION_NAME');
-    this.scoreFloor = parseFloat(
-      config.getOrThrow<string>('QDRANT_SCORE_THRESHOLD'),
-    );
-    this.defaultSearchLimit = parseInt(
-      config.getOrThrow<string>('QDRANT_SEARCH_LIMIT'),
-      10,
-    );
-    this.vectorSize = parseInt(
-      config.getOrThrow<string>('OPENAI_EMBEDDINGS_DIM'),
-      10,
-    );
+    this.scoreFloor = parseFloat(config.getOrThrow<string>('QDRANT_SCORE_THRESHOLD'));
+    this.defaultSearchLimit = parseInt(config.getOrThrow<string>('QDRANT_SEARCH_LIMIT'), 10);
+    this.vectorSize = parseInt(config.getOrThrow<string>('OPENAI_EMBEDDINGS_DIM'), 10);
 
     if (Number.isNaN(this.scoreFloor)) {
       throw new Error('QDRANT_SCORE_THRESHOLD must be a number');
@@ -79,9 +67,10 @@ export class QdrantService implements OnModuleInit {
       throw new Error('OPENAI_EMBEDDINGS_DIM must be an integer');
     }
 
-    const baseUrl = (
-      config.get<string>('OPENAI_BASE_URL') ?? 'https://api.openai.com/v1'
-    ).replace(/\/+$/, '');
+    const baseUrl = (config.get<string>('OPENAI_BASE_URL') ?? 'https://api.openai.com/v1').replace(
+      /\/+$/,
+      '',
+    );
     this.embedUrl = `${baseUrl}/embeddings`;
     this.embedModel = config.getOrThrow<string>('OPENAI_EMBEDDINGS_MODEL');
     this.openaiApiKey = config.getOrThrow<string>('OPENAI_API_KEY');
@@ -125,9 +114,7 @@ export class QdrantService implements OnModuleInit {
 
     if (!res.ok) {
       const body = await res.text().catch(() => '');
-      throw new Error(
-        `OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, 500)}`,
-      );
+      throw new Error(`OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, 500)}`);
     }
 
     const json = (await res.json()) as {

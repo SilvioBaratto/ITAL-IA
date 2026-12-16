@@ -134,30 +134,25 @@ async function embedTexts(texts: string[]): Promise<number[][]> {
         data: { embedding: number[]; index: number }[];
       };
       // Sort by index to maintain order
-      return json.data
-        .sort((a, b) => a.index - b.index)
-        .map((d) => d.embedding);
+      return json.data.sort((a, b) => a.index - b.index).map((d) => d.embedding);
     }
 
     // Non-retryable — fail fast on 4xx that aren't 429
     if (res.status >= 400 && res.status < 500 && res.status !== 429) {
       const body = await res.text().catch(() => '');
-      throw new Error(
-        `OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, 500)}`,
-      );
+      throw new Error(`OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, 500)}`);
     }
 
     const body = await res.text().catch(() => '');
-    lastErr = new Error(
-      `OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, 500)}`,
-    );
+    lastErr = new Error(`OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, 500)}`);
 
     // Respect the Retry-After header if OpenAI sends one; otherwise
     // fall back to an exponential schedule: 1.5s, 3s, 6s, 12s, 24s, 48s.
     const retryAfter = parseInt(res.headers.get('retry-after') ?? '', 10);
-    const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-      ? retryAfter * 1000
-      : EMBED_RETRY_BASE_MS * Math.pow(2, attempt);
+    const waitMs =
+      Number.isFinite(retryAfter) && retryAfter > 0
+        ? retryAfter * 1000
+        : EMBED_RETRY_BASE_MS * Math.pow(2, attempt);
 
     console.log(
       `    [RETRY ${attempt + 1}/${MAX_EMBED_RETRIES}] HTTP ${res.status}, waiting ${waitMs}ms...`,

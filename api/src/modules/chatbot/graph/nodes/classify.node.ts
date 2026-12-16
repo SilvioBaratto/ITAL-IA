@@ -3,7 +3,10 @@ import type { Runnable, RunnableConfig } from '@langchain/core/runnables';
 import type { BaseMessageLike } from '@langchain/core/messages';
 import { buildClassifyMessages } from '../prompts/classify.prompt';
 import type { ChatGraphStateType } from '../chat-graph.state';
-import { QueryClassificationSchema, type QueryClassification } from '../schemas/query-classification.schema';
+import {
+  QueryClassificationSchema,
+  type QueryClassification,
+} from '../schemas/query-classification.schema';
 
 /** Classification applied when the LLM call fails: no category filter, no comune. */
 const EMPTY_CLASSIFICATION: QueryClassification = { categories: [], comune: null };

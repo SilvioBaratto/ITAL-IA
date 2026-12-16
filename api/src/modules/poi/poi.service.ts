@@ -145,10 +145,7 @@ export class PoiService {
    * We return the first one — saved items are a best-effort convenience,
    * not an authoritative link.
    */
-  async findByNameAndRegion(
-    name: string,
-    regionId: string,
-  ): Promise<{ id: string } | null> {
+  async findByNameAndRegion(name: string, regionId: string): Promise<{ id: string } | null> {
     return this.prisma.pointOfInterest.findFirst({
       where: {
         name: { equals: name, mode: 'insensitive' },

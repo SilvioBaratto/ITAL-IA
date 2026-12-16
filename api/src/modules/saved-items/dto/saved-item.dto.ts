@@ -81,5 +81,7 @@ export class CreateSavedItemDto extends createZodDto(CreateSavedItemSchema) {}
 export class ListSavedItemsQueryDto extends createZodDto(ListSavedItemsQuerySchema) {}
 export class CheckSavedItemQueryDto extends createZodDto(CheckSavedItemQuerySchema) {}
 export class SavedItemResponseDto extends createZodDto(SavedItemResponseSchema) {}
-export class PaginatedSavedItemsResponseDto extends createZodDto(PaginatedSavedItemsResponseSchema) {}
+export class PaginatedSavedItemsResponseDto extends createZodDto(
+  PaginatedSavedItemsResponseSchema,
+) {}
 export class CheckSavedItemResponseDto extends createZodDto(CheckSavedItemResponseSchema) {}

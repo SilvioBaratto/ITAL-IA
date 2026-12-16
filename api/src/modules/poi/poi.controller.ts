@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Get,
-  Header,
-  Param,
-  ParseUUIDPipe,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Header, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
 import { Public } from '../../common/decorators/public.decorator';
@@ -26,7 +19,9 @@ export class PoiController {
   @Get()
   @Public()
   @Header('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400')
-  @ApiOperation({ summary: 'List POIs with pagination, optionally filtered by regionId and/or category' })
+  @ApiOperation({
+    summary: 'List POIs with pagination, optionally filtered by regionId and/or category',
+  })
   @ZodResponse({ type: PaginatedPoiResponseDto })
   async findAll(@Query() query: PoiQueryDto) {
     return this.poiService.findAll(query);
@@ -35,7 +30,9 @@ export class PoiController {
   @Get('stats')
   @Public()
   @Header('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400')
-  @ApiOperation({ summary: 'POI counts grouped by category, optionally filtered by regionId and/or comuneId' })
+  @ApiOperation({
+    summary: 'POI counts grouped by category, optionally filtered by regionId and/or comuneId',
+  })
   @ZodResponse({ type: [PoiStatItemDto] })
   async getStats(@Query() query: PoiStatsQueryDto) {
     return this.poiService.getStats(query.regionId, query.comuneId);

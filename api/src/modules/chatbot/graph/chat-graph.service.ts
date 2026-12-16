@@ -7,11 +7,7 @@ import { CHAT_GRAPH_NODES, ChatGraphState } from './chat-graph.state';
 import { QueryClassificationSchema } from './schemas/query-classification.schema';
 import { RagAnswerLlmSchema, type RagAnswerLlm } from './schemas/rag-answer.schema';
 import { createClassifyNode } from './nodes/classify.node';
-import {
-  createRetrieveNode,
-  createRetrieveRelaxedNode,
-  shouldRelax,
-} from './nodes/retrieve.node';
+import { createRetrieveNode, createRetrieveRelaxedNode, shouldRelax } from './nodes/retrieve.node';
 import { createGenerateNode } from './nodes/generate.node';
 import { RagAnswerStreamAssembler } from './rag-answer-stream.assembler';
 
@@ -77,10 +73,7 @@ export class ChatGraphService {
   private readonly logger = new Logger(ChatGraphService.name);
   private readonly graph: ReturnType<typeof ChatGraphService.buildGraph>;
 
-  constructor(
-    @Inject(CHAT_MODEL) chatModel: ChatOpenAI,
-    qdrant: QdrantService,
-  ) {
+  constructor(@Inject(CHAT_MODEL) chatModel: ChatOpenAI, qdrant: QdrantService) {
     this.graph = ChatGraphService.buildGraph(chatModel, qdrant, this.logger);
   }
 

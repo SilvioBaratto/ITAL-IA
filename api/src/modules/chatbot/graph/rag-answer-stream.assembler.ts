@@ -41,8 +41,7 @@ function hasDanglingTrailingEscape(buffer: string): boolean {
 }
 
 export type AssemblerEvent =
-  | { kind: 'text'; text: string }
-  | { kind: 'field'; field: keyof RagAnswerLlm; value: unknown };
+  { kind: 'text'; text: string } | { kind: 'field'; field: keyof RagAnswerLlm; value: unknown };
 
 /**
  * Thrown when a field's closing boundary (the next field's key) has been
@@ -52,7 +51,10 @@ export type AssemblerEvent =
  * malformed model output rather than a value still mid-stream.
  */
 export class RagAnswerFieldAssemblyError extends Error {
-  constructor(readonly field: keyof RagAnswerLlm, cause: unknown) {
+  constructor(
+    readonly field: keyof RagAnswerLlm,
+    cause: unknown,
+  ) {
     super(`Failed to parse field "${field}" after its closing boundary was found`, { cause });
     this.name = 'RagAnswerFieldAssemblyError';
   }
@@ -119,7 +121,10 @@ export class RagAnswerStreamAssembler {
     }
     // Growth-only guard: a partial re-parse of the whole buffer must never
     // surface a value that shrinks or diverges from what was already sent.
-    if (candidate.length <= this.lastEmittedText.length || !candidate.startsWith(this.lastEmittedText)) {
+    if (
+      candidate.length <= this.lastEmittedText.length ||
+      !candidate.startsWith(this.lastEmittedText)
+    ) {
       return null;
     }
 
@@ -190,7 +195,10 @@ export class RagAnswerStreamAssembler {
    * literal has appeared in the buffer, which can only happen once this
    * field's own value has been written out in full by the serializer.
    */
-  private tryCloseViaNextKeyBoundary(field: keyof RagAnswerLlm, nextField: keyof RagAnswerLlm): unknown {
+  private tryCloseViaNextKeyBoundary(
+    field: keyof RagAnswerLlm,
+    nextField: keyof RagAnswerLlm,
+  ): unknown {
     const keyLiteral = `"${field}":`;
     const keyStart = this.buffer.indexOf(keyLiteral);
     if (keyStart === -1) {

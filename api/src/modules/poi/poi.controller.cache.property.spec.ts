@@ -50,8 +50,7 @@ function anyMethodProxy(): unknown {
   return new Proxy(
     {},
     {
-      get: (_target, prop) =>
-        prop === 'then' ? undefined : jest.fn().mockResolvedValue([]),
+      get: (_target, prop) => (prop === 'then' ? undefined : jest.fn().mockResolvedValue([])),
     },
   );
 }
@@ -84,9 +83,7 @@ describe('PoiController – no forbidden Cache-Control directives for any query 
         const query: Record<string, string> = { region };
         if (category !== undefined) query['category'] = category;
 
-        const res = await request(app.getHttpServer())
-          .get('/poi')
-          .query(query);
+        const res = await request(app.getHttpServer()).get('/poi').query(query);
 
         const cc = (res.headers['cache-control'] ?? '') as string;
 
