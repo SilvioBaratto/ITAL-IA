@@ -1,0 +1,5 @@
+dist
+generated
+coverage
+node_modules
+baml_client
