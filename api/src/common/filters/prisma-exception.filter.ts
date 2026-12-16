@@ -1,7 +1,7 @@
 import { ArgumentsHost, Catch, HttpStatus, Logger } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import { Prisma } from '../../../generated/prisma/client';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 
 @Catch(Prisma.PrismaClientKnownRequestError)
 export class PrismaClientExceptionFilter extends BaseExceptionFilter {
@@ -10,37 +10,38 @@ export class PrismaClientExceptionFilter extends BaseExceptionFilter {
   catch(exception: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
+    const request = ctx.getRequest<Request>();
 
-    this.logger.error(`Prisma error ${exception.code}: ${exception.message}`);
+    // Full detail (constraint columns, meta.cause) is server-side only —
+    // it can reveal schema/column names to the client, so the response
+    // below always uses a generic message.
+    this.logger.error(
+      `Prisma error ${exception.code} on ${request.url}: ${exception.message}`,
+      exception.stack,
+    );
+
+    const respond = (status: HttpStatus, message: string, error: string) =>
+      response.status(status).json({
+        statusCode: status,
+        error,
+        message,
+        path: request.url,
+        timestamp: new Date().toISOString(),
+      });
 
     switch (exception.code) {
-      case 'P2002': {
-        const target = (exception.meta?.target as string[])?.join(', ') ?? 'unknown';
-        response.status(HttpStatus.CONFLICT).json({
-          statusCode: HttpStatus.CONFLICT,
-          message: `Unique constraint failed on: ${target}`,
-          error: 'Conflict',
-        });
+      case 'P2002':
+        respond(HttpStatus.CONFLICT, 'A record with these details already exists', 'Conflict');
         break;
-      }
-      case 'P2025': {
-        response.status(HttpStatus.NOT_FOUND).json({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: (exception.meta?.cause as string) ?? 'Record not found',
-          error: 'Not Found',
-        });
+      case 'P2025':
+        respond(HttpStatus.NOT_FOUND, 'Record not found', 'Not Found');
         break;
-      }
-      case 'P2003': {
-        response.status(HttpStatus.BAD_REQUEST).json({
-          statusCode: HttpStatus.BAD_REQUEST,
-          message: 'Foreign key constraint failed',
-          error: 'Bad Request',
-        });
+      case 'P2003':
+        respond(HttpStatus.BAD_REQUEST, 'Foreign key constraint failed', 'Bad Request');
         break;
-      }
       default:
-        super.catch(exception, host);
+        respond(HttpStatus.INTERNAL_SERVER_ERROR, 'Database error', 'Internal Server Error');
+        break;
     }
   }
 }

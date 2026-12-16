@@ -32,12 +32,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = resp.message || exception.message;
         error = resp.error || 'Error';
       }
-    } else if (exception instanceof Error) {
-      message = exception.message;
-      this.logger.error(
-        `Unhandled exception: ${exception.message}`,
-        exception.stack,
-      );
+    }
+    // Non-HttpException (TypeError, Prisma/SDK internals, etc.): keep the
+    // generic client-facing message above — exception.message can contain
+    // internals (DB column names, file paths, SDK error bodies) that must
+    // not reach the client.
+
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      const detail = exception instanceof Error ? exception.message : String(exception);
+      const stack = exception instanceof Error ? exception.stack : undefined;
+      this.logger.error(`Unhandled ${status} exception on ${request.url}: ${detail}`, stack);
     }
 
     response.status(status).json({
