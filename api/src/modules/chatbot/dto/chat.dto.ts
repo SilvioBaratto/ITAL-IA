@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
+import { SavedItemCategory } from '@generated/prisma';
 
 // User geolocation
 export const UserLocationSchema = z.object({
@@ -21,35 +22,39 @@ export const ChatRequestSchema = z.object({
 
 // Rich response sub-types
 export const ImageItemSchema = z.object({
-  url: z.string(),
-  alt: z.string(),
+  url: z.string().describe('Image URL'),
+  alt: z.string().describe('Alt text in Italian'),
 });
 
 export const LinkItemSchema = z.object({
-  text: z.string(),
-  url: z.string(),
+  text: z.string().describe('Link anchor text in Italian'),
+  url: z.string().describe('Link URL'),
 });
 
 export const MapLinkSchema = z.object({
-  place_name: z.string(),
-  address: z.string(),
-  maps_url: z.string(),
+  place_name: z.string().describe('Name of the place in Italian'),
+  address: z.string().describe('Physical address'),
+  maps_url: z.string().describe('Google Maps URL'),
 });
 
 export const TableDataSchema = z.object({
-  title: z.string(),
-  headers: z.array(z.string()),
-  rows: z.array(z.array(z.string())),
+  title: z.string().describe('Table title in Italian'),
+  headers: z.array(z.string()).describe('Column headers'),
+  rows: z.array(z.array(z.string())).describe('Table rows'),
 });
 
 export const SourceCitationSchema = z.object({
-  title: z.string(),
-  url: z.string(),
+  title: z.string().describe('Source page title'),
+  url: z.string().describe('Source URL'),
 });
 
 export const ItemCategoryMapSchema = z.object({
-  name: z.string(),
-  category: z.enum(['RESTAURANT', 'MUSEUM', 'EVENT', 'WINE', 'EXPERIENCE', 'PLACE']),
+  name: z.string().describe('The place, restaurant, museum or item name'),
+  category: z
+    .enum(SavedItemCategory)
+    .describe(
+      'One of: RESTAURANT, MUSEUM, EVENT, WINE, EXPERIENCE, PLACE',
+    ),
 });
 
 // Full rich response
