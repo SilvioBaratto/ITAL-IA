@@ -13,12 +13,18 @@ import { AppLoggerService } from '../common/logger/app-logger.service';
 // var still produce a sensible value.
 const APP_VERSION: string = process.env.npm_package_version ?? '1.0.0';
 
+// Local dev ports for the two frontends (ITAL-IA at 4200, a second app at
+// 4300) when CORS_ORIGINS isn't set; production always sets CORS_ORIGINS.
+const DEFAULT_CORS_ORIGINS = ['http://localhost:4200', 'http://localhost:4300'];
+const CORS_PREFLIGHT_MAX_AGE_SECONDS = 3600;
+
 /** Per-entry-point values that {@link configureApp} can't infer on its own. */
 export interface ConfigureAppOptions {
   /**
-   * Reported by the root `/` and `/health` routes. Callers pass their own
-   * entry-point-specific default (`main.ts` uses "development" for local
-   * dev, `serverless.ts` uses "production" for the Vercel build).
+   * Reported by the root `/` route only (`/health` is a bare liveness check
+   * with no body fields). Callers pass their own entry-point-specific
+   * default (`main.ts` uses "development" for local dev, `serverless.ts`
+   * uses "production" for the Vercel build).
    */
   environment: string;
 }
@@ -40,10 +46,8 @@ function configureSecurity(app: INestApplication): void {
 }
 
 function configureCors(app: INestApplication): void {
-  const corsOrigins = process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()) ?? [
-    'http://localhost:4200',
-    'http://localhost:4300',
-  ];
+  const corsOrigins =
+    process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()) ?? DEFAULT_CORS_ORIGINS;
   app.enableCors({
     origin: corsOrigins,
     credentials: true,
@@ -61,7 +65,7 @@ function configureCors(app: INestApplication): void {
     // after "X"); exposing the hyphenated variant meant the frontend could
     // never actually read the real header.
     exposedHeaders: ['X-RateLimit-Remaining'],
-    maxAge: 3600,
+    maxAge: CORS_PREFLIGHT_MAX_AGE_SECONDS,
   });
 }
 

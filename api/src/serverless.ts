@@ -20,8 +20,11 @@ async function createExpressApp(): Promise<Express> {
   const expressInstance = express();
   const adapter = new ExpressAdapter(expressInstance);
 
+  // bufferLogs holds bootstrap-time logs until configureApp() installs the
+  // custom AppLoggerService, which decides the enabled levels itself from
+  // LOG_LEVEL — this entry point no longer needs its own opinion on them.
   const app = await NestFactory.create(AppModule, adapter, {
-    logger: ['error', 'warn', 'log'],
+    bufferLogs: true,
   });
 
   configureApp(app, { environment: process.env.NODE_ENV ?? 'production' });

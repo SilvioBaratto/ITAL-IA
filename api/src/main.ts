@@ -5,7 +5,9 @@ import { configureApp } from './bootstrap/configure-app';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create(AppModule);
+  // bufferLogs holds bootstrap-time logs until configureApp() installs the
+  // custom AppLoggerService, instead of losing them to Nest's default one.
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
 
   configureApp(app, { environment: process.env.NODE_ENV || 'development' });
 
