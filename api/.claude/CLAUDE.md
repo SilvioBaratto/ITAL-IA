@@ -16,7 +16,6 @@ npx prisma migrate dev           # Create + apply migration
 npx prisma migrate deploy        # Apply migrations (production)
 npx prisma generate              # Regenerate Prisma client
 npx prisma studio                # Visual DB editor
-npx baml-cli generate            # Regenerate BAML client after editing baml_src/
 ```
 
 ## Architecture
@@ -36,5 +35,5 @@ Helmet -> CORS -> `/api/v1` prefix -> LoggingMiddleware -> ThrottlerGuard (100 r
 - **Database**: PrismaService (extends PrismaClient with PrismaPg adapter for Supabase pooling). PrismaModule is `@Global()`.
 - **Models**: `prisma/schema.prisma` — Region, PointOfInterest, SavedItem, ChatConversation, ChatMessage. Regenerate with `npx prisma generate`.
 - **DTOs**: `Create<Entity>Dto` / `Update<Entity>Dto` / `<Entity>ResponseDto`. Zod-based via nestjs-zod.
-- **BAML**: Define LLM functions in `baml_src/*.baml`. Only `StreamRAGChat` is used at runtime (GPT-5 Mini). Never edit `baml_client/`.
+- **LangChain/LangGraph**: `src/modules/llm/chat-model.factory.ts` builds every runtime and ingestion `ChatOpenAI` (`gpt-5.2`). The runtime chat pipeline lives in `src/modules/chatbot/graph/` as a LangGraph `StateGraph` (classify -> retrieve -> generate), with Zod schemas for the classification and generation structured-output calls.
 - **Path aliases**: `@/*` -> `src/*`, `@generated/prisma`, `@generated/zod`.

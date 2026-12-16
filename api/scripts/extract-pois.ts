@@ -10,10 +10,11 @@
  *   kb/{region-slug}/{CATEGORY}/.database/pois.json
  *
  * Each output file is a concatenated list of POIs extracted from every
- * comune markdown in that (region, category) pair, via BAML
- * `ExtractPois`. The JSON shape is aligned with the `points_of_interest`
- * Prisma table — `api/scripts/populate-pois.ts` reads these files and
- * upserts rows directly.
+ * comune markdown in that (region, category) pair, via the LangChain
+ * `extractPois` structured-output call (see `scripts/llm/extract-pois.ts`).
+ * The JSON shape is aligned with the `points_of_interest` Prisma table —
+ * `api/scripts/populate-pois.ts` reads these files and upserts rows
+ * directly.
  *
  * The script is additive: re-running skips files already processed
  * (tracked in `kb/{region}/{CATEGORY}/.database/.progress.json`) unless
@@ -32,6 +33,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
+import type { ChatOpenAI } from '@langchain/openai';
+import { createIngestionChatModel } from './llm/ingestion-chat-model';
+import { extractPois } from './llm/extract-pois';
 
 const { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync } = fs;
 const { join, basename } = path;
@@ -44,12 +48,12 @@ dotenv.config({ path: join(__dirname, '..', '.env') });
 const ROOT = join(__dirname, '..', '..');
 const KB_DIR = join(ROOT, 'kb');
 
-const CONCURRENCY = 2;
-const DELAY_MS = 2000;
+const CONCURRENCY = 6;
+const DELAY_MS = 500;
 const MIN_FILE_BYTES = 200;
 
 // ---------------------------------------------------------------------------
-// Types — mirror ExtractedPoi from baml_client, plus comune provenance
+// Types — mirror ExtractedPoi from scripts/llm/extract-pois.ts, plus comune provenance
 // ---------------------------------------------------------------------------
 
 /**
@@ -287,11 +291,9 @@ function saveProgress(region: string, category: string, progress: ProgressMap): 
 // ---------------------------------------------------------------------------
 // Process a single source file
 // ---------------------------------------------------------------------------
-type BamlClient = typeof import('../baml_client').b;
-
 async function processFile(
   source: SourceFile,
-  b: BamlClient,
+  chatModel: ChatOpenAI,
 ): Promise<PoiRecord[] | null> {
   const raw = readFileSync(source.filePath, 'utf-8');
 
@@ -302,7 +304,11 @@ async function processFile(
     return null;
   }
 
-  const result = await b.ExtractPois(source.comuneName, source.category, raw);
+  const result = await extractPois(chatModel, {
+    comuneName: source.comuneName,
+    category: source.category,
+    markdownContent: raw,
+  });
   const relSourceFile = `kb/${source.region}/${source.category}/.comuni/${source.comuneSlug}.md`;
 
   return (result.pois ?? [])
@@ -401,7 +407,7 @@ async function main(): Promise<void> {
   if (opts.region) console.log(`Region filter: ${opts.region}`);
   if (opts.category) console.log(`Category filter: ${opts.category}`);
   if (opts.force) console.log(`Force mode: ignoring progress file`);
-  if (opts.dryRun) console.log(`Dry run: no BAML calls, no file writes`);
+  if (opts.dryRun) console.log(`Dry run: no LLM calls, no file writes`);
   console.log();
 
   if (opts.dryRun) {
@@ -418,7 +424,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const { b } = await import('../baml_client');
+  const chatModel = createIngestionChatModel();
 
   let totalProcessed = 0;
   let totalPois = 0;
@@ -444,7 +450,7 @@ async function main(): Promise<void> {
           console.log(
             `  [${idx}/${pending.length}] ${source.comuneName}`,
           );
-          return { source, pois: await processFile(source, b) };
+          return { source, pois: await processFile(source, chatModel) };
         }),
       );
 

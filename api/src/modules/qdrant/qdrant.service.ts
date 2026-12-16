@@ -37,11 +37,18 @@ export class QdrantService implements OnModuleInit {
   private readonly logger = new Logger(QdrantService.name);
   private readonly client: QdrantClient;
   private readonly collectionName: string;
-  private readonly scoreThreshold: number;
+  /**
+   * Low "garbage" floor passed to Qdrant as `score_threshold` — NOT a relevance
+   * gate. Relevance is decided by top-K rank (the `limit`), because
+   * text-embedding-3-* cosine scores are not separable by an absolute cutoff
+   * (relevant matches land ~0.5-0.6). Env name kept as QDRANT_SCORE_THRESHOLD.
+   */
+  private readonly scoreFloor: number;
   private readonly defaultSearchLimit: number;
   private readonly vectorSize: number;
-  private readonly azureEmbedUrl: string;
-  private readonly azureEmbedKey: string;
+  private readonly embedUrl: string;
+  private readonly embedModel: string;
+  private readonly openaiApiKey: string;
 
   constructor(private readonly config: ConfigService) {
     this.client = new QdrantClient({
@@ -50,7 +57,7 @@ export class QdrantService implements OnModuleInit {
     });
 
     this.collectionName = config.getOrThrow<string>('QDRANT_COLLECTION_NAME');
-    this.scoreThreshold = parseFloat(
+    this.scoreFloor = parseFloat(
       config.getOrThrow<string>('QDRANT_SCORE_THRESHOLD'),
     );
     this.defaultSearchLimit = parseInt(
@@ -58,33 +65,26 @@ export class QdrantService implements OnModuleInit {
       10,
     );
     this.vectorSize = parseInt(
-      config.getOrThrow<string>('AZURE_OPENAI_EMBEDDINGS_DIM'),
+      config.getOrThrow<string>('OPENAI_EMBEDDINGS_DIM'),
       10,
     );
 
-    if (Number.isNaN(this.scoreThreshold)) {
+    if (Number.isNaN(this.scoreFloor)) {
       throw new Error('QDRANT_SCORE_THRESHOLD must be a number');
     }
     if (Number.isNaN(this.defaultSearchLimit)) {
       throw new Error('QDRANT_SEARCH_LIMIT must be an integer');
     }
     if (Number.isNaN(this.vectorSize)) {
-      throw new Error('AZURE_OPENAI_EMBEDDINGS_DIM must be an integer');
+      throw new Error('OPENAI_EMBEDDINGS_DIM must be an integer');
     }
 
-    const endpoint = config
-      .getOrThrow<string>('AZURE_OPENAI_EMBEDDINGS_ENDPOINT')
-      .replace(/\/+$/, '');
-    const deployment = config.getOrThrow<string>(
-      'AZURE_OPENAI_EMBEDDINGS_DEPLOYMENT',
-    );
-    const apiVersion = config.getOrThrow<string>(
-      'AZURE_OPENAI_EMBEDDINGS_API_VERSION',
-    );
-    this.azureEmbedUrl = `${endpoint}/openai/deployments/${deployment}/embeddings?api-version=${apiVersion}`;
-    this.azureEmbedKey = config.getOrThrow<string>(
-      'AZURE_OPENAI_EMBEDDINGS_API_KEY',
-    );
+    const baseUrl = (
+      config.get<string>('OPENAI_BASE_URL') ?? 'https://api.openai.com/v1'
+    ).replace(/\/+$/, '');
+    this.embedUrl = `${baseUrl}/embeddings`;
+    this.embedModel = config.getOrThrow<string>('OPENAI_EMBEDDINGS_MODEL');
+    this.openaiApiKey = config.getOrThrow<string>('OPENAI_API_KEY');
   }
 
   async onModuleInit() {
@@ -108,19 +108,19 @@ export class QdrantService implements OnModuleInit {
   }
 
   async embed(text: string): Promise<number[]> {
-    const res = await fetch(this.azureEmbedUrl, {
+    const res = await fetch(this.embedUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'api-key': this.azureEmbedKey,
+        Authorization: `Bearer ${this.openaiApiKey}`,
       },
-      body: JSON.stringify({ input: text }),
+      body: JSON.stringify({ input: text, model: this.embedModel }),
     });
 
     if (!res.ok) {
       const body = await res.text().catch(() => '');
       throw new Error(
-        `Azure OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, 500)}`,
+        `OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, 500)}`,
       );
     }
 
@@ -131,7 +131,7 @@ export class QdrantService implements OnModuleInit {
 
     if (embedding.length !== this.vectorSize) {
       throw new Error(
-        `Embedding dimension mismatch: got ${embedding.length}, expected ${this.vectorSize} (AZURE_OPENAI_EMBEDDINGS_DIM)`,
+        `Embedding dimension mismatch: got ${embedding.length}, expected ${this.vectorSize} (OPENAI_EMBEDDINGS_DIM)`,
       );
     }
 
@@ -167,7 +167,7 @@ export class QdrantService implements OnModuleInit {
     const results = await this.client.search(this.collectionName, {
       vector,
       limit,
-      score_threshold: this.scoreThreshold,
+      score_threshold: this.scoreFloor,
       with_payload: true,
       filter,
     });
