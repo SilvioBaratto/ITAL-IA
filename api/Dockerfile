@@ -45,8 +45,6 @@ RUN npm ci --omit=dev --legacy-peer-deps --ignore-scripts
 COPY --from=builder /app/generated ./generated
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/baml_client ./baml_client
-COPY --from=builder /app/baml_src ./baml_src
 
 # Copy entrypoint script
 COPY entrypoint.sh /entrypoint.sh

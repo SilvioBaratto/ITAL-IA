@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "build": "nest build",
-    "vercel-build": "npx prisma generate && npx baml-cli generate && nest build && tsc-alias -p tsconfig.json",
+    "vercel-build": "npx prisma generate && nest build && tsc-alias -p tsconfig.json",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
@@ -26,7 +26,6 @@
     "seed:comuni": "ts-node -r tsconfig-paths/register scripts/seed-comuni.ts"
   },
   "dependencies": {
-    "@boundaryml/baml": "0.226.1",
     "@langchain/core": "^1.5.5",
     "@langchain/langgraph": "^1.8.1",
     "@langchain/openai": "^1.8.8",

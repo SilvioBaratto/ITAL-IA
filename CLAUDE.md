@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-Full-stack Italy regional discovery chatbot. NestJS 11 backend, Angular 21 frontend, Supabase (PostgreSQL + Auth), Qdrant vector DB, BAML for LLM integration. Currently covers Friuli Venezia Giulia. No local database — everything hits hosted Supabase.
+Full-stack Italy regional discovery chatbot. NestJS 11 backend, Angular 21 frontend, Supabase (PostgreSQL + Auth), Qdrant vector DB, LangChain/LangGraph for LLM integration. Currently covers Friuli Venezia Giulia. No local database — everything hits hosted Supabase.
 
 Live at [italia.silviobaratto.com](https://italia.silviobaratto.com).
 
@@ -29,7 +29,6 @@ npm run test:cov                     # Coverage
 npm run build                        # Production build (nest build)
 npx prisma generate                  # Regenerate Prisma client
 npx prisma studio                    # Visual DB editor
-npx baml-cli generate                # Regenerate BAML client after editing baml_src/
 ```
 
 ### Frontend commands
@@ -52,7 +51,7 @@ Helmet -> CORS -> `/api/v1` prefix -> LoggingMiddleware -> ThrottlerGuard (100 r
 ### Modules
 
 - **auth** — validates Supabase JWT via `supabase.auth.getUser()`, injects `req.user`. `@CurrentUser()` param decorator. Account deletion cascades through Supabase then DB.
-- **chatbot** — the RAG pipeline. Embeds query (OpenAI `text-embedding-3-large`, 3072-dim) -> Qdrant cosine search (top 5, score >= 0.75, `italia-kb` collection) -> fetches user's trip context -> BAML `StreamRAGChat()` (OpenAI `gpt-5.2` via the `GPT52` client) -> SSE stream. The BAML response is a `RichChatResponse` with text, images, links, map_links, tables, sources, and item_categories.
+- **chatbot** — the RAG pipeline, driven by a LangGraph `StateGraph` (`graph/chat-graph.service.ts`): classify -> retrieve (Qdrant cosine search, top 5, score >= 0.75, `italia-kb` collection; relaxes the category filter and retries once if the filtered search starves) -> generate -> SSE stream. Classification and generation are one-shot `withStructuredOutput` calls against `ChatOpenAI` (OpenAI `gpt-5.2`, built by `llm/chat-model.factory.ts`). The generate step's structured output is a `RagAnswerLlm` (Zod schema in `graph/schemas/rag-answer.schema.ts`) with text, images, links, map_links, tables, sources, and item_categories.
 - **chat-conversation** — CRUD for conversation persistence (create, list, get, append message, update title, delete).
 - **region** — returns all 20 regions with `hasKb` flag. Cache-Control: 1hr with stale-while-revalidate.
 - **poi** — points of interest lookup, filterable by region and category (13 categories). Cache-Control: 5min.
@@ -67,9 +66,11 @@ Models: `Region`, `PointOfInterest`, `SavedItem`, plus `ChatConversation` and `C
 
 Path aliases in `tsconfig.json`: `@/*` -> `src/*`, `@generated/prisma`, `@generated/zod`.
 
-### BAML
+### LangChain/LangGraph
 
-`baml_src/chatbot.baml` defines `StreamRAGChat` — the only LLM function used at runtime. `baml_src/clients.baml` defines LLM clients (`GPT52` — OpenAI `gpt-5.2` — is the client used by every runtime and ingestion function). Never edit `baml_client/` — it's auto-generated.
+- `src/modules/llm/chat-model.factory.ts` — `createChatModel()`, the shared `ChatOpenAI` factory (OpenAI `gpt-5.2`, Responses API, ZDR enabled). Every runtime and ingestion call site builds its model through this factory, not by constructing `ChatOpenAI` directly.
+- `src/modules/chatbot/graph/` — the runtime chat pipeline: `chat-graph.service.ts` (the `StateGraph` wiring classify -> retrieve -> generate), `chat-graph.state.ts` (graph state + node-name constants), `nodes/` (one file per node), `prompts/` (ported prompt builders), `schemas/` (the Zod structured-output contracts for query classification and the rich chat response), and `rag-answer-stream.assembler.ts` (turns the graph's streamed events into SSE chunks).
+- `scripts/llm/` — the two ingestion-time structured-output calls: `chunk-page.ts` (`chunkPage()`) and `extract-pois.ts` (`extractPois()`). Both are one-shot `withStructuredOutput` calls built on a `ChatOpenAI` from `createIngestionChatModel()` in the same folder.
 
 ## Frontend architecture (`frontend/`)
 
@@ -107,7 +108,7 @@ Playwright in `e2e/`. Tests desktop (1280x720) and mobile (Pixel 5). Run with `n
 
 ## Environment variables (`api/.env`)
 
-Required: `DATABASE_URL`, `DIRECT_URL` (Supabase pooled/session), `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`. OpenAI for chat + embeddings: `OPENAI_API_KEY` (used by the BAML `GPT52` chat client and by `QdrantService.embed()`), `OPENAI_EMBEDDINGS_MODEL` (`text-embedding-3-large`), `OPENAI_EMBEDDINGS_DIM` (3072).
+Required: `DATABASE_URL`, `DIRECT_URL` (Supabase pooled/session), `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`. OpenAI for chat + embeddings: `OPENAI_API_KEY` (used by `createChatModel()`'s `ChatOpenAI` and by `QdrantService.embed()`), `OPENAI_EMBEDDINGS_MODEL` (`text-embedding-3-large`), `OPENAI_EMBEDDINGS_DIM` (3072).
 
 Optional: `OPENAI_BASE_URL` (defaults to `https://api.openai.com/v1`), `QDRANT_COLLECTION_NAME`, `QDRANT_SCORE_THRESHOLD`, `QDRANT_SEARCH_LIMIT`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS`.
 
@@ -185,7 +186,7 @@ On a local (non-Supabase) Postgres where the user has CREATE DATABASE privileges
 
 ```bash
 cd api
-# 1. Chunk the deep-research KB via BAML (all regions + categories)
+# 1. Chunk the deep-research KB via LangChain (all regions + categories)
 npx ts-node -r tsconfig-paths/register scripts/chunk-kb.ts
 # or scope to one region/category:
 npx ts-node -r tsconfig-paths/register scripts/chunk-kb.ts --region friuli-venezia-giulia --category RESTAURANT
@@ -194,7 +195,7 @@ npx ts-node -r tsconfig-paths/register scripts/chunk-kb.ts --region friuli-venez
 npx ts-node -r tsconfig-paths/register scripts/upload-to-qdrant.ts
 ```
 
-Pipeline: `kb/{region-slug}/{CATEGORY}/.comuni/{comune-slug}.md` (produced by `kb/run-deep-research.py`) → BAML `ChunkPage` → `kb/chunked/{region}/{category}/{comune}.json` → aggregated into `kb/chunked/all-chunks.json` → OpenAI embeddings (batches of 16) → Qdrant upsert (`italia-kb`, cosine, vector size from `OPENAI_EMBEDDINGS_DIM`). Every vector carries `region`, `category`, `comune_name`, `province` in its payload for multi-field filtering at retrieval time.
+Pipeline: `kb/{region-slug}/{CATEGORY}/.comuni/{comune-slug}.md` (produced by `kb/run-deep-research.py`) → `chunkPage` (`scripts/llm/chunk-page.ts`) → `kb/chunked/{region}/{category}/{comune}.json` → aggregated into `kb/chunked/all-chunks.json` → OpenAI embeddings (batches of 16) → Qdrant upsert (`italia-kb`, cosine, vector size from `OPENAI_EMBEDDINGS_DIM`). Every vector carries `region`, `category`, `comune_name`, `province` in its payload for multi-field filtering at retrieval time.
 
 ## Deployment
 

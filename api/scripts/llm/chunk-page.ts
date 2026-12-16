@@ -3,9 +3,9 @@ import type { ChatOpenAI } from '@langchain/openai';
 
 /**
  * Structured output contract for the per-comune chunking LLM call (LangChain
- * replacement for the BAML `PageChunkingResult` class in
- * `baml_src/chunking.baml`). Mirrors that class's shape field for field so
- * `chunk-kb.ts` doesn't need to change its downstream mapping.
+ * replacement for the retired BAML `PageChunkingResult` class). Mirrors that
+ * class's shape field for field so `chunk-kb.ts` doesn't need to change its
+ * downstream mapping.
  */
 export const PageChunkingResultSchema = z.object({
   page_title: z
@@ -86,8 +86,8 @@ export interface ChunkPageInput {
 
 /**
  * Builds the system prompt for one chunking call, porting the chunking
- * rules and context block from `baml_src/chunking.baml`'s system-role
- * prompt with the call's own page title, category and source URL
+ * rules and context block from the retired BAML prompt's system-role
+ * section, with the call's own page title, category and source URL
  * interpolated in place of BAML's `{{ ... }}` mustache syntax.
  */
 function buildSystemPrompt(input: Pick<ChunkPageInput, 'pageTitle' | 'category' | 'sourceUrl'>): string {
@@ -177,9 +177,8 @@ ottimizzati per vector search (RAG).
 /**
  * Chunks one per-comune deep-research markdown page into one semantic
  * chunk per venue, ready for embedding and upload to the `italia-kb`
- * Qdrant collection. LangChain replacement for the BAML `ChunkPage`
- * function — see `baml_src/chunking.baml` for the retired prompt this
- * was ported from.
+ * Qdrant collection. LangChain replacement for the retired BAML `ChunkPage`
+ * function.
  *
  * @param model - Chat model to run the one-shot structured-output call on.
  *   Callers build this once per script run (see `chunk-kb.ts`), not once
