@@ -31,6 +31,7 @@ import * as path from 'path';
 import * as dotenv from 'dotenv';
 import { PrismaClient, PoiCategory } from '../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { SUPABASE_ROOT_CA_PEM } from '../src/common/certs/supabase-root-ca';
 
 const { readFileSync, existsSync, readdirSync, statSync } = fs;
 const { join } = path;
@@ -249,7 +250,7 @@ async function main(): Promise<void> {
   const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL;
   const adapter = new PrismaPg({
     connectionString,
-    ssl: { rejectUnauthorized: false },
+    ssl: { rejectUnauthorized: true, ca: SUPABASE_ROOT_CA_PEM },
   });
   const prisma = new PrismaClient({ adapter });
 
