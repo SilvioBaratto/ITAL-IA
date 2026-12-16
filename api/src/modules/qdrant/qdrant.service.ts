@@ -35,8 +35,14 @@ const UNEXPECTED_RESPONSE_STATUS_PATTERN = /^Unexpected Response: (\d{3})/;
  * A client-side timeout or a 429 rate limit is transient by nature. An
  * "unexpected response" is retried only when its status is 5xx (or
  * unparseable, erring toward retrying) — a definite non-429 4xx (a bad
- * filter, a missing collection, ...) will fail identically again. Any
- * other thrown error is treated as a network-level failure and retried.
+ * filter, a missing collection, ...) will fail identically again. A real
+ * non-ok HTTP response from the SDK's underlying fetcher is, in practice,
+ * its own `ApiError` class (from `@qdrant/openapi-typescript-fetch`, a
+ * transitive dependency this project doesn't import directly) rather than
+ * `QdrantClientUnexpectedResponseError` — detected here structurally via
+ * its numeric `status` field instead of an `instanceof` on an unexported
+ * class. Any other thrown error is treated as a network-level failure and
+ * retried.
  */
 function isRetryableQdrantError(error: unknown): boolean {
   if (
@@ -49,7 +55,19 @@ function isRetryableQdrantError(error: unknown): boolean {
     const status = Number(error.message.match(UNEXPECTED_RESPONSE_STATUS_PATTERN)?.[1]);
     return Number.isNaN(status) || status >= 500;
   }
+  if (hasHttpStatus(error)) {
+    return error.status >= 500 || error.status === 429;
+  }
   return true;
+}
+
+function hasHttpStatus(error: unknown): error is { status: number } {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    typeof (error as { status: unknown }).status === 'number'
+  );
 }
 
 /**

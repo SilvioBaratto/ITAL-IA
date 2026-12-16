@@ -167,6 +167,29 @@ describe('QdrantService', () => {
     expect(mockSearch).toHaveBeenCalledTimes(1);
   });
 
+  it('does not retry a real ApiError-shaped 4xx (what the SDK actually throws)', async () => {
+    // The SDK's fetcher throws its own unexported `ApiError` for a real
+    // non-ok response, not `QdrantClientUnexpectedResponseError` — this
+    // models that shape structurally (a `status` field) without importing
+    // the transitive dependency that defines the real class.
+    const apiError = Object.assign(new Error('Bad Request'), { status: 400 });
+    mockSearch.mockRejectedValue(apiError);
+
+    await expect(service.search('test query')).rejects.toBe(apiError);
+    expect(mockSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a real ApiError-shaped 5xx', async () => {
+    const apiError = Object.assign(new Error('Internal Server Error'), { status: 503 });
+    mockSearch
+      .mockRejectedValueOnce(apiError)
+      .mockResolvedValueOnce([{ score: 0.9, payload: fakePayload() }]);
+
+    await service.search('test query');
+
+    expect(mockSearch).toHaveBeenCalledTimes(2);
+  });
+
   it('gives up after exhausting retries on a persistent transient failure', async () => {
     const timeout = new QdrantClientTimeoutError('timed out');
     mockSearch.mockRejectedValue(timeout);
