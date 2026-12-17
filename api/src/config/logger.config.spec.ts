@@ -120,6 +120,16 @@ describe('serializeRequest', () => {
   it('when the request carries no URL, then the path is empty rather than a thrown error', () => {
     expect(serializeRequest({}).path).toBe('');
   });
+
+  it('when the target is absolute-form, then the scheme, host and credentials are dropped', () => {
+    expect(
+      serializeRequest({
+        id: 'r1',
+        method: 'GET',
+        url: 'http://user:pass@evil.example/api/v1/items?token=secret',
+      }).path,
+    ).toBe('/api/v1/items');
+  });
 });
 
 describe('accessLogLevel', () => {

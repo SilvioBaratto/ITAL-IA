@@ -7,6 +7,12 @@ export const NODE_ENVS = ['development', 'production', 'test'] as const;
 /** One of {@link NODE_ENVS}. */
 export type NodeEnv = (typeof NODE_ENVS)[number];
 
+/** The mode Vercel and the production container run under. */
+export const PRODUCTION_NODE_ENV: NodeEnv = 'production';
+
+/** The mode local development runs under; turns on verbose and pretty-printed output. */
+export const DEVELOPMENT_NODE_ENV: NodeEnv = 'development';
+
 const MIN_TCP_PORT = 1;
 const MAX_TCP_PORT = 65_535;
 const MIN_TRUST_PROXY_HOPS = 0;

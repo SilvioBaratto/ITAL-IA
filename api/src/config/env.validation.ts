@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { baseEnvSchema, createEnvValidator, optionalEnv, type NodeEnv } from './env.base';
+import { baseEnvSchema, createEnvValidator, optionalEnv, PRODUCTION_NODE_ENV } from './env.base';
 
 const HTTPS_PROTOCOL = 'https:';
-const PRODUCTION_NODE_ENV: NodeEnv = 'production';
 const MIN_SCORE_THRESHOLD = 0;
 const MAX_SCORE_THRESHOLD = 1;
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;

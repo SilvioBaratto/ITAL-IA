@@ -13,7 +13,7 @@ import {
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { rejectMalformedJson } from './common/filters/malformed-json.middleware';
 import { PrismaClientExceptionFilter } from './common/filters/prisma-exception.filter';
-import type { BaseEnv } from './config/env.base';
+import { PRODUCTION_NODE_ENV, type BaseEnv } from './config/env.base';
 import { MAX_REQUEST_BODY_BYTES } from './config/http-limits';
 import { REQUEST_ID_HEADER } from './config/logger.config';
 
@@ -134,7 +134,7 @@ export function answerUnmatchedRequests(app: INestApplication): void {
  * @returns `true` when {@link setupOpenApi} should run.
  */
 export function isOpenApiEnabled(env: Pick<BaseEnv, 'API_DOCS_ENABLED' | 'NODE_ENV'>): boolean {
-  return env.API_DOCS_ENABLED ?? env.NODE_ENV !== 'production';
+  return env.API_DOCS_ENABLED ?? env.NODE_ENV !== PRODUCTION_NODE_ENV;
 }
 
 /**

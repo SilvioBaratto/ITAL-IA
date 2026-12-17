@@ -81,6 +81,28 @@ interface SerializableRequest {
 }
 
 /**
+ * Strips a request target down to its path, dropping the query string and, for an absolute-form
+ * target (`GET http://user:pass@host/...`, which a proxy can send), the scheme, host and any
+ * credentials in it.
+ *
+ * @param url - The request target as pino-std-serializers reports it (from `req.originalUrl`).
+ * @returns The path alone, e.g. `/api/v1/items/42`.
+ */
+function pathOnly(url: string): string {
+  if (url.length === 0) {
+    return url;
+  }
+  try {
+    return new URL(url, 'http://localhost').pathname;
+  } catch {
+    // A target the WHATWG parser itself rejects; stripping only the query string still keeps
+    // whatever scheme/host/credentials it may carry out of the log, which the catch exists for.
+    const queryStart = url.indexOf(QUERY_SEPARATOR);
+    return queryStart === -1 ? url : url.slice(0, queryStart);
+  }
+}
+
+/**
  * Reduces a request to what a log line may keep: correlation id, method and path.
  *
  * pino's default serializer writes the full URL with its query string, the query and route
@@ -90,19 +112,18 @@ interface SerializableRequest {
  * the rest of the log.
  *
  * @param req - the request as pino's standard serializer maps it.
- * @returns `id`, `method` and `path`, where the path has no query string.
+ * @returns `id`, `method` and `path`, where the path has no query string, scheme, host or
+ *   credentials.
  */
 export function serializeRequest(req: SerializableRequest): {
   id: unknown;
   method: unknown;
   path: string;
 } {
-  const url = typeof req.url === 'string' ? req.url : '';
-  const queryStart = url.indexOf(QUERY_SEPARATOR);
   return {
     id: req.id,
     method: req.method,
-    path: queryStart === -1 ? url : url.slice(0, queryStart),
+    path: pathOnly(typeof req.url === 'string' ? req.url : ''),
   };
 }
 

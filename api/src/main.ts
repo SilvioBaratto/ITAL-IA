@@ -10,17 +10,18 @@ import {
   OPENAPI_PATH,
   setupOpenApi,
 } from './app.setup';
-import type { BaseEnv } from './config/env.base';
+import { PRODUCTION_NODE_ENV, type BaseEnv } from './config/env.base';
 
 const BOOTSTRAP_LOG_CONTEXT = 'Bootstrap';
-const PRODUCTION_ENV = 'production';
 const FAILED_START_EXIT_DELAY_MS = 10_000;
 
 // Until the pino logger takes over, Nest writes its own start-up lines, coloured and unstructured
 // by default. Production log search needs them as JSON like every other line. The mode is read
 // from the process environment because the validated configuration does not exist yet.
 function createStartupLogger(): ConsoleLogger | undefined {
-  return process.env.NODE_ENV === PRODUCTION_ENV ? new ConsoleLogger({ json: true }) : undefined;
+  return process.env.NODE_ENV === PRODUCTION_NODE_ENV
+    ? new ConsoleLogger({ json: true })
+    : undefined;
 }
 
 async function startApplication(app: NestExpressApplication): Promise<void> {

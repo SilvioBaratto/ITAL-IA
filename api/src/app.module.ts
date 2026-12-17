@@ -6,7 +6,7 @@ import { APP_GUARD, APP_PIPE, APP_INTERCEPTOR } from '@nestjs/core';
 import { createSchemaValidationPipe } from './common/pipes/schema-validation.pipe';
 import { PrismaModule } from './prisma/prisma.module';
 import { LoggerModule } from 'nestjs-pino';
-import type { BaseEnv } from './config/env.base';
+import { DEVELOPMENT_NODE_ENV, type BaseEnv } from './config/env.base';
 import { buildLoggerParams } from './config/logger.config';
 import { HealthModule } from './modules/health/health.module';
 import { ChatbotModule } from './modules/chatbot/chatbot.module';
@@ -30,7 +30,7 @@ import { SupabaseAuthGuard } from './modules/auth/auth.guard';
       useFactory: (config: ConfigService<BaseEnv, true>) =>
         buildLoggerParams({
           level: config.get('LOG_LEVEL', { infer: true }),
-          pretty: config.get('NODE_ENV', { infer: true }) === 'development',
+          pretty: config.get('NODE_ENV', { infer: true }) === DEVELOPMENT_NODE_ENV,
         }),
     }),
 
