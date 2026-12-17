@@ -58,6 +58,27 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
       ],
+      '@typescript-eslint/no-non-null-assertion': 'error',
+    },
+  },
+  {
+    // TypeScript 6's catch variables are `unknown` (was effectively `any`
+    // under this project's pre-upgrade tsconfig), and ESLint 10's
+    // `recommended` config added `preserve-caught-error`; both now flag
+    // long-standing code in these files. auth.service.ts is untouched until
+    // Wave 5, and the chatbot/llm/qdrant modules are out of scope for the
+    // whole migration, so the real fixes land with those modules' own
+    // passes instead of being forced here. Kept visible as warnings rather
+    // than silenced outright.
+    files: [
+      'src/modules/auth/auth.service.ts',
+      'src/modules/chatbot/**/*.ts',
+      'src/modules/llm/**/*.ts',
+      'src/modules/qdrant/**/*.ts',
+    ],
+    rules: {
+      '@typescript-eslint/restrict-template-expressions': 'warn',
+      'preserve-caught-error': 'warn',
     },
   },
 );

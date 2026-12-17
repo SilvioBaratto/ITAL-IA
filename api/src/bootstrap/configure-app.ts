@@ -1,7 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import { cleanupOpenApiDoc } from 'nestjs-zod';
 import helmet from 'helmet';
 import type { Express } from 'express';
 import { HttpExceptionFilter } from '../common/filters/http-exception.filter';
@@ -70,7 +69,7 @@ function configureCors(app: INestApplication): void {
 }
 
 /**
- * ZodValidationPipe and ZodSerializerInterceptor are registered globally in
+ * The validation pipe and serializer interceptor are registered globally in
  * AppModule (not here) so they also apply inside module-level tests.
  */
 function configureGlobalFilters(app: INestApplication): void {
@@ -86,7 +85,7 @@ function configureSwaggerDocs(app: INestApplication): void {
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, cleanupOpenApiDoc(document));
+  SwaggerModule.setup('docs', app, document);
 }
 
 /** The two Express routes that intentionally sit outside the `/api/v1` prefix. */

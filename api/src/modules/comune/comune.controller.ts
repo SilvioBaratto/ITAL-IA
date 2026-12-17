@@ -1,13 +1,17 @@
-import { Controller, Get, Header, NotFoundException, Query } from '@nestjs/common';
+import { Controller, Get, Header, HttpStatus, NotFoundException, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ZodSerializerDto } from 'nestjs-zod';
+import { ResponseSchema } from '../../common/serialization/response-schema.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { ComuneService } from './comune.service';
-import { ComuneQueryDto } from './dto/comune-query.dto';
-import { PaginatedComuneResponseDto } from './dto/comune-response.dto';
-import { NearestComuneQueryDto } from './dto/nearest-comune-query.dto';
-import { NearestComuneResponseDto } from './dto/nearest-comune-response.dto';
+import { ComuneQuerySchema, type ComuneQueryDto } from './dto/comune-query.dto';
+import { PaginatedComuneResponseSchema } from './dto/comune-response.dto';
+import {
+  NearestComuneQuerySchema,
+  type NearestComuneQueryDto,
+} from './dto/nearest-comune-query.dto';
+import { NearestComuneResponseSchema } from './dto/nearest-comune-response.dto';
 
+/** Exposes read-only comune lookup: by region (paginated) and by nearest coordinates. */
 @ApiTags('Comuni')
 @Controller('comuni')
 export class ComuneController {
@@ -17,8 +21,8 @@ export class ComuneController {
   @Public()
   @Header('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800')
   @ApiOperation({ summary: 'Find the nearest comune to given coordinates' })
-  @ZodSerializerDto(NearestComuneResponseDto)
-  async findNearest(@Query() query: NearestComuneQueryDto) {
+  @ResponseSchema(HttpStatus.OK, NearestComuneResponseSchema)
+  async findNearest(@Query({ schema: NearestComuneQuerySchema }) query: NearestComuneQueryDto) {
     const result = await this.comuneService.findNearest(query.latitude, query.longitude);
     if (!result) {
       throw new NotFoundException('No comune found near the given coordinates');
@@ -30,8 +34,8 @@ export class ComuneController {
   @Public()
   @Header('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800')
   @ApiOperation({ summary: 'List comuni by region with coordinates' })
-  @ZodSerializerDto(PaginatedComuneResponseDto)
-  async findByRegion(@Query() query: ComuneQueryDto) {
+  @ResponseSchema(HttpStatus.OK, PaginatedComuneResponseSchema)
+  async findByRegion(@Query({ schema: ComuneQuerySchema }) query: ComuneQueryDto) {
     return this.comuneService.findByRegion(query);
   }
 }

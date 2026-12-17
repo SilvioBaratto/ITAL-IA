@@ -186,6 +186,32 @@ function normalizeComuneName(name: string): string {
 
 type ComuneLookup = Map<string, { id: string; province: string }>;
 
+/**
+ * Looks up the comune lookup map for `regionId`, or the comune entry for
+ * `comuneName` within it. Both pre-flight passes above already guarantee the
+ * key is present before this runs; throwing here (instead of a non-null
+ * assertion) still fails loudly if that invariant is ever broken, without
+ * silently treating a missing key as present.
+ */
+function requireComuneLookup(
+  comuneMapByRegion: Map<string, ComuneLookup>,
+  regionId: string,
+): ComuneLookup {
+  const lookup = comuneMapByRegion.get(regionId);
+  if (!lookup) {
+    throw new Error(`Internal error: no comune lookup loaded for region '${regionId}'`);
+  }
+  return lookup;
+}
+
+function requireComune(lookup: ComuneLookup, comuneName: string): { id: string; province: string } {
+  const comune = lookup.get(normalizeComuneName(comuneName));
+  if (!comune) {
+    throw new Error(`Internal error: no comune matched for '${comuneName}'`);
+  }
+  return comune;
+}
+
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
@@ -335,7 +361,7 @@ async function main(): Promise<void> {
       const { file, category } = group;
       const regionId = file.region_id;
       const key = `${regionId}/${category}`;
-      const lookup = comuneMapByRegion.get(regionId)!;
+      const lookup = requireComuneLookup(comuneMapByRegion, regionId);
 
       let upserted = 0;
       let failed = 0;
@@ -345,7 +371,7 @@ async function main(): Promise<void> {
         try {
           await prisma.$transaction(
             batch.map((poi) => {
-              const comuneId = lookup.get(normalizeComuneName(poi.comune_name))!.id;
+              const comuneId = requireComune(lookup, poi.comune_name).id;
               return prisma.pointOfInterest.upsert({
                 where: {
                   name_comuneId_category: {
@@ -365,7 +391,7 @@ async function main(): Promise<void> {
           // whole batch. We log each failure but keep going.
           for (const poi of batch) {
             try {
-              const comuneId = lookup.get(normalizeComuneName(poi.comune_name))!.id;
+              const comuneId = requireComune(lookup, poi.comune_name).id;
               await prisma.pointOfInterest.upsert({
                 where: {
                   name_comuneId_category: {
@@ -379,7 +405,8 @@ async function main(): Promise<void> {
               });
               upserted++;
             } catch (rowErr) {
-              console.error(`    FAIL ${key} ${JSON.stringify(poi.name)}: ${rowErr}`);
+              const message = rowErr instanceof Error ? rowErr.message : String(rowErr);
+              console.error(`    FAIL ${key} ${JSON.stringify(poi.name)}: ${message}`);
               failed++;
             }
           }

@@ -1,8 +1,13 @@
-import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
+import {
+  Module,
+  NestModule,
+  MiddlewareConsumer,
+  StandardSchemaSerializerInterceptor,
+} from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD, APP_PIPE, APP_INTERCEPTOR } from '@nestjs/core';
-import { ZodValidationPipe, ZodSerializerInterceptor } from 'nestjs-zod';
+import { createSchemaValidationPipe } from './common/filters/schema-validation.exception';
 import { PrismaModule } from './prisma/prisma.module';
 import { LoggingMiddleware } from './common/middleware/logging.middleware';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
@@ -57,11 +62,11 @@ import { SupabaseAuthGuard } from './modules/auth/auth.guard';
     },
     {
       provide: APP_PIPE,
-      useClass: ZodValidationPipe,
+      useFactory: createSchemaValidationPipe,
     },
     {
       provide: APP_INTERCEPTOR,
-      useClass: ZodSerializerInterceptor,
+      useClass: StandardSchemaSerializerInterceptor,
     },
   ],
 })

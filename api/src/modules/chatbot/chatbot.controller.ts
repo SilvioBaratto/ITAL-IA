@@ -2,7 +2,7 @@ import { Controller, Post, Get, Body, Res, Request, Logger } from '@nestjs/commo
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Response } from 'express';
 import { ChatbotService } from './chatbot.service';
-import { ChatRequestDto } from './dto/chat.dto';
+import { ChatRequestSchema, type ChatRequestDto } from './dto/chat.dto';
 import { Public } from '../../common/decorators/public.decorator';
 
 @ApiTags('Chatbot')
@@ -16,7 +16,7 @@ export class ChatbotController {
   @Post('stream')
   @ApiOperation({ summary: 'Stream a chat response (SSE)' })
   async streamChat(
-    @Body() chatRequest: ChatRequestDto,
+    @Body({ schema: ChatRequestSchema }) chatRequest: ChatRequestDto,
     @Res() res: Response,
     @Request() req: any,
   ): Promise<void> {

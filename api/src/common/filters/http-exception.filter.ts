@@ -29,9 +29,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = exceptionResponse;
       } else if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
         const resp = exceptionResponse as { message?: unknown; error?: unknown };
-        // Nest's own exceptions (and ZodValidationPipe) only ever put a
-        // string or a string[] in `message`; anything else is untrusted
-        // shape from a thrown value and falls back to the safe default.
+        // Nest's own exceptions (and the StandardSchemaValidationPipe) only
+        // ever put a string or a string[] in `message`; anything else is
+        // untrusted shape from a thrown value and falls back to the safe
+        // default.
         if (typeof resp.message === 'string') {
           message = resp.message;
         } else if (

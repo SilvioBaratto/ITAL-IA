@@ -32,12 +32,13 @@ describe('api/package.json', () => {
       expect(devDeps).toHaveProperty('fast-check');
     });
 
-    it('when devDependencies["fast-check"] version is read, it is a ^3.x semver range', () => {
-      // Criterion: version matches the lockfile-resolved ^3.x.x family (e.g. ^3.23.1)
-      // Choice: any semver range anchored to the ^3. family satisfies the criterion.
+    it('when devDependencies["fast-check"] version is read, it is a 3.x version', () => {
+      // Criterion: version is anchored to the resolved 3.x.x family (e.g. 3.23.2).
+      // Choice: this project pins exact versions (no `^` range), so the match
+      // is against the exact-pin convention rather than a semver range.
       const devDeps = pkg['devDependencies'] as Record<string, string>;
       const version: string = devDeps['fast-check'];
-      expect(version).toMatch(/^\^3\./);
+      expect(version).toMatch(/^3\./);
     });
   });
 });
@@ -56,7 +57,8 @@ describe('api/package-lock.json', () => {
       // keeping package.json and the lockfile in sync.
       const packages = lockfile['packages'] as Record<string, Record<string, unknown>> | undefined;
       expect(packages).toBeDefined();
-      const rootEntry = packages![''];
+      if (!packages) throw new Error('lockfile has no "packages" key');
+      const rootEntry = packages[''];
       expect(rootEntry).toBeDefined();
       const devDeps = rootEntry['devDependencies'] as Record<string, string> | undefined;
       expect(devDeps).toBeDefined();

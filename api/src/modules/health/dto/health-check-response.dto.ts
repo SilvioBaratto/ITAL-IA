@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { createZodDto } from 'nestjs-zod';
 
 export const HealthCheckResponseSchema = z.object({
   status: z.enum(['ok', 'degraded']),
@@ -8,4 +7,4 @@ export const HealthCheckResponseSchema = z.object({
 });
 
 /** Readiness result for each dependency the chat feature relies on. */
-export class HealthCheckResponseDto extends createZodDto(HealthCheckResponseSchema) {}
+export type HealthCheckResponseDto = z.infer<typeof HealthCheckResponseSchema>;

@@ -19,6 +19,13 @@ function flushMicrotasks(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
+/** Reads the request id, failing loudly if called outside the ALS scope the test expects to be active. */
+function requireCurrentRequestId(): string {
+  const id = getCurrentRequestId();
+  if (!id) throw new Error('expected an active request id scope');
+  return id;
+}
+
 describe('RequestIdMiddleware', () => {
   const middleware = new RequestIdMiddleware();
 
@@ -109,9 +116,9 @@ describe('RequestIdMiddleware', () => {
         // middleware fires it and moves on, so the async work below must
         // run detached rather than be returned as this callback's result.
         void (async () => {
-          seenByA.push(getCurrentRequestId()!);
+          seenByA.push(requireCurrentRequestId());
           await flushMicrotasks();
-          seenByA.push(getCurrentRequestId()!);
+          seenByA.push(requireCurrentRequestId());
           resolve();
         })();
       });
@@ -119,9 +126,9 @@ describe('RequestIdMiddleware', () => {
     const handlingB = new Promise<void>((resolve) => {
       middleware.use(reqB, resB, () => {
         void (async () => {
-          seenByB.push(getCurrentRequestId()!);
+          seenByB.push(requireCurrentRequestId());
           await flushMicrotasks();
-          seenByB.push(getCurrentRequestId()!);
+          seenByB.push(requireCurrentRequestId());
           resolve();
         })();
       });
