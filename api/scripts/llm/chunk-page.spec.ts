@@ -4,7 +4,9 @@ describe('chunkPage', () => {
   it('calls withStructuredOutput and returns the parsed result', async () => {
     const fakeResult = { page_title: 't', page_summary: 's', chunks: [] };
     const model = {
-      withStructuredOutput: jest.fn().mockReturnValue({ invoke: jest.fn().mockResolvedValue(fakeResult) }),
+      withStructuredOutput: jest
+        .fn()
+        .mockReturnValue({ invoke: jest.fn().mockResolvedValue(fakeResult) }),
     };
 
     const result = await chunkPage(model as any, {

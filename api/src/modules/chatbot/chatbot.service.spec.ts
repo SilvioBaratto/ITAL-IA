@@ -9,7 +9,7 @@ const mockChatGraph = {
 
 /** Builds a fake `ChatGraphService.stream()` async generator from a fixed list of events. */
 function makeEventStream(events: ChatGraphEvent[]) {
-  return async function* () {
+  return function* () {
     for (const event of events) {
       yield event;
     }
@@ -47,12 +47,16 @@ describe('ChatbotService', () => {
 
   describe('streamChat', () => {
     it('should call ChatGraphService.stream with the user question and region', async () => {
-      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
+      mockChatGraph.stream.mockImplementation(
+        makeEventStream([{ kind: 'answer', answer: makeAnswer() }]),
+      );
 
       for await (const _ of service.streamChat({
         user_question: 'What to eat in Trieste?',
         region: 'Friuli Venezia Giulia',
-      })) { /* drain */ }
+      })) {
+        /* drain */
+      }
 
       expect(mockChatGraph.stream).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -65,14 +69,40 @@ describe('ChatbotService', () => {
     });
 
     it('should default to Friuli Venezia Giulia when no region is provided', async () => {
-      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
+      mockChatGraph.stream.mockImplementation(
+        makeEventStream([{ kind: 'answer', answer: makeAnswer() }]),
+      );
 
-      for await (const _ of service.streamChat({ user_question: 'Test question' })) { /* drain */ }
+      for await (const _ of service.streamChat({ user_question: 'Test question' })) {
+        /* drain */
+      }
 
       expect(mockChatGraph.stream).toHaveBeenCalledWith(
         expect.objectContaining({
           regionSlug: 'friuli-venezia-giulia',
           regionDisplay: 'Friuli Venezia Giulia',
+        }),
+        undefined,
+      );
+    });
+
+    it('should resolve a region name typed with a Unicode right single quote (U+2019), not just a plain apostrophe', async () => {
+      mockChatGraph.stream.mockImplementation(
+        makeEventStream([{ kind: 'answer', answer: makeAnswer() }]),
+      );
+
+      // iOS/macOS smart punctuation turns "d'" into "d’" (curly apostrophe).
+      for await (const _ of service.streamChat({
+        user_question: 'Test question',
+        region: 'Valle d’Aosta',
+      })) {
+        /* drain */
+      }
+
+      expect(mockChatGraph.stream).toHaveBeenCalledWith(
+        expect.objectContaining({
+          regionSlug: 'valle-d-aosta',
+          regionDisplay: "Valle d'Aosta",
         }),
         undefined,
       );
@@ -96,7 +126,11 @@ describe('ChatbotService', () => {
       // 2 text + 1 field + 1 complete
       expect(chunks).toHaveLength(4);
       expect(chunks[0]).toMatchObject({ type: 'partial', done: false, data: { text: 'Ciao' } });
-      expect(chunks[1]).toMatchObject({ type: 'partial', done: false, data: { text: 'Ciao mondo' } });
+      expect(chunks[1]).toMatchObject({
+        type: 'partial',
+        done: false,
+        data: { text: 'Ciao mondo' },
+      });
       expect(chunks[2]).toMatchObject({ type: 'partial', done: false, data: { images: [] } });
     });
 
@@ -117,8 +151,12 @@ describe('ChatbotService', () => {
     });
 
     it('should yield a single error chunk when ChatGraphService.stream throws on the first iteration', async () => {
-      mockChatGraph.stream.mockImplementation(async function* () {
+      mockChatGraph.stream.mockImplementation(function* () {
         throw new Error('graph unavailable');
+        // Unreachable, but a generator with no `yield` isn't one: this
+        // keeps the type a generator without weakening the "throws before
+        // producing anything" behavior the test name describes.
+        yield undefined;
       });
 
       const chunks: object[] = [];
@@ -131,7 +169,7 @@ describe('ChatbotService', () => {
     });
 
     it('yields a clean error chunk and does not throw when the client aborts mid-stream', async () => {
-      mockChatGraph.stream.mockImplementation(async function* () {
+      mockChatGraph.stream.mockImplementation(function* () {
         yield { kind: 'text', text: 'partial' };
         throw new Error('aborted');
       });
@@ -146,12 +184,16 @@ describe('ChatbotService', () => {
 
     it('should pass conversation_history to ChatGraphService as a plain message array', async () => {
       const history = { messages: ['prev message'] };
-      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
+      mockChatGraph.stream.mockImplementation(
+        makeEventStream([{ kind: 'answer', answer: makeAnswer() }]),
+      );
 
       for await (const _ of service.streamChat({
         user_question: 'Test',
         conversation_history: history,
-      })) { /* drain */ }
+      })) {
+        /* drain */
+      }
 
       expect(mockChatGraph.stream).toHaveBeenCalledWith(
         expect.objectContaining({ conversationHistory: ['prev message'] }),
@@ -160,9 +202,13 @@ describe('ChatbotService', () => {
     });
 
     it('should default conversationHistory to an empty array when no history is provided', async () => {
-      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
+      mockChatGraph.stream.mockImplementation(
+        makeEventStream([{ kind: 'answer', answer: makeAnswer() }]),
+      );
 
-      for await (const _ of service.streamChat({ user_question: 'Test' })) { /* drain */ }
+      for await (const _ of service.streamChat({ user_question: 'Test' })) {
+        /* drain */
+      }
 
       expect(mockChatGraph.stream).toHaveBeenCalledWith(
         expect.objectContaining({ conversationHistory: [] }),
@@ -171,10 +217,18 @@ describe('ChatbotService', () => {
     });
 
     it('should forward the abort signal to ChatGraphService.stream', async () => {
-      mockChatGraph.stream.mockImplementation(makeEventStream([{ kind: 'answer', answer: makeAnswer() }]));
+      mockChatGraph.stream.mockImplementation(
+        makeEventStream([{ kind: 'answer', answer: makeAnswer() }]),
+      );
       const controller = new AbortController();
 
-      for await (const _ of service.streamChat({ user_question: 'Test' }, undefined, controller.signal)) { /* drain */ }
+      for await (const _ of service.streamChat(
+        { user_question: 'Test' },
+        undefined,
+        controller.signal,
+      )) {
+        /* drain */
+      }
 
       expect(mockChatGraph.stream).toHaveBeenCalledWith(expect.anything(), controller.signal);
     });

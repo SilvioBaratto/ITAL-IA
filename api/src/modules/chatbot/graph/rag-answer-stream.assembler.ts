@@ -1,5 +1,6 @@
+import { Logger } from '@nestjs/common';
 import { parsePartialJson } from '@langchain/core/output_parsers';
-import type { RagAnswerLlm } from './schemas/rag-answer.schema';
+import { RagAnswerLlmSchema, type RagAnswerLlm } from './schemas/rag-answer.schema';
 
 /**
  * Field order mirrors `RagAnswerLlmSchema`'s declaration order. The
@@ -19,6 +20,9 @@ const FIELD_ORDER: Array<keyof RagAnswerLlm> = [
 /** Sentinel distinguishing "field not closed yet" from any valid JSON value, including falsy ones. */
 const NOT_CLOSED: unique symbol = Symbol('rag-answer-field-not-closed');
 
+/** Sentinel for a closed field whose value failed schema validation and must not reach the client. */
+const SKIP_FIELD: unique symbol = Symbol('rag-answer-field-skip');
+
 /**
  * Reports whether a buffer ends mid-way through a JSON string escape
  * sequence (a lone trailing backslash, or a `\uXXXX` short of its 4 hex
@@ -37,8 +41,7 @@ function hasDanglingTrailingEscape(buffer: string): boolean {
 }
 
 export type AssemblerEvent =
-  | { kind: 'text'; text: string }
-  | { kind: 'field'; field: keyof RagAnswerLlm; value: unknown };
+  { kind: 'text'; text: string } | { kind: 'field'; field: keyof RagAnswerLlm; value: unknown };
 
 /**
  * Thrown when a field's closing boundary (the next field's key) has been
@@ -48,7 +51,10 @@ export type AssemblerEvent =
  * malformed model output rather than a value still mid-stream.
  */
 export class RagAnswerFieldAssemblyError extends Error {
-  constructor(readonly field: keyof RagAnswerLlm, cause: unknown) {
+  constructor(
+    readonly field: keyof RagAnswerLlm,
+    cause: unknown,
+  ) {
     super(`Failed to parse field "${field}" after its closing boundary was found`, { cause });
     this.name = 'RagAnswerFieldAssemblyError';
   }
@@ -66,6 +72,7 @@ export class RagAnswerFieldAssemblyError extends Error {
  * closing boundary (or, for the last field, by a full `JSON.parse`).
  */
 export class RagAnswerStreamAssembler {
+  private readonly logger = new Logger(RagAnswerStreamAssembler.name);
   private buffer = '';
   private lastEmittedText = '';
   /** Index into `FIELD_ORDER` of the next field (after `text`) still to emit. */
@@ -81,8 +88,9 @@ export class RagAnswerStreamAssembler {
    * @returns The events this call newly produced: at most one `text` event
    *   carrying the longest parseable prefix of the `text` field seen so
    *   far, followed by one `field` event for every field whose value newly
-   *   closed, in schema order. Each field event fires exactly once per
-   *   instance.
+   *   closed *and* passed its own schema validation, in schema order. A
+   *   field that fails validation produces no event at all — it's dropped,
+   *   not substituted — and fires at most once per instance.
    */
   push(rawChunkText: string): AssemblerEvent[] {
     this.buffer += rawChunkText;
@@ -113,7 +121,10 @@ export class RagAnswerStreamAssembler {
     }
     // Growth-only guard: a partial re-parse of the whole buffer must never
     // surface a value that shrinks or diverges from what was already sent.
-    if (candidate.length <= this.lastEmittedText.length || !candidate.startsWith(this.lastEmittedText)) {
+    if (
+      candidate.length <= this.lastEmittedText.length ||
+      !candidate.startsWith(this.lastEmittedText)
+    ) {
       return null;
     }
 
@@ -136,11 +147,37 @@ export class RagAnswerStreamAssembler {
         break;
       }
 
-      events.push({ kind: 'field', field, value });
+      const validated = this.validateField(field, value);
+      if (validated !== SKIP_FIELD) {
+        events.push({ kind: 'field', field, value: validated });
+      }
       this.nextFieldIndex += 1;
     }
 
     return events;
+  }
+
+  /**
+   * Re-validates a just-closed field against its own schema shape before it
+   * is allowed into an SSE chunk. `withStructuredOutput`'s streaming path
+   * never runs `RagAnswerLlmSchema` as a runtime validator (see
+   * `generate.node.ts`'s own end-of-turn re-validation for why), so without
+   * this check a misbehaving model or gateway could get a disallowed value
+   * — e.g. a `javascript:`-scheme URL in `links` — in front of the client
+   * mid-stream, before that end-of-turn check ever runs. Skipping the
+   * update (rather than substituting a placeholder) is safe here: the
+   * eventual `complete` chunk carries the fully re-validated answer
+   * regardless of what partial updates were sent along the way.
+   */
+  private validateField(field: keyof RagAnswerLlm, value: unknown): unknown {
+    const result = RagAnswerLlmSchema.shape[field].safeParse(value);
+    if (!result.success) {
+      this.logger.warn(
+        `Dropping streamed "${field}" update that failed schema validation: ${JSON.stringify(result.error.issues)}`,
+      );
+      return SKIP_FIELD;
+    }
+    return result.data;
   }
 
   /** Closure signal for the final field: the whole buffer is valid JSON. */
@@ -158,7 +195,10 @@ export class RagAnswerStreamAssembler {
    * literal has appeared in the buffer, which can only happen once this
    * field's own value has been written out in full by the serializer.
    */
-  private tryCloseViaNextKeyBoundary(field: keyof RagAnswerLlm, nextField: keyof RagAnswerLlm): unknown {
+  private tryCloseViaNextKeyBoundary(
+    field: keyof RagAnswerLlm,
+    nextField: keyof RagAnswerLlm,
+  ): unknown {
     const keyLiteral = `"${field}":`;
     const keyStart = this.buffer.indexOf(keyLiteral);
     if (keyStart === -1) {

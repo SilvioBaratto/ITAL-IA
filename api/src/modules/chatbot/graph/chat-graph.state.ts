@@ -1,16 +1,14 @@
 import { Annotation } from '@langchain/langgraph';
-import { QdrantService } from '../../qdrant/qdrant.service';
+import type { IQdrantService } from '../../qdrant/qdrant.interface';
 import { QueryClassification } from './schemas/query-classification.schema';
 import { RagAnswerLlm } from './schemas/rag-answer.schema';
 
 /**
- * A single retrieved-chunk result as returned by {@link QdrantService.search}.
+ * A single retrieved-chunk result as returned by {@link IQdrantService.search}.
  * Derived from the method's own return type so the graph state can never
  * drift from the service it is fed by.
  */
-export type RetrievedChunk = Awaited<
-  ReturnType<QdrantService['search']>
->[number];
+export type RetrievedChunk = Awaited<ReturnType<IQdrantService['search']>>[number];
 
 /**
  * Shared state threaded through every node of the chat LangGraph. Each field

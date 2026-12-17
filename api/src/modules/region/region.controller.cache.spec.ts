@@ -19,8 +19,7 @@ import request from 'supertest';
 import { RegionController } from './region.controller';
 import { RegionService } from './region.service';
 
-const REGION_CACHE_CONTROL =
-  'public, s-maxage=86400, stale-while-revalidate=604800';
+const REGION_CACHE_CONTROL = 'public, s-maxage=86400, stale-while-revalidate=604800';
 
 /**
  * Returns a Proxy that satisfies any service interface by returning a resolved
@@ -31,8 +30,7 @@ function anyMethodProxy(): unknown {
   return new Proxy(
     {},
     {
-      get: (_target, prop) =>
-        prop === 'then' ? undefined : jest.fn().mockResolvedValue([]),
+      get: (_target, prop) => (prop === 'then' ? undefined : jest.fn().mockResolvedValue([])),
     },
   );
 }

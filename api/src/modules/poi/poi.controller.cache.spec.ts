@@ -25,8 +25,7 @@ function anyMethodProxy(): unknown {
   return new Proxy(
     {},
     {
-      get: (_target, prop) =>
-        prop === 'then' ? undefined : jest.fn().mockResolvedValue([]),
+      get: (_target, prop) => (prop === 'then' ? undefined : jest.fn().mockResolvedValue([])),
     },
   );
 }

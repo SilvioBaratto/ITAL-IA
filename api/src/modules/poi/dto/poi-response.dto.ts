@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
 import { PoiCategory, RegionGroup } from '../../../../generated/prisma/client';
+import { ApiDateTimeSchema } from '../../../common/schemas/api-date-time.schema';
 
 // ── Shared ──────────────────────────────────────────────────────────────────
 
@@ -30,8 +31,8 @@ export const PoiResponseSchema = z.object({
   mapsUrl: z.string().nullable(),
   imageUrl: z.string().nullable(),
   description: z.string().nullable(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
+  createdAt: ApiDateTimeSchema,
+  updatedAt: ApiDateTimeSchema,
   comune: ComuneSummarySchema.optional(),
 });
 
@@ -53,6 +54,10 @@ export const RelatedPoiItemSchema = z.object({
   category: z.nativeEnum(PoiCategory),
   imageUrl: z.string().nullable(),
   address: z.string().nullable(),
+  // PoiService.findRelated always selects the comune alongside the POI so the
+  // related-POIs card can show "{venue} — {comune}"; omitting it here would
+  // let response serialization silently strip a field the service returns.
+  comune: ComuneSummarySchema,
 });
 
 // ── DTO classes ─────────────────────────────────────────────────────────────

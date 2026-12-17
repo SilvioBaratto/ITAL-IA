@@ -19,10 +19,7 @@ describe('PoiService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        PoiService,
-        { provide: PrismaService, useValue: mockPrisma },
-      ],
+      providers: [PoiService, { provide: PrismaService, useValue: mockPrisma }],
     }).compile();
 
     service = module.get<PoiService>(PoiService);
@@ -72,7 +69,12 @@ describe('PoiService', () => {
     });
 
     it('should filter by regionId', async () => {
-      await service.findAll({ regionId: 'friuli-venezia-giulia', limit: 20, offset: 0, order: 'default' });
+      await service.findAll({
+        regionId: 'friuli-venezia-giulia',
+        limit: 20,
+        offset: 0,
+        order: 'default',
+      });
 
       expect(mockPrisma.pointOfInterest.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -92,9 +94,18 @@ describe('PoiService', () => {
     });
 
     it('should use same where for findMany and count', async () => {
-      await service.findAll({ regionId: 'friuli-venezia-giulia', category: 'RESTAURANT', limit: 20, offset: 0, order: 'default' });
+      await service.findAll({
+        regionId: 'friuli-venezia-giulia',
+        category: 'RESTAURANT',
+        limit: 20,
+        offset: 0,
+        order: 'default',
+      });
 
-      const expectedWhere = { comune: { regionId: 'friuli-venezia-giulia' }, category: 'RESTAURANT' };
+      const expectedWhere = {
+        comune: { regionId: 'friuli-venezia-giulia' },
+        category: 'RESTAURANT',
+      };
       expect(mockPrisma.pointOfInterest.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: expectedWhere }),
       );
@@ -104,7 +115,17 @@ describe('PoiService', () => {
 
   describe('findOne', () => {
     it('should return a POI with nested region', async () => {
-      const poi = { id: 'poi-1', name: 'Trattoria', comune: { id: 'trieste', name: 'Trieste', province: 'TS', regionId: 'fvg', region: { id: 'fvg', name: 'Friuli Venezia Giulia', group: 'NORD' } } };
+      const poi = {
+        id: 'poi-1',
+        name: 'Trattoria',
+        comune: {
+          id: 'trieste',
+          name: 'Trieste',
+          province: 'TS',
+          regionId: 'fvg',
+          region: { id: 'fvg', name: 'Friuli Venezia Giulia', group: 'NORD' },
+        },
+      };
       mockPrisma.pointOfInterest.findUnique.mockResolvedValue(poi);
 
       const result = await service.findOne('poi-1');
@@ -183,8 +204,32 @@ describe('PoiService', () => {
     it('should return up to 4 related POIs excluding the current one', async () => {
       const poi = { category: 'RESTAURANT', comune: { regionId: 'friuli-venezia-giulia' } };
       const related = [
-        { id: 'poi-2', name: 'Osteria', category: 'RESTAURANT', imageUrl: null, address: 'Via Roma', comune: { id: 'trieste', name: 'Trieste', province: 'TS', regionId: 'friuli-venezia-giulia' } },
-        { id: 'poi-3', name: 'Pizzeria', category: 'RESTAURANT', imageUrl: null, address: null, comune: { id: 'trieste', name: 'Trieste', province: 'TS', regionId: 'friuli-venezia-giulia' } },
+        {
+          id: 'poi-2',
+          name: 'Osteria',
+          category: 'RESTAURANT',
+          imageUrl: null,
+          address: 'Via Roma',
+          comune: {
+            id: 'trieste',
+            name: 'Trieste',
+            province: 'TS',
+            regionId: 'friuli-venezia-giulia',
+          },
+        },
+        {
+          id: 'poi-3',
+          name: 'Pizzeria',
+          category: 'RESTAURANT',
+          imageUrl: null,
+          address: null,
+          comune: {
+            id: 'trieste',
+            name: 'Trieste',
+            province: 'TS',
+            regionId: 'friuli-venezia-giulia',
+          },
+        },
       ];
       mockPrisma.pointOfInterest.findUnique.mockResolvedValue(poi);
       mockPrisma.pointOfInterest.findMany.mockResolvedValue(related);

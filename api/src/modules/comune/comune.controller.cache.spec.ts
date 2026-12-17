@@ -19,15 +19,13 @@ import request from 'supertest';
 import { ComuneController } from './comune.controller';
 import { ComuneService } from './comune.service';
 
-const COMUNE_CACHE_CONTROL =
-  'public, s-maxage=86400, stale-while-revalidate=604800';
+const COMUNE_CACHE_CONTROL = 'public, s-maxage=86400, stale-while-revalidate=604800';
 
 function anyMethodProxy(): unknown {
   return new Proxy(
     {},
     {
-      get: (_target, prop) =>
-        prop === 'then' ? undefined : jest.fn().mockResolvedValue([]),
+      get: (_target, prop) => (prop === 'then' ? undefined : jest.fn().mockResolvedValue([])),
     },
   );
 }

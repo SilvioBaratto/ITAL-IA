@@ -32,7 +32,9 @@ describe('ChatbotController', () => {
 
   describe('streamChat', () => {
     it('should set SSE headers', async () => {
-      async function* empty() { /* no chunks */ }
+      async function* empty() {
+        /* no chunks */
+      }
       mockChatbotService.streamChat.mockReturnValue(empty());
       const res = mockRes();
 
@@ -46,7 +48,9 @@ describe('ChatbotController', () => {
 
     it('should write each chunk as a JSON SSE data line', async () => {
       const chunk = { type: 'complete', data: { text: 'Ciao' }, done: true };
-      async function* withChunk() { yield chunk; }
+      async function* withChunk() {
+        yield chunk;
+      }
       mockChatbotService.streamChat.mockReturnValue(withChunk());
       const res = mockRes();
 
@@ -56,7 +60,9 @@ describe('ChatbotController', () => {
     });
 
     it('should call res.end() after all chunks are consumed', async () => {
-      async function* empty() { /* no chunks */ }
+      async function* empty() {
+        /* no chunks */
+      }
       mockChatbotService.streamChat.mockReturnValue(empty());
       const res = mockRes();
 
@@ -73,21 +79,19 @@ describe('ChatbotController', () => {
 
       await controller.streamChat({} as any, res as any, { user: { id: 'u1' } });
 
-      expect(res.write).toHaveBeenCalledWith(
-        expect.stringContaining('"type":"error"'),
-      );
+      expect(res.write).toHaveBeenCalledWith(expect.stringContaining('"type":"error"'));
       expect(res.end).toHaveBeenCalledTimes(1);
     });
 
     it('should pass req.user.id to ChatbotService.streamChat', async () => {
-      async function* empty() { /* no chunks */ }
+      async function* empty() {
+        /* no chunks */
+      }
       mockChatbotService.streamChat.mockReturnValue(empty());
 
-      await controller.streamChat(
-        { user_question: 'Test' } as any,
-        mockRes() as any,
-        { user: { id: 'user-123' } },
-      );
+      await controller.streamChat({ user_question: 'Test' } as any, mockRes() as any, {
+        user: { id: 'user-123' },
+      });
 
       expect(mockChatbotService.streamChat).toHaveBeenCalledWith(
         { user_question: 'Test' },
@@ -97,14 +101,12 @@ describe('ChatbotController', () => {
     });
 
     it('should pass undefined userId when req.user is absent', async () => {
-      async function* empty() { /* no chunks */ }
+      async function* empty() {
+        /* no chunks */
+      }
       mockChatbotService.streamChat.mockReturnValue(empty());
 
-      await controller.streamChat(
-        { user_question: 'Test' } as any,
-        mockRes() as any,
-        {},
-      );
+      await controller.streamChat({ user_question: 'Test' } as any, mockRes() as any, {});
 
       expect(mockChatbotService.streamChat).toHaveBeenCalledWith(
         { user_question: 'Test' },
@@ -114,7 +116,9 @@ describe('ChatbotController', () => {
     });
 
     it('aborts the in-flight stream signal when the client closes the connection', async () => {
-      async function* empty() { /* no chunks */ }
+      async function* empty() {
+        /* no chunks */
+      }
       mockChatbotService.streamChat.mockReturnValue(empty());
       const res = mockRes();
 
@@ -133,7 +137,9 @@ describe('ChatbotController', () => {
 
     it('stops writing chunks and does not call res.end() when the response is already closed (writableEnded)', async () => {
       const chunk = { type: 'partial', data: { text: 'hi' }, done: false };
-      async function* withChunk() { yield chunk; }
+      async function* withChunk() {
+        yield chunk;
+      }
       mockChatbotService.streamChat.mockReturnValue(withChunk());
       const res = mockRes();
       res.writableEnded = true;

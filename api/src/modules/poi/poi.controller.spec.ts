@@ -25,11 +25,16 @@ describe('PoiController', () => {
 
   describe('findAll', () => {
     it('should call PoiService.findAll with query and return paginated result', async () => {
-      const query = { regionId: 'friuli-venezia-giulia', limit: 10, offset: 0 };
+      const query = {
+        regionId: 'friuli-venezia-giulia',
+        limit: 10,
+        offset: 0,
+        order: 'default' as const,
+      };
       const paginated = { data: [{ id: 'poi-1' }], total: 1, limit: 10, offset: 0 };
       mockPoiService.findAll.mockResolvedValue(paginated);
 
-      const result = await controller.findAll(query as any);
+      const result = await controller.findAll(query);
 
       expect(mockPoiService.findAll).toHaveBeenCalledWith(query);
       expect(result).toEqual(paginated);
@@ -41,7 +46,7 @@ describe('PoiController', () => {
       const stats = [{ category: 'RESTAURANT', count: 15 }];
       mockPoiService.getStats.mockResolvedValue(stats);
 
-      const result = await controller.getStats({ regionId: 'friuli-venezia-giulia' } as any);
+      const result = await controller.getStats({ regionId: 'friuli-venezia-giulia' });
 
       expect(mockPoiService.getStats).toHaveBeenCalledWith('friuli-venezia-giulia', undefined);
       expect(result).toEqual(stats);
@@ -50,7 +55,7 @@ describe('PoiController', () => {
     it('should call PoiService.getStats with undefined when no regionId', async () => {
       mockPoiService.getStats.mockResolvedValue([]);
 
-      await controller.getStats({} as any);
+      await controller.getStats({});
 
       expect(mockPoiService.getStats).toHaveBeenCalledWith(undefined, undefined);
     });
@@ -77,7 +82,19 @@ describe('PoiController', () => {
   describe('findRelated', () => {
     it('should call PoiService.findRelated with id', async () => {
       const related = [
-        { id: 'poi-2', name: 'Osteria', category: 'RESTAURANT', imageUrl: null, address: 'Via Roma' },
+        {
+          id: 'poi-2',
+          name: 'Osteria',
+          category: 'RESTAURANT',
+          imageUrl: null,
+          address: 'Via Roma',
+          comune: {
+            id: 'trieste',
+            name: 'Trieste',
+            province: 'TS',
+            regionId: 'friuli-venezia-giulia',
+          },
+        },
       ];
       mockPoiService.findRelated.mockResolvedValue(related);
 

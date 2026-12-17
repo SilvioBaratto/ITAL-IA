@@ -5,8 +5,8 @@ import { APP_GUARD, APP_PIPE, APP_INTERCEPTOR } from '@nestjs/core';
 import { ZodValidationPipe, ZodSerializerInterceptor } from 'nestjs-zod';
 import { PrismaModule } from './prisma/prisma.module';
 import { LoggingMiddleware } from './common/middleware/logging.middleware';
+import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { HealthModule } from './modules/health/health.module';
-import { TestModule } from './modules/test/test.module';
 import { ChatbotModule } from './modules/chatbot/chatbot.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { QdrantModule } from './modules/qdrant/qdrant.module';
@@ -39,7 +39,6 @@ import { SupabaseAuthGuard } from './modules/auth/auth.guard';
 
     // Feature modules
     HealthModule,
-    TestModule,
     ChatbotModule,
     AuthModule,
     SavedItemsModule,
@@ -68,6 +67,9 @@ import { SupabaseAuthGuard } from './modules/auth/auth.guard';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(LoggingMiddleware).forRoutes('*path');
+    // RequestIdMiddleware must run first: it opens the AsyncLocalStorage
+    // scope that LoggingMiddleware (and every downstream logger call) reads
+    // the correlation id from.
+    consumer.apply(RequestIdMiddleware, LoggingMiddleware).forRoutes('*path');
   }
 }

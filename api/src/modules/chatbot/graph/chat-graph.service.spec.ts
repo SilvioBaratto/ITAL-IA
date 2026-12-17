@@ -75,10 +75,13 @@ class ScriptedStructuredChatModel extends BaseChatModel<ScriptedCallOptions> {
     const name = config?.name ?? 'default';
     return RunnableLambda.from(async (input: unknown, runConfig?: RunnableConfig) => {
       const scriptedResponseText = this.takeNextResponse(name);
-      const message = await this.invoke(input as BaseMessage[], {
-        ...runConfig,
-        scriptedResponseText,
-      } as ScriptedCallOptions);
+      const message = await this.invoke(
+        input as BaseMessage[],
+        {
+          ...runConfig,
+          scriptedResponseText,
+        } as ScriptedCallOptions,
+      );
       const content = typeof message.content === 'string' ? message.content : '';
       return JSON.parse(content) as RunOutput;
     });
@@ -220,9 +223,8 @@ describe('ChatGraphService', () => {
     const events = await collect(service.stream(fakeInput()));
 
     expect(search).toHaveBeenCalledTimes(2);
-    expect(search.mock.calls[0][3]).toEqual(['RESTAURANT']);
-    expect(search.mock.calls[1][3]).toBeUndefined();
-    expect(search.mock.calls[1][4]).toBeUndefined();
+    expect(search.mock.calls[0][1]).toMatchObject({ categories: ['RESTAURANT'] });
+    expect(search.mock.calls[1][1]).toEqual({ region: expect.any(String) });
     expect(events.at(-1)).toEqual({ kind: 'answer', answer });
   });
 });

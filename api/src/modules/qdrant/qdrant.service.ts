@@ -1,39 +1,83 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { QdrantClient } from '@qdrant/js-client-rest';
+import {
+  QdrantClient,
+  QdrantClientResourceExhaustedError,
+  QdrantClientTimeoutError,
+  QdrantClientUnexpectedResponseError,
+} from '@qdrant/js-client-rest';
+import { EmbeddingsClientService } from './embeddings-client.service';
+import type { IQdrantService, SearchOptions, SearchResult } from './qdrant.interface';
+import { ItaliaKBPayloadSchema } from './schemas/italia-kb-payload.schema';
+import { withTransientRetry } from './transient-retry.util';
 
-export interface ItaliaKBPayload {
-  chunk_id: string;
-  text: string;
-  page_title: string;
-  page_summary: string;
-  category: string;
-  region: string;
-  comune_name: string;
-  province: string | null;
-  source_url: string;
-  source_file: string;
-  section_title: string;
-  links: { text: string; url: string }[];
-  addresses: string[];
-  image_urls: string[];
-  opening_hours: string | null;
-  prices: string | null;
-  chunk_index: number;
-  total_chunks_in_page: number;
+/**
+ * Bound on how long one `QdrantClient` request may run before the SDK
+ * aborts it (and, if the failure is transient, this service tries once
+ * more). Passed to the SDK's own constructor-level `timeout` — see its
+ * use below for why that, rather than a per-call signal, is the lever
+ * available here. Matches `EMBEDDINGS_REQUEST_TIMEOUT_MS` so a chat turn's
+ * two sequential network calls can't together hang far longer than a user
+ * will wait on a chat response.
+ */
+export const QDRANT_REQUEST_TIMEOUT_MS = 8_000;
+
+const QDRANT_SEARCH_MAX_ATTEMPTS = 2; // 1 retry
+const QDRANT_SEARCH_RETRY_DELAY_MS = 300;
+
+// `QdrantClientUnexpectedResponseError`'s message is built from this exact
+// literal in the SDK (see `QdrantClientUnexpectedResponseError.forResponse`);
+// there is no structured `status` field on the error itself to read instead.
+const UNEXPECTED_RESPONSE_STATUS_PATTERN = /^Unexpected Response: (\d{3})/;
+
+/**
+ * Decides whether a failed `QdrantClient.search()` call is worth retrying.
+ * A client-side timeout or a 429 rate limit is transient by nature. An
+ * "unexpected response" is retried only when its status is 5xx (or
+ * unparseable, erring toward retrying) — a definite non-429 4xx (a bad
+ * filter, a missing collection, ...) will fail identically again. A real
+ * non-ok HTTP response from the SDK's underlying fetcher is, in practice,
+ * its own `ApiError` class (from `@qdrant/openapi-typescript-fetch`, a
+ * transitive dependency this project doesn't import directly) rather than
+ * `QdrantClientUnexpectedResponseError` — detected here structurally via
+ * its numeric `status` field instead of an `instanceof` on an unexported
+ * class. Any other thrown error is treated as a network-level failure and
+ * retried.
+ */
+function isRetryableQdrantError(error: unknown): boolean {
+  if (
+    error instanceof QdrantClientTimeoutError ||
+    error instanceof QdrantClientResourceExhaustedError
+  ) {
+    return true;
+  }
+  if (error instanceof QdrantClientUnexpectedResponseError) {
+    const status = Number(error.message.match(UNEXPECTED_RESPONSE_STATUS_PATTERN)?.[1]);
+    return Number.isNaN(status) || status >= 500;
+  }
+  if (hasHttpStatus(error)) {
+    return error.status >= 500 || error.status === 429;
+  }
+  return true;
 }
 
-export interface SearchResult {
-  score: number;
-  payload: ItaliaKBPayload;
+function hasHttpStatus(error: unknown): error is { status: number } {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    typeof (error as { status: unknown }).status === 'number'
+  );
 }
 
+/**
+ * Wraps `@qdrant/js-client-rest` for the knowledge-base collection:
+ * embedding a query (via `EmbeddingsClientService`), searching with a
+ * timeout and transient-failure retry, and validating each hit's payload
+ * before handing results back.
+ */
 @Injectable()
-export class QdrantService implements OnModuleInit {
+export class QdrantService implements IQdrantService, OnModuleInit {
   private readonly logger = new Logger(QdrantService.name);
   private readonly client: QdrantClient;
   private readonly collectionName: string;
@@ -45,29 +89,27 @@ export class QdrantService implements OnModuleInit {
    */
   private readonly scoreFloor: number;
   private readonly defaultSearchLimit: number;
-  private readonly vectorSize: number;
-  private readonly embedUrl: string;
-  private readonly embedModel: string;
-  private readonly openaiApiKey: string;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    private readonly embeddingsClient: EmbeddingsClientService,
+  ) {
     this.client = new QdrantClient({
       url: config.getOrThrow<string>('QDRANT_URL'),
       apiKey: config.getOrThrow<string>('QDRANT_API_KEY'),
+      // Milliseconds: the SDK passes this straight to `setTimeout` for its
+      // internal AbortController (see api-client.js), not to the server as
+      // a request-body `timeout` field (that one's docstrings do say
+      // seconds, but it's a different option on a different call). This is
+      // the only timeout lever `QdrantClient.search()` exposes — its
+      // per-call options don't accept a signal — so it's set here instead
+      // of at each call site.
+      timeout: QDRANT_REQUEST_TIMEOUT_MS,
     });
 
     this.collectionName = config.getOrThrow<string>('QDRANT_COLLECTION_NAME');
-    this.scoreFloor = parseFloat(
-      config.getOrThrow<string>('QDRANT_SCORE_THRESHOLD'),
-    );
-    this.defaultSearchLimit = parseInt(
-      config.getOrThrow<string>('QDRANT_SEARCH_LIMIT'),
-      10,
-    );
-    this.vectorSize = parseInt(
-      config.getOrThrow<string>('OPENAI_EMBEDDINGS_DIM'),
-      10,
-    );
+    this.scoreFloor = parseFloat(config.getOrThrow<string>('QDRANT_SCORE_THRESHOLD'));
+    this.defaultSearchLimit = parseInt(config.getOrThrow<string>('QDRANT_SEARCH_LIMIT'), 10);
 
     if (Number.isNaN(this.scoreFloor)) {
       throw new Error('QDRANT_SCORE_THRESHOLD must be a number');
@@ -75,16 +117,6 @@ export class QdrantService implements OnModuleInit {
     if (Number.isNaN(this.defaultSearchLimit)) {
       throw new Error('QDRANT_SEARCH_LIMIT must be an integer');
     }
-    if (Number.isNaN(this.vectorSize)) {
-      throw new Error('OPENAI_EMBEDDINGS_DIM must be an integer');
-    }
-
-    const baseUrl = (
-      config.get<string>('OPENAI_BASE_URL') ?? 'https://api.openai.com/v1'
-    ).replace(/\/+$/, '');
-    this.embedUrl = `${baseUrl}/embeddings`;
-    this.embedModel = config.getOrThrow<string>('OPENAI_EMBEDDINGS_MODEL');
-    this.openaiApiKey = config.getOrThrow<string>('OPENAI_API_KEY');
   }
 
   async onModuleInit() {
@@ -102,79 +134,74 @@ export class QdrantService implements OnModuleInit {
     try {
       await this.client.getCollection(this.collectionName);
       return true;
-    } catch {
+    } catch (error) {
+      // Logged here, not just reflected in the boolean return, so an outage
+      // leaves a record of its actual cause for whoever checks later.
+      this.logger.error(
+        `Qdrant health check failed: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      );
       return false;
     }
   }
 
-  async embed(text: string): Promise<number[]> {
-    const res = await fetch(this.embedUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.openaiApiKey}`,
-      },
-      body: JSON.stringify({ input: text, model: this.embedModel }),
-    });
-
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(
-        `OpenAI embeddings failed (HTTP ${res.status}): ${body.slice(0, 500)}`,
-      );
-    }
-
-    const json = (await res.json()) as {
-      data: { embedding: number[]; index: number }[];
-    };
-    const embedding = json.data[0].embedding;
-
-    if (embedding.length !== this.vectorSize) {
-      throw new Error(
-        `Embedding dimension mismatch: got ${embedding.length}, expected ${this.vectorSize} (OPENAI_EMBEDDINGS_DIM)`,
-      );
-    }
-
-    return embedding;
+  async embed(text: string, signal?: AbortSignal): Promise<number[]> {
+    return this.embeddingsClient.embed(text, signal);
   }
 
-  async search(
-    query: string,
-    limit: number = this.defaultSearchLimit,
-    region?: string,
-    categories?: string[],
-    comuneName?: string,
-  ): Promise<SearchResult[]> {
-    const vector = await this.embed(query);
+  async search(query: string, options: SearchOptions = {}): Promise<SearchResult[]> {
+    const vector = await this.embed(query, options.signal);
 
     // Build filter incrementally. An empty must[] means no filter at all;
     // Qdrant treats a missing `filter` field differently from `filter: { must: [] }`,
     // so we only attach the filter object when there's actually something to constrain.
     const must: Record<string, unknown>[] = [];
-    if (region) {
-      must.push({ key: 'region', match: { value: region } });
+    if (options.region) {
+      must.push({ key: 'region', match: { value: options.region } });
     }
-    if (categories && categories.length > 0) {
+    if (options.categories && options.categories.length > 0) {
       // `match: { any: [...] }` is the OR-over-values form for keyword fields.
-      must.push({ key: 'category', match: { any: categories } });
+      must.push({ key: 'category', match: { any: options.categories } });
     }
-    if (comuneName) {
-      must.push({ key: 'comune_name', match: { value: comuneName } });
+    if (options.comuneName) {
+      must.push({ key: 'comune_name', match: { value: options.comuneName } });
     }
 
     const filter = must.length > 0 ? { must } : undefined;
+    const limit = options.limit ?? this.defaultSearchLimit;
 
-    const results = await this.client.search(this.collectionName, {
-      vector,
-      limit,
-      score_threshold: this.scoreFloor,
-      with_payload: true,
-      filter,
+    const rawResults = await withTransientRetry(
+      () =>
+        this.client.search(this.collectionName, {
+          vector,
+          limit,
+          score_threshold: this.scoreFloor,
+          with_payload: true,
+          filter,
+        }),
+      {
+        maxAttempts: QDRANT_SEARCH_MAX_ATTEMPTS,
+        delayMs: QDRANT_SEARCH_RETRY_DELAY_MS,
+        isRetryable: isRetryableQdrantError,
+        onRetry: (error, attempt) =>
+          this.logger.warn(
+            `Qdrant search failed on attempt ${attempt}, retrying: ${String(error)}`,
+          ),
+      },
+    );
+
+    return rawResults.flatMap((result) => {
+      const parseResult = ItaliaKBPayloadSchema.safeParse(result.payload);
+      if (!parseResult.success) {
+        // A single malformed chunk (stale index, partial re-ingestion, a
+        // manual edit) shouldn't fail retrieval for every other hit in
+        // this search — it's dropped and logged instead.
+        this.logger.warn(
+          `Skipping a Qdrant hit with a payload that failed schema validation: ${JSON.stringify(parseResult.error.issues)}`,
+        );
+        return [];
+      }
+      return [{ score: result.score, payload: parseResult.data }];
     });
-
-    return results.map((r) => ({
-      score: r.score,
-      payload: r.payload as unknown as ItaliaKBPayload,
-    }));
   }
 }

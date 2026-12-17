@@ -1,12 +1,16 @@
 import * as fc from 'fast-check';
-import { AssemblerEvent, RagAnswerFieldAssemblyError, RagAnswerStreamAssembler } from './rag-answer-stream.assembler';
+import {
+  AssemblerEvent,
+  RagAnswerFieldAssemblyError,
+  RagAnswerStreamAssembler,
+} from './rag-answer-stream.assembler';
 import type { RagAnswerLlm } from './schemas/rag-answer.schema';
 
 /** Splits a string into consecutive chunks at the given character offsets. */
 function splitAt(str: string, points: number[]): string[] {
-  const boundaries = Array.from(new Set(points.map((point) => Math.min(Math.max(point, 0), str.length)))).sort(
-    (a, b) => a - b,
-  );
+  const boundaries = Array.from(
+    new Set(points.map((point) => Math.min(Math.max(point, 0), str.length))),
+  ).sort((a, b) => a - b);
 
   const chunks: string[] = [];
   let previous = 0;
@@ -18,7 +22,14 @@ function splitAt(str: string, points: number[]): string[] {
   return chunks;
 }
 
-const SAVED_ITEM_CATEGORIES = ['RESTAURANT', 'MUSEUM', 'EVENT', 'PLACE', 'WINE', 'EXPERIENCE'] as const;
+const SAVED_ITEM_CATEGORIES = [
+  'RESTAURANT',
+  'MUSEUM',
+  'EVENT',
+  'PLACE',
+  'WINE',
+  'EXPERIENCE',
+] as const;
 
 /**
  * Generates `RagAnswerLlm.text` values, deliberately weighted to include
@@ -30,24 +41,40 @@ function ragAnswerTextArbitrary(): fc.Arbitrary<string> {
   const emoji = ['😀', '🍕', '🏛️', '🌊', '❤️'];
 
   return fc
-    .array(fc.oneof(fc.constantFrom(...italianWords), fc.constantFrom(...emoji), fc.string({ maxLength: 8 })), {
-      minLength: 1,
-      maxLength: 6,
-    })
+    .array(
+      fc.oneof(
+        fc.constantFrom(...italianWords),
+        fc.constantFrom(...emoji),
+        fc.string({ maxLength: 8 }),
+      ),
+      {
+        minLength: 1,
+        maxLength: 6,
+      },
+    )
     .map((parts) => parts.join(' '));
 }
 
 /** Generates a valid `RagAnswerLlm`-shaped object with small, bounded field sizes. */
 function ragAnswerLlmArbitrary(): fc.Arbitrary<RagAnswerLlm> {
   const shortString = fc.string({ maxLength: 10 });
+  // Every url-bearing field is schema-restricted to https URLs (see
+  // `rag-answer-stream.assembler.ts`'s field re-validation); generating
+  // arbitrary strings there would make the assembler legitimately drop
+  // fields, breaking this property test's "every field is emitted exactly
+  // once" invariant for reasons unrelated to what it's testing.
+  const httpsUrl = fc.webUrl({ validSchemes: ['https'] });
 
   return fc.record({
     text: ragAnswerTextArbitrary(),
-    images: fc.array(fc.record({ url: shortString, alt: shortString }), { maxLength: 3 }),
-    links: fc.array(fc.record({ text: shortString, url: shortString }), { maxLength: 3 }),
-    map_links: fc.array(fc.record({ place_name: shortString, address: shortString, maps_url: shortString }), {
-      maxLength: 3,
-    }),
+    images: fc.array(fc.record({ url: httpsUrl, alt: shortString }), { maxLength: 3 }),
+    links: fc.array(fc.record({ text: shortString, url: httpsUrl }), { maxLength: 3 }),
+    map_links: fc.array(
+      fc.record({ place_name: shortString, address: shortString, maps_url: httpsUrl }),
+      {
+        maxLength: 3,
+      },
+    ),
     tables: fc.array(
       fc.record({
         title: shortString,
@@ -56,7 +83,7 @@ function ragAnswerLlmArbitrary(): fc.Arbitrary<RagAnswerLlm> {
       }),
       { maxLength: 2 },
     ),
-    sources: fc.array(fc.record({ title: shortString, url: shortString }), { maxLength: 3 }),
+    sources: fc.array(fc.record({ title: shortString, url: httpsUrl }), { maxLength: 3 }),
     item_categories: fc.array(
       fc.record({ name: shortString, category: fc.constantFrom(...SAVED_ITEM_CATEGORIES) }),
       { maxLength: 3 },
@@ -65,13 +92,17 @@ function ragAnswerLlmArbitrary(): fc.Arbitrary<RagAnswerLlm> {
 }
 
 function textEventsOf(events: AssemblerEvent[]): string[] {
-  return events.filter((event): event is Extract<AssemblerEvent, { kind: 'text' }> => event.kind === 'text').map(
-    (event) => event.text,
-  );
+  return events
+    .filter((event): event is Extract<AssemblerEvent, { kind: 'text' }> => event.kind === 'text')
+    .map((event) => event.text);
 }
 
-function fieldEventsOf(events: AssemblerEvent[]): Array<Extract<AssemblerEvent, { kind: 'field' }>> {
-  return events.filter((event): event is Extract<AssemblerEvent, { kind: 'field' }> => event.kind === 'field');
+function fieldEventsOf(
+  events: AssemblerEvent[],
+): Array<Extract<AssemblerEvent, { kind: 'field' }>> {
+  return events.filter(
+    (event): event is Extract<AssemblerEvent, { kind: 'field' }> => event.kind === 'field',
+  );
 }
 
 describe('RagAnswerStreamAssembler', () => {
@@ -90,7 +121,7 @@ describe('RagAnswerStreamAssembler', () => {
     const assembler = new RagAnswerStreamAssembler();
     const full = JSON.stringify({
       text: 'hi',
-      images: [{ url: 'u', alt: 'a' }],
+      images: [{ url: 'https://example.com/image.png', alt: 'a' }],
       links: [],
       map_links: [],
       tables: [],
@@ -108,7 +139,7 @@ describe('RagAnswerStreamAssembler', () => {
       'sources',
       'item_categories',
     ]);
-    expect(events[0].value).toEqual([{ url: 'u', alt: 'a' }]);
+    expect(events[0].value).toEqual([{ url: 'https://example.com/image.png', alt: 'a' }]);
   });
 
   it('handles a chunk boundary landing inside an accented Italian word', () => {
@@ -116,7 +147,10 @@ describe('RagAnswerStreamAssembler', () => {
     const splitPoint = full.indexOf('tà') + 1;
     const assembler = new RagAnswerStreamAssembler();
 
-    const events = [...assembler.push(full.slice(0, splitPoint)), ...assembler.push(full.slice(splitPoint))];
+    const events = [
+      ...assembler.push(full.slice(0, splitPoint)),
+      ...assembler.push(full.slice(splitPoint)),
+    ];
 
     expect(textEventsOf(events).at(-1)).toBe('città');
   });
@@ -132,6 +166,29 @@ describe('RagAnswerStreamAssembler', () => {
     ];
 
     expect(textEventsOf(events).at(-1)).toBe('ciao 😀');
+  });
+
+  it('drops a closed field update whose value fails its own sub-schema (disallowed URL scheme)', () => {
+    const full = JSON.stringify({
+      text: 'hi',
+      images: [{ url: 'javascript:alert(1)', alt: 'a' }],
+      links: [],
+      map_links: [],
+      tables: [],
+      sources: [],
+      item_categories: [],
+    });
+    const assembler = new RagAnswerStreamAssembler();
+
+    const events = fieldEventsOf(assembler.push(full));
+
+    expect(events.map((event) => event.field)).toEqual([
+      'links',
+      'map_links',
+      'tables',
+      'sources',
+      'item_categories',
+    ]);
   });
 
   it('throws once a field boundary is found but its value fails to parse', () => {
@@ -158,7 +215,14 @@ describe('RagAnswerStreamAssembler', () => {
         }
 
         const fields = fieldEventsOf(allEvents).map((event) => event.field);
-        expect(fields).toEqual(['images', 'links', 'map_links', 'tables', 'sources', 'item_categories']);
+        expect(fields).toEqual([
+          'images',
+          'links',
+          'map_links',
+          'tables',
+          'sources',
+          'item_categories',
+        ]);
       }),
     );
   });

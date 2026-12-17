@@ -46,23 +46,21 @@ NestJS modular app. Entry points: `main.ts` (local dev, port 3005) and `serverle
 
 ### Request pipeline
 
-Helmet -> CORS -> `/api/v1` prefix -> LoggingMiddleware -> ThrottlerGuard (100 req/60s) -> SupabaseAuthGuard (global, bypass with `@Public()`) -> ZodValidationPipe -> route handler -> ZodSerializerInterceptor -> HttpExceptionFilter + PrismaClientExceptionFilter
+Helmet -> CORS -> `/api/v1` prefix -> RequestIdMiddleware -> LoggingMiddleware -> ThrottlerGuard (100 req/60s) -> SupabaseAuthGuard (global, bypass with `@Public()`) -> ZodValidationPipe -> route handler -> ZodSerializerInterceptor -> HttpExceptionFilter + PrismaClientExceptionFilter
 
 ### Modules
 
-- **auth** — validates Supabase JWT via `supabase.auth.getUser()`, injects `req.user`. `@CurrentUser()` param decorator. Account deletion cascades through Supabase then DB.
-- **chatbot** — the RAG pipeline, driven by a LangGraph `StateGraph` (`graph/chat-graph.service.ts`): classify -> retrieve (Qdrant cosine search, top 5, score >= 0.75, `italia-kb` collection; relaxes the category filter and retries once if the filtered search starves) -> generate -> SSE stream. Classification and generation are one-shot `withStructuredOutput` calls against `ChatOpenAI` (OpenAI `gpt-5.2`, built by `llm/chat-model.factory.ts`). The generate step's structured output is a `RagAnswerLlm` (Zod schema in `graph/schemas/rag-answer.schema.ts`) with text, images, links, map_links, tables, sources, and item_categories.
-- **chat-conversation** — CRUD for conversation persistence (create, list, get, append message, update title, delete).
-- **region** — returns all 20 regions with `hasKb` flag. Cache-Control: 1hr with stale-while-revalidate.
-- **poi** — points of interest lookup, filterable by region and category (13 categories). Cache-Control: 5min.
+- **auth** — validates Supabase JWT via `supabase.auth.getUser()`, injects `req.user`. `@CurrentUser()` param decorator. Account deletion removes the user's DB data first, then the Supabase account last, so a mid-failure leaves the account intact and retryable instead of orphaning data.
+- **chatbot** — the RAG pipeline, driven by a LangGraph `StateGraph` (`graph/chat-graph.service.ts`): classify -> retrieve (Qdrant cosine search, top-k from `QDRANT_SEARCH_LIMIT` (default 5), score >= threshold from `QDRANT_SCORE_THRESHOLD` (default 0.30), `italia-kb` collection; relaxes the category filter and retries once if the filtered search starves) -> generate -> SSE stream. Classification and generation are one-shot `withStructuredOutput` calls against `ChatOpenAI` (OpenAI `gpt-5.2`, built by `llm/chat-model.factory.ts`). The generate step's structured output is a `RagAnswerLlm` (Zod schema in `graph/schemas/rag-answer.schema.ts`) with text, images, links, map_links, tables, sources, and item_categories.
+- **region** — returns all 20 regions with `hasKb` flag. Cache-Control: 24hr (`s-maxage=86400`) with 7-day stale-while-revalidate.
+- **poi** — points of interest lookup, filterable by region and category (20 categories). Cache-Control: 1hr (`s-maxage=3600`) with 1-day stale-while-revalidate.
 - **saved-items** — user bookmarks. Upsert with async best-effort POI linking (case-insensitive name match against PointOfInterest table, non-blocking).
 - **qdrant** — wraps `@qdrant/js-client-rest`. `embed()` POSTs to the OpenAI `/v1/embeddings` endpoint with `text-embedding-3-large` (3072-dim, via `OPENAI_API_KEY` / `OPENAI_EMBEDDINGS_MODEL`, optional `OPENAI_BASE_URL`), with a runtime guard that throws if the returned vector length != `OPENAI_EMBEDDINGS_DIM`. `search()` does cosine similarity with optional region filter.
-- **health** — `@Public()`, checks DB with `SELECT 1`.
-- **test** — in-memory CRUD for testing.
+- **health** — `@Public()`, checks the DB with `SELECT 1` and Qdrant via `isHealthy()`; returns HTTP 503 (instead of 200) when either dependency is down.
 
 ### Database (Prisma)
 
-Models: `Region`, `PointOfInterest`, `SavedItem`, plus `ChatConversation` and `ChatMessage` for history. PrismaService uses the PrismaPg adapter for Supabase connection pooling. Zod schemas auto-generated from Prisma via `prisma-zod-generator` for DTO validation.
+Models: `Region`, `PointOfInterest`, `SavedItem`, `Comune`. Chat history is ephemeral and in-session only — not persisted. PrismaService uses the PrismaPg adapter for Supabase connection pooling. Zod schemas auto-generated from Prisma via `prisma-zod-generator` for DTO validation.
 
 Path aliases in `tsconfig.json`: `@/*` -> `src/*`, `@generated/prisma`, `@generated/zod`.
 
@@ -87,7 +85,6 @@ All state lives in signals. No external state library. Services hold shared stat
 ### Key services
 
 - **auth** — Supabase client wrapper. Signals: `isAuthenticated`, `isInitialized`, `currentUser`. Google OAuth login.
-- **chat-history** — orchestrates conversation persistence. Uses database as primary source of truth (not localStorage).
 - **region** — holds 20 hardcoded regions as initial state, refreshes `hasKb` from API. Persists selected region to localStorage.
 - **explore** — loads per-region quick-prompt JSON from `assets/explore/`. Falls back to `_default.json`.
 - **saved-items** — signal-based store backed by API. Optimistic updates with rollback.

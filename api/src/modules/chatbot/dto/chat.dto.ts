@@ -12,29 +12,34 @@ export const UserLocationSchema = z.object({
 // Request
 export const ChatRequestSchema = z.object({
   user_question: z.string().min(1, 'Question is required').max(2000),
-  conversation_history: z
-    .object({ messages: z.array(z.string().max(5000)).max(50) })
-    .optional(),
+  conversation_history: z.object({ messages: z.array(z.string().max(5000)).max(50) }).optional(),
   region: z.string().optional(),
   user_location: UserLocationSchema.optional(),
   comune_name: z.string().max(200).optional(),
 });
 
+// These URLs render back into the client as clickable links/images (see
+// frontend markdown.pipe.ts), so restricting the scheme blocks a malicious
+// or hallucinated `javascript:`/`data:` value — from the LLM output or
+// from injected content in a retrieved KB chunk — from becoming an XSS
+// vector once rendered.
+const HttpUrlSchema = z.url({ protocol: /^https?$/ });
+
 // Rich response sub-types
 export const ImageItemSchema = z.object({
-  url: z.string().describe('Image URL'),
+  url: HttpUrlSchema.describe('Image URL'),
   alt: z.string().describe('Alt text in Italian'),
 });
 
 export const LinkItemSchema = z.object({
   text: z.string().describe('Link anchor text in Italian'),
-  url: z.string().describe('Link URL'),
+  url: HttpUrlSchema.describe('Link URL'),
 });
 
 export const MapLinkSchema = z.object({
   place_name: z.string().describe('Name of the place in Italian'),
   address: z.string().describe('Physical address'),
-  maps_url: z.string().describe('Google Maps URL'),
+  maps_url: HttpUrlSchema.describe('Google Maps URL'),
 });
 
 export const TableDataSchema = z.object({
@@ -45,16 +50,14 @@ export const TableDataSchema = z.object({
 
 export const SourceCitationSchema = z.object({
   title: z.string().describe('Source page title'),
-  url: z.string().describe('Source URL'),
+  url: HttpUrlSchema.describe('Source URL'),
 });
 
 export const ItemCategoryMapSchema = z.object({
   name: z.string().describe('The place, restaurant, museum or item name'),
   category: z
     .enum(SavedItemCategory)
-    .describe(
-      'One of: RESTAURANT, MUSEUM, EVENT, WINE, EXPERIENCE, PLACE',
-    ),
+    .describe('One of: RESTAURANT, MUSEUM, EVENT, WINE, EXPERIENCE, PLACE'),
 });
 
 // Full rich response
@@ -75,12 +78,5 @@ export const StreamChunkSchema = z.object({
   done: z.boolean(),
 });
 
-// Legacy response (backward compat)
-export const ChatResponseSchema = z.object({
-  answer: z.string(),
-});
-
 export class ChatRequestDto extends createZodDto(ChatRequestSchema) {}
-export class RichChatResponseDto extends createZodDto(RichChatResponseSchema) {}
 export class StreamChunkDto extends createZodDto(StreamChunkSchema) {}
-export class ChatResponseDto extends createZodDto(ChatResponseSchema) {}

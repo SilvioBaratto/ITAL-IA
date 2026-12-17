@@ -11,14 +11,12 @@ import * as path from 'path';
 import * as dotenv from 'dotenv';
 import { PrismaClient } from '../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { SUPABASE_ROOT_CA_PEM } from '../src/common/certs/supabase-root-ca';
 
-const { readFileSync, readdirSync, existsSync } = fs;
-const { join } = path;
+dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
-dotenv.config({ path: join(__dirname, '..', '.env') });
-
-const ROOT = join(__dirname, '..', '..');
-const KB_DIR = join(ROOT, 'kb');
+const ROOT = path.join(__dirname, '..', '..');
+const KB_DIR = path.join(ROOT, 'kb');
 const UPSERT_BATCH_SIZE = 50;
 
 async function main(): Promise<void> {
@@ -26,7 +24,7 @@ async function main(): Promise<void> {
 
   const adapter = new PrismaPg({
     connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
+    ssl: { rejectUnauthorized: true, ca: SUPABASE_ROOT_CA_PEM },
   });
   const prisma = new PrismaClient({ adapter });
 
@@ -35,10 +33,11 @@ async function main(): Promise<void> {
     console.log('Connected to database\n');
 
     // Discover region directories that have comuni.csv
-    const regionDirs = readdirSync(KB_DIR, { withFileTypes: true })
-      .filter(d => d.isDirectory() && !d.name.startsWith('.') && d.name !== 'node_modules')
-      .map(d => d.name)
-      .filter(d => existsSync(join(KB_DIR, d, 'comuni.csv')))
+    const regionDirs = fs
+      .readdirSync(KB_DIR, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && !d.name.startsWith('.') && d.name !== 'node_modules')
+      .map((d) => d.name)
+      .filter((d) => fs.existsSync(path.join(KB_DIR, d, 'comuni.csv')))
       .sort();
 
     const regions = regionFilter ? [regionFilter] : regionDirs;
@@ -50,16 +49,15 @@ async function main(): Promise<void> {
     }
 
     let totalInserted = 0;
-    let totalUpdated = 0;
 
     for (const regionId of regions) {
-      const csvPath = join(KB_DIR, regionId, 'comuni.csv');
-      const raw = readFileSync(csvPath, 'utf-8');
+      const csvPath = path.join(KB_DIR, regionId, 'comuni.csv');
+      const raw = fs.readFileSync(csvPath, 'utf-8');
       const lines = raw.trim().split('\n').slice(1); // skip header
 
       const rows = lines
-        .filter(l => l.trim())
-        .map(line => {
+        .filter((l) => l.trim())
+        .map((line) => {
           const parts = line.split(',');
           return {
             name: parts[0]?.trim() || '',
@@ -68,17 +66,14 @@ async function main(): Promise<void> {
             longitude: parts[3]?.trim() || '',
           };
         })
-        .filter(r => r.name && r.latitude && r.longitude);
-
-      let inserted = 0;
-      let updated = 0;
+        .filter((r) => r.name && r.latitude && r.longitude);
 
       // Process in batches
       for (let i = 0; i < rows.length; i += UPSERT_BATCH_SIZE) {
         const batch = rows.slice(i, i + UPSERT_BATCH_SIZE);
 
         await prisma.$transaction(
-          batch.map(row =>
+          batch.map((row) =>
             prisma.comune.upsert({
               where: {
                 name_regionId: { name: row.name, regionId },
@@ -98,10 +93,6 @@ async function main(): Promise<void> {
             }),
           ),
         );
-
-        // Count: if the comune already existed, it's an update; otherwise, it's an insert
-        // For simplicity, count all as processed
-        inserted += batch.length;
       }
 
       console.log(`  [${regionId}] ${rows.length} comuni processed`);

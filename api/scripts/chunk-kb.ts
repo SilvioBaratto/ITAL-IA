@@ -48,8 +48,8 @@ const ALL_CHUNKS_PATH = join(CHUNKED_DIR, 'all-chunks.json');
 
 const CONCURRENCY = 6;
 const DELAY_MS = 500;
-const MIN_FILE_BYTES = 200;          // per-comune files that are shorter than this are empty stubs
-const LARGE_FILE_CHARS = 60_000;     // split very long comuni (unlikely) on H2 boundaries
+const MIN_FILE_BYTES = 200; // per-comune files that are shorter than this are empty stubs
+const LARGE_FILE_CHARS = 60_000; // split very long comuni (unlikely) on H2 boundaries
 
 // ---------------------------------------------------------------------------
 // Types
@@ -86,17 +86,12 @@ interface FlatChunk {
   total_chunks_in_page: number;
 }
 
-interface ComuneRow {
-  name: string;
-  province: string;
-}
-
 interface SourceFile {
-  filePath: string;        // absolute path
-  region: string;          // slug, e.g. 'friuli-venezia-giulia'
-  category: string;        // enum value, e.g. 'RESTAURANT'
-  comuneSlug: string;      // filename without extension
-  comuneName: string;      // de-slugified display name
+  filePath: string; // absolute path
+  region: string; // slug, e.g. 'friuli-venezia-giulia'
+  category: string; // enum value, e.g. 'RESTAURANT'
+  comuneSlug: string; // filename without extension
+  comuneName: string; // de-slugified display name
   province: string | null; // joined from comuni.csv
 }
 
@@ -153,12 +148,45 @@ function saveProgress(progress: ProgressMap): void {
  * should be cross-checked against `comuni.csv` where possible.
  */
 const ITALIAN_LOWERCASE_WORDS = new Set([
-  'di', 'del', 'della', 'dello', 'dei', 'delle', 'degli',
-  'da', 'dal', 'dalla', 'dallo', 'dai', 'dalle', 'dagli',
-  'a', 'al', 'alla', 'allo', 'ai', 'alle', 'agli',
-  'in', 'nel', 'nella', 'nello', 'nei', 'nelle', 'negli',
-  'con', 'su', 'sul', 'sulla', 'sullo', 'sui', 'sulle', 'sugli',
-  'e', 'ed', 'o',
+  'di',
+  'del',
+  'della',
+  'dello',
+  'dei',
+  'delle',
+  'degli',
+  'da',
+  'dal',
+  'dalla',
+  'dallo',
+  'dai',
+  'dalle',
+  'dagli',
+  'a',
+  'al',
+  'alla',
+  'allo',
+  'ai',
+  'alle',
+  'agli',
+  'in',
+  'nel',
+  'nella',
+  'nello',
+  'nei',
+  'nelle',
+  'negli',
+  'con',
+  'su',
+  'sul',
+  'sulla',
+  'sullo',
+  'sui',
+  'sulle',
+  'sugli',
+  'e',
+  'ed',
+  'o',
 ]);
 
 function deslugifyComune(slug: string): string {
@@ -291,7 +319,10 @@ async function processFile(
 
   let pageTitle = source.comuneName;
   let pageSummary = '';
-  const allChunks: Array<{ text: string; metadata: FlatChunk['links'] extends never ? never : any }> = [];
+  const allChunks: Array<{
+    text: string;
+    metadata: FlatChunk['links'] extends never ? never : any;
+  }> = [];
 
   if (raw.length > LARGE_FILE_CHARS) {
     const batches = splitByH2(raw);

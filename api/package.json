@@ -4,6 +4,9 @@
   "description": "ITAL-IA API — Italy regional discovery",
   "private": true,
   "license": "MIT",
+  "overrides": {
+    "effect": "3.22.6"
+  },
   "scripts": {
     "build": "nest build",
     "vercel-build": "npx prisma generate && nest build && tsc-alias -p tsconfig.json",
@@ -11,7 +14,9 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "eslint \"{src,test}/**/*.ts\"",
+    "lint": "eslint \"src/**/*.ts\" \"scripts/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"scripts/**/*.ts\"",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
@@ -41,11 +46,9 @@
     "@supabase/supabase-js": "^2.49.0",
     "helmet": "^8.0.0",
     "nestjs-zod": "^5.1.1",
-    "pdf-parse": "^1.1.1",
     "pg": "^8.13.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "uuid": "^11.0.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
@@ -56,11 +59,13 @@
     "@types/jest": "^29.5.0",
     "@types/node": "^22.0.0",
     "@types/supertest": "^7.2.0",
-    "@types/uuid": "^10.0.0",
     "@vercel/node": "^5.0.0",
     "eslint": "^9.0.0",
+    "eslint-config-prettier": "^10.2.0",
     "fast-check": "^3.23.2",
+    "globals": "^17.15.0",
     "jest": "^29.7.0",
+    "prettier": "^3.10.3",
     "prisma": "^7.5.0",
     "prisma-zod-generator": "^2.1.2",
     "supertest": "^7.2.2",
@@ -68,7 +73,8 @@
     "ts-node": "^10.9.0",
     "tsc-alias": "^1.8.16",
     "tsconfig-paths": "^4.2.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.76.0"
   },
   "jest": {
     "moduleFileExtensions": [
@@ -89,6 +95,14 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
+    "coverageThreshold": {
+      "global": {
+        "statements": 70,
+        "branches": 63,
+        "functions": 72,
+        "lines": 70
+      }
+    },
     "testEnvironment": "node",
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/$1",

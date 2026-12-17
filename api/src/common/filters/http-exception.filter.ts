@@ -18,7 +18,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
-    let message = 'Internal server error';
+    let message: string | string[] = 'Internal server error';
     let error = 'Internal Server Error';
 
     if (exception instanceof HttpException) {
@@ -27,17 +27,33 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
       if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
-      } else if (typeof exceptionResponse === 'object') {
-        const resp = exceptionResponse as Record<string, any>;
-        message = resp.message || exception.message;
-        error = resp.error || 'Error';
+      } else if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
+        const resp = exceptionResponse as { message?: unknown; error?: unknown };
+        // Nest's own exceptions (and ZodValidationPipe) only ever put a
+        // string or a string[] in `message`; anything else is untrusted
+        // shape from a thrown value and falls back to the safe default.
+        if (typeof resp.message === 'string') {
+          message = resp.message;
+        } else if (
+          Array.isArray(resp.message) &&
+          resp.message.every((m) => typeof m === 'string')
+        ) {
+          message = resp.message;
+        } else {
+          message = exception.message;
+        }
+        error = typeof resp.error === 'string' ? resp.error : 'Error';
       }
-    } else if (exception instanceof Error) {
-      message = exception.message;
-      this.logger.error(
-        `Unhandled exception: ${exception.message}`,
-        exception.stack,
-      );
+    }
+    // Non-HttpException (TypeError, Prisma/SDK internals, etc.): keep the
+    // generic client-facing message above — exception.message can contain
+    // internals (DB column names, file paths, SDK error bodies) that must
+    // not reach the client.
+
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      const detail = exception instanceof Error ? exception.message : String(exception);
+      const stack = exception instanceof Error ? exception.stack : undefined;
+      this.logger.error(`Unhandled ${status} exception on ${request.path}: ${detail}`, stack);
     }
 
     response.status(status).json({

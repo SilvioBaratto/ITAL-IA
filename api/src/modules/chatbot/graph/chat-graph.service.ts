@@ -2,16 +2,13 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { StateGraph, START, END } from '@langchain/langgraph';
 import type { ChatOpenAI } from '@langchain/openai';
 import { CHAT_MODEL } from '../../llm/llm.tokens';
-import { QdrantService } from '../../qdrant/qdrant.service';
+import type { IQdrantService } from '../../qdrant/qdrant.interface';
+import { QDRANT_SERVICE } from '../../qdrant/qdrant.tokens';
 import { CHAT_GRAPH_NODES, ChatGraphState } from './chat-graph.state';
 import { QueryClassificationSchema } from './schemas/query-classification.schema';
 import { RagAnswerLlmSchema, type RagAnswerLlm } from './schemas/rag-answer.schema';
 import { createClassifyNode } from './nodes/classify.node';
-import {
-  createRetrieveNode,
-  createRetrieveRelaxedNode,
-  shouldRelax,
-} from './nodes/retrieve.node';
+import { createRetrieveNode, createRetrieveRelaxedNode, shouldRelax } from './nodes/retrieve.node';
 import { createGenerateNode } from './nodes/generate.node';
 import { RagAnswerStreamAssembler } from './rag-answer-stream.assembler';
 
@@ -79,7 +76,7 @@ export class ChatGraphService {
 
   constructor(
     @Inject(CHAT_MODEL) chatModel: ChatOpenAI,
-    qdrant: QdrantService,
+    @Inject(QDRANT_SERVICE) qdrant: IQdrantService,
   ) {
     this.graph = ChatGraphService.buildGraph(chatModel, qdrant, this.logger);
   }
@@ -90,7 +87,7 @@ export class ChatGraphService {
    * so its return type can name {@link graph}'s field type without the
    * whole builder chain's inferred type being duplicated there by hand.
    */
-  private static buildGraph(chatModel: ChatOpenAI, qdrant: QdrantService, logger: Logger) {
+  private static buildGraph(chatModel: ChatOpenAI, qdrant: IQdrantService, logger: Logger) {
     const classifierRunnable = chatModel.withStructuredOutput(QueryClassificationSchema, {
       name: STRUCTURED_OUTPUT_NAMES.CLASSIFICATION,
       ...STRUCTURED_OUTPUT_OPTIONS,
