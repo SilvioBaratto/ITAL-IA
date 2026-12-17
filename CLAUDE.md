@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-Full-stack Italy regional discovery chatbot. NestJS 11 backend, Angular 21 frontend, Supabase (PostgreSQL + Auth), Qdrant vector DB, LangChain/LangGraph for LLM integration. Currently covers Friuli Venezia Giulia. No local database — everything hits hosted Supabase.
+Full-stack Italy regional discovery chatbot. NestJS 12 backend, Angular 21 frontend, Supabase (PostgreSQL + Auth), Qdrant vector DB, LangChain/LangGraph for LLM integration. Currently covers Friuli Venezia Giulia. No local database — everything hits hosted Supabase.
 
 Live at [italia.silviobaratto.com](https://italia.silviobaratto.com).
 
@@ -46,7 +46,7 @@ NestJS modular app. Entry points: `main.ts` (local dev, port 3005) and `serverle
 
 ### Request pipeline
 
-Helmet -> CORS -> `/api/v1` prefix -> RequestIdMiddleware -> LoggingMiddleware -> ThrottlerGuard (100 req/60s) -> SupabaseAuthGuard (global, bypass with `@Public()`) -> ZodValidationPipe -> route handler -> ZodSerializerInterceptor -> HttpExceptionFilter + PrismaClientExceptionFilter
+Helmet -> CORS -> `/api/v1` prefix -> RequestIdMiddleware -> LoggingMiddleware -> ThrottlerGuard (100 req/60s) -> SupabaseAuthGuard (global, bypass with `@Public()`) -> native Standard Schema validation pipe (`createSchemaValidationPipe`, global `APP_PIPE`) -> route handler -> native Standard Schema serializer (`StandardSchemaSerializerInterceptor`, global `APP_INTERCEPTOR`) -> HttpExceptionFilter + PrismaClientExceptionFilter
 
 ### Modules
 
@@ -175,7 +175,7 @@ On a local (non-Supabase) Postgres where the user has CREATE DATABASE privileges
 ## Conventions
 
 - Angular: standalone components (don't set `standalone: true`, it's the default), `inject()` not constructor injection, `input()`/`output()` not decorators, native control flow (`@if`, `@for`, `@switch`), `ChangeDetectionStrategy.OnPush` on every component
-- DTOs: `Create<Entity>Dto`, `Update<Entity>Dto`, `<Entity>ResponseDto` pattern, Zod-based via nestjs-zod
+- DTOs: `Create<Entity>Dto`, `Update<Entity>Dto`, `<Entity>ResponseDto` pattern — Zod schemas, with Nest 12's native Standard Schema validation (`@Body({schema})`/`@Query({schema})`/`@Param({schema})`) and serialization (`@ResponseSchema`); no `nestjs-zod`
 - API routes: all under `/api/v1`, protected by default, opt-out with `@Public()`
 - Frontend npm: use `--legacy-peer-deps` flag
 

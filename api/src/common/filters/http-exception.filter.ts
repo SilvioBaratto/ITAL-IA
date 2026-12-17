@@ -30,35 +30,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = exceptionResponse;
       } else if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
         const resp = exceptionResponse as { message?: unknown; error?: unknown; issues?: unknown };
-        // Nest's own exceptions (and the StandardSchemaValidationPipe) only
-        // ever put a string or a string[] in `message`; anything else is
-        // untrusted shape from a thrown value and falls back to the safe
-        // default.
-        if (typeof resp.message === 'string') {
-          message = resp.message;
-        } else if (
-          Array.isArray(resp.message) &&
-          resp.message.every((m) => typeof m === 'string')
-        ) {
-          message = resp.message;
-        } else {
-          message = exception.message;
-        }
+        message = this.extractMessage(resp, exception);
         error = typeof resp.error === 'string' ? resp.error : 'Error';
-        // Only SchemaValidationException's response carries this field; validate its shape
-        // defensively like `message` above, since it still comes from a thrown value's own body.
-        if (
-          Array.isArray(resp.issues) &&
-          resp.issues.every(
-            (issue): issue is { path: string; message: string } =>
-              typeof issue === 'object' &&
-              issue !== null &&
-              typeof (issue as { path?: unknown }).path === 'string' &&
-              typeof (issue as { message?: unknown }).message === 'string',
-          )
-        ) {
-          issues = resp.issues;
-        }
+        issues = this.extractIssues(resp);
       }
     }
     // Non-HttpException (TypeError, Prisma/SDK internals, etc.): keep the
@@ -80,5 +54,45 @@ export class HttpExceptionFilter implements ExceptionFilter {
       path: request.url,
       timestamp: new Date().toISOString(),
     });
+  }
+
+  /**
+   * Resolves the client-facing message for an `HttpException` whose response body is an object.
+   * Nest's own exceptions (and the `StandardSchemaValidationPipe`) only ever put a string or a
+   * string[] in `message`; anything else is untrusted shape from a thrown value and falls back to
+   * the exception's own `.message`.
+   */
+  private extractMessage(resp: { message?: unknown }, exception: HttpException): string | string[] {
+    if (typeof resp.message === 'string') {
+      return resp.message;
+    }
+    if (Array.isArray(resp.message) && resp.message.every((m) => typeof m === 'string')) {
+      return resp.message;
+    }
+    return exception.message;
+  }
+
+  /**
+   * Reads the per-field validation detail off an `HttpException` response body, if present. Only
+   * `SchemaValidationException`'s response carries this field; its shape is validated defensively
+   * like `extractMessage` above, since it still comes from a thrown value's own body. Returns
+   * `undefined` (never throws) when the field is absent or malformed.
+   */
+  private extractIssues(resp: {
+    issues?: unknown;
+  }): Array<{ path: string; message: string }> | undefined {
+    if (
+      Array.isArray(resp.issues) &&
+      resp.issues.every(
+        (issue): issue is { path: string; message: string } =>
+          typeof issue === 'object' &&
+          issue !== null &&
+          typeof (issue as { path?: unknown }).path === 'string' &&
+          typeof (issue as { message?: unknown }).message === 'string',
+      )
+    ) {
+      return resp.issues;
+    }
+    return undefined;
   }
 }

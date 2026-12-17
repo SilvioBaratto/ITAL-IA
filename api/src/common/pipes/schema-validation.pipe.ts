@@ -16,16 +16,18 @@ export type SchemaIssues = Parameters<
 >[0];
 
 /**
- * Joins a Standard Schema issue's `path` into a dotted string (e.g. `query.regionId`). Per the
- * spec, each segment is either a bare `PropertyKey` or a `{ key }` wrapper; both forms are
- * normalized to a plain string here.
+ * Joins a Standard Schema issue's `path` into a dotted string (e.g. `regionId`, relative to the
+ * failing parameter's own schema). Per the spec, each segment is either a bare `PropertyKey` or a
+ * `{ key }` wrapper; both forms are normalized to a plain string here.
  */
 function formatIssuePath(path: SchemaIssues[number]['path']): string {
   if (!path) {
     return '';
   }
   return path
-    .map((segment) => String(typeof segment === 'object' && segment !== null ? segment.key : segment))
+    .map((segment) =>
+      String(typeof segment === 'object' && segment !== null ? segment.key : segment),
+    )
     .join('.');
 }
 
@@ -55,8 +57,8 @@ export class SchemaValidationException extends BadRequestException {
 /**
  * Builds the validation pipe the application registers as `APP_PIPE`: Nest's
  * `StandardSchemaValidationPipe`, throwing {@link SchemaValidationException} so a failure keeps its
- * field detail. Nothing else currently builds a pipe from this factory besides that `APP_PIPE`
- * registration in `app.module.ts`.
+ * field detail. Used by the app's `APP_PIPE` registration in `app.module.ts` and exercised
+ * directly by its own integration test, `schema-validation-pipeline.spec.ts`.
  *
  * @returns A new pipe; it validates only parameters that pass `{ schema }`.
  */

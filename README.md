@@ -16,7 +16,7 @@ Currently covers Friuli Venezia Giulia. More regions to come.
 
 | Layer          | Technology                             |
 | -------------- | -------------------------------------- |
-| Backend        | NestJS 11, Prisma ORM, Zod validation  |
+| Backend        | NestJS 12, Prisma ORM, Zod validation  |
 | Frontend       | Angular 21, Signals, Tailwind CSS 4    |
 | Database       | Supabase (PostgreSQL)                  |
 | Vector Search  | Qdrant (`italia-kb` collection)        |
@@ -151,7 +151,7 @@ italia/
 
 All routes sit behind `/api/v1` and require a Supabase JWT unless marked `@Public()`.
 
-Request flow: Helmet -> CORS -> ThrottlerGuard (100 req/60s) -> SupabaseAuthGuard -> ZodValidationPipe -> route handler -> exception filters
+Request flow: Helmet -> CORS -> ThrottlerGuard (100 req/60s) -> SupabaseAuthGuard -> native Standard Schema validation pipe -> route handler -> native Standard Schema serializer -> exception filters
 
 Chat flow: user query -> BAML `ClassifyQuery()` (picks POI categories + optional comune) -> Azure OpenAI embedding -> Qdrant cosine search (`italia-kb`, top 5, score-thresholded, filtered by region + classified categories + optional comune) -> BAML `StreamRAGChat()` (parameterized by region) -> SSE stream to client
 
