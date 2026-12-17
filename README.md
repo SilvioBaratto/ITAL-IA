@@ -14,14 +14,14 @@ Currently covers Friuli Venezia Giulia. More regions to come.
 
 ## Tech Stack
 
-| Layer          | Technology                             |
-| -------------- | -------------------------------------- |
-| Backend        | NestJS 12, Prisma ORM, Zod validation  |
-| Frontend       | Angular 21, Signals, Tailwind CSS 4    |
-| Database       | Supabase (PostgreSQL)                  |
-| Vector Search  | Qdrant (`italia-kb` collection)        |
-| AI/LLM         | BAML (GPT-5 Mini), OpenAI embeddings   |
-| Infrastructure | Docker, Vercel, GitHub Actions CI/CD   |
+| Layer          | Technology                            |
+| -------------- | ------------------------------------- |
+| Backend        | NestJS 12, Prisma ORM, Zod validation |
+| Frontend       | Angular 21, Signals, Tailwind CSS 4   |
+| Database       | Supabase (PostgreSQL)                 |
+| Vector Search  | Qdrant (`italia-kb` collection)       |
+| AI/LLM         | BAML (GPT-5 Mini), OpenAI embeddings  |
+| Infrastructure | Docker, Vercel, GitHub Actions CI/CD  |
 
 ## Getting Started
 
@@ -47,18 +47,24 @@ cd italia
 cp api/.env.example api/.env
 ```
 
-Fill in the required values:
+Fill in the required values. The API checks these at start-up and refuses to
+start if one is missing or malformed; see `api/.env.example` for the optional
+variables.
 
-| Variable                   | Description                       |
-| -------------------------- | --------------------------------- |
-| `DATABASE_URL`             | Supabase pooled connection string |
-| `DIRECT_URL`               | Supabase direct connection string |
-| `SUPABASE_URL`             | Supabase project URL              |
-| `SUPABASE_PUBLISHABLE_KEY` | Supabase anon/public key          |
-| `OPENAI_API_KEY`           | OpenAI API key (embeddings)       |
-| `ANTHROPIC_API_KEY`        | Anthropic API key (chat)          |
-| `QDRANT_URL`               | Qdrant instance URL               |
-| `QDRANT_API_KEY`           | Qdrant API key                    |
+| Variable                   | Description                          |
+| -------------------------- | ------------------------------------ |
+| `DATABASE_URL`             | Supabase pooled connection string    |
+| `DIRECT_URL`               | Supabase direct connection string    |
+| `SUPABASE_URL`             | Supabase project URL                 |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase anon/public key             |
+| `OPENAI_API_KEY`           | OpenAI API key (chat and embeddings) |
+| `OPENAI_EMBEDDINGS_MODEL`  | OpenAI embeddings model              |
+| `OPENAI_EMBEDDINGS_DIM`    | Embedding vector dimension           |
+| `QDRANT_URL`               | Qdrant instance URL                  |
+| `QDRANT_API_KEY`           | Qdrant API key                       |
+| `QDRANT_COLLECTION_NAME`   | Qdrant collection name               |
+| `QDRANT_SCORE_THRESHOLD`   | Minimum similarity score for a match |
+| `QDRANT_SEARCH_LIMIT`      | Number of chunks returned per search |
 
 3. **Run with Docker** (recommended)
 

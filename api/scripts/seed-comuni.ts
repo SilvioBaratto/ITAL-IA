@@ -11,7 +11,7 @@ import * as path from 'path';
 import * as dotenv from 'dotenv';
 import { PrismaClient } from '../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { SUPABASE_ROOT_CA_PEM } from '../src/common/certs/supabase-root-ca';
+import { pinnedConnectionOptions } from '../src/prisma/prisma-ssl.util';
 
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
@@ -22,10 +22,12 @@ const UPSERT_BATCH_SIZE = 50;
 async function main(): Promise<void> {
   const regionFilter = process.argv[2];
 
-  const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: true, ca: SUPABASE_ROOT_CA_PEM },
-  });
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL must be set in api/.env');
+  }
+
+  const adapter = new PrismaPg(pinnedConnectionOptions(databaseUrl));
   const prisma = new PrismaClient({ adapter });
 
   try {

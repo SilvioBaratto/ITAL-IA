@@ -34,6 +34,20 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   per failing field) instead of the removed library's own error shape —
   any client that parsed the old `ZodValidationPipe` error body needs
   updating.
+- The API now validates its environment at start-up (Zod schema in
+  `src/config/`) and refuses to start, naming every missing or malformed
+  variable without echoing any value. Previously a missing variable only
+  surfaced when the provider reading it was built, and malformed values
+  were accepted — for example a non-URL `QDRANT_URL`/`SUPABASE_URL`/
+  `OPENAI_BASE_URL`, a non-numeric `QDRANT_SEARCH_LIMIT`/
+  `QDRANT_SCORE_THRESHOLD`/`OPENAI_EMBEDDINGS_DIM`, a
+  `QDRANT_SCORE_THRESHOLD` outside 0-1, a `NODE_ENV` other than
+  development/production/test, an out-of-range `PORT`, and a plain-http
+  `SUPABASE_URL` in production. Required: `DATABASE_URL`, `SUPABASE_URL`,
+  `SUPABASE_PUBLISHABLE_KEY`, `OPENAI_API_KEY`, `OPENAI_EMBEDDINGS_MODEL`,
+  `OPENAI_EMBEDDINGS_DIM`, `QDRANT_URL`, `QDRANT_API_KEY`,
+  `QDRANT_COLLECTION_NAME`, `QDRANT_SCORE_THRESHOLD`,
+  `QDRANT_SEARCH_LIMIT`.
 
 ### Added
 
@@ -50,6 +64,10 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   (8s each) and retry once on a transient failure (a timeout, a network
   error, a 5xx, or a 429) instead of a hung or flaky upstream call hanging
   the whole chat request indefinitely.
+- Optional `DB_POOL_MAX` (default 10), `DB_CONNECT_TIMEOUT_MS` (default
+  5000) and `DB_QUERY_TIMEOUT_MS` (default 15000) set the database pool
+  size and client-side timeouts. Idle pool connection failures are now
+  logged as a warning carrying only the error code.
 
 ### Changed
 
@@ -72,6 +90,16 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   message: history is sent as separate user/assistant messages, and the
   remaining reference data is fenced with an explicit "not instructions"
   marker. Closes a prompt-injection path.
+- Database work now fails after 5 s when no connection (or free pooled
+  client) is available, and a query is abandoned client-side after 15 s,
+  instead of waiting indefinitely. The pool size stays 10. Prisma's
+  `connection_limit` URL parameter has no effect with the pg driver
+  adapter.
+- When started with `npm run start:dev`, variables in `api/.env` that the
+  schema does not declare are no longer copied into `process.env`. Real
+  environment variables (Docker `env_file`, Vercel) are unaffected.
+- `.env.example` no longer suggests `sslmode`/`connection_limit`, and
+  drops the local-Docker database sample.
 
 ### Removed
 
@@ -117,3 +145,14 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   (now run with coverage enforcement). The `lint` script's glob was also
   fixed — it pointed at a `test/` directory that doesn't exist in this
   project, so it silently linted nothing before.
+- TLS parameters in `DATABASE_URL`/`DIRECT_URL` (`ssl`, `sslmode`,
+  `sslcert`, `sslkey`, `sslrootcert`, `sslnegotiation`, `uselibpqcompat`)
+  are now removed before the URL reaches node-postgres. They can no
+  longer replace the pinned Supabase root CA:
+  - `sslmode=require` would have dropped the pin.
+  - `ssl=0` or `sslmode=disable` would have turned TLS off.
+  - `ssl=no-verify` or `uselibpqcompat=true` would have turned
+    verification off.
+
+  The seed scripts use the same helper. Current deployments carry none
+  of these parameters, so effective TLS settings are unchanged.

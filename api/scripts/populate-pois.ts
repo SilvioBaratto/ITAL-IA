@@ -30,7 +30,7 @@ import * as path from 'path';
 import * as dotenv from 'dotenv';
 import { PrismaClient, PoiCategory } from '../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { SUPABASE_ROOT_CA_PEM } from '../src/common/certs/supabase-root-ca';
+import { pinnedConnectionOptions } from '../src/prisma/prisma-ssl.util';
 
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
@@ -275,10 +275,11 @@ async function main(): Promise<void> {
   // the Prisma client on transactions — prefer DIRECT_URL here and fall
   // back to DATABASE_URL if DIRECT_URL is unset.
   const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL;
-  const adapter = new PrismaPg({
-    connectionString,
-    ssl: { rejectUnauthorized: true, ca: SUPABASE_ROOT_CA_PEM },
-  });
+  if (!connectionString) {
+    console.error('\nDIRECT_URL or DATABASE_URL must be set in api/.env.');
+    process.exit(1);
+  }
+  const adapter = new PrismaPg(pinnedConnectionOptions(connectionString));
   const prisma = new PrismaClient({ adapter });
 
   let totalUpserted = 0;

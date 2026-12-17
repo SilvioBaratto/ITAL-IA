@@ -5,6 +5,7 @@ import {
   StandardSchemaSerializerInterceptor,
 } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { validate as validateEnv } from './config/env.validation';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD, APP_PIPE, APP_INTERCEPTOR } from '@nestjs/core';
 import { createSchemaValidationPipe } from './common/pipes/schema-validation.pipe';
@@ -26,6 +27,7 @@ import { SupabaseAuthGuard } from './modules/auth/auth.guard';
     // Configuration
     ConfigModule.forRoot({
       isGlobal: true,
+      validate: validateEnv,
     }),
 
     // Database
