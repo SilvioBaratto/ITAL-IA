@@ -130,6 +130,15 @@ describe('serializeRequest', () => {
       }).path,
     ).toBe('/api/v1/items');
   });
+
+  it('when the target is absolute-form but malformed, then no part of it is kept', () => {
+    const malformed = 'http://user:pass@[invalid/api/v1?token=secret';
+    // Precondition: the URL parser itself rejects this value, exercising the fallback branch.
+    expect(() => new URL(malformed, 'http://localhost')).toThrow();
+    const path = serializeRequest({ id: 'r1', method: 'GET', url: malformed }).path;
+    expect(path).not.toContain('user:pass');
+    expect(path).not.toContain('token=secret');
+  });
 });
 
 describe('accessLogLevel', () => {

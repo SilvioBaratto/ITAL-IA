@@ -224,3 +224,8 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
 - Request log lines carry only the request's id, method and path: no
   headers, query string or client address. `Authorization`, `Cookie` and
   `Set-Cookie` are redacted from anything else that logs headers.
+- The access log's `path` field no longer carries a scheme, host or
+  credentials from an absolute-form request target (`GET
+  http://user:pass@host/...`, which a proxy can send); a target the URL
+  parser rejects outright now logs as a fixed placeholder instead of
+  whatever was salvageable from it.

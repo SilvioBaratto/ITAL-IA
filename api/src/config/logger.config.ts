@@ -35,8 +35,10 @@ export const REDACTED_LOG_PATHS: readonly string[] = [
   'res.headers["set-cookie"]',
 ];
 
-const QUERY_SEPARATOR = '?';
 const FIRST_SERVER_ERROR_STATUS: number = HttpStatus.INTERNAL_SERVER_ERROR;
+
+/** Logged in place of a request target the URL parser rejects, since nothing in it is trusted. */
+const UNPARSEABLE_PATH = '(unparseable)';
 
 const PRETTY_TRANSPORT = {
   target: 'pino-pretty',
@@ -95,10 +97,12 @@ function pathOnly(url: string): string {
   try {
     return new URL(url, 'http://localhost').pathname;
   } catch {
-    // A target the WHATWG parser itself rejects; stripping only the query string still keeps
-    // whatever scheme/host/credentials it may carry out of the log, which the catch exists for.
-    const queryStart = url.indexOf(QUERY_SEPARATOR);
-    return queryStart === -1 ? url : url.slice(0, queryStart);
+    // Node's own HTTP parser is far more permissive than the WHATWG URL parser about what it
+    // accepts as a request-line target, so this is reachable from untrusted input. Anything
+    // salvaged from a string the URL parser itself rejected (e.g. slicing off only the query
+    // string) could still be an absolute-form target carrying a scheme, host and credentials, so
+    // nothing from the original value is kept.
+    return UNPARSEABLE_PATH;
   }
 }
 
