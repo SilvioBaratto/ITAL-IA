@@ -1,17 +1,13 @@
-import {
-  Module,
-  NestModule,
-  MiddlewareConsumer,
-  StandardSchemaSerializerInterceptor,
-} from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { Module, StandardSchemaSerializerInterceptor } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { validate as validateEnv } from './config/env.validation';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD, APP_PIPE, APP_INTERCEPTOR } from '@nestjs/core';
 import { createSchemaValidationPipe } from './common/pipes/schema-validation.pipe';
 import { PrismaModule } from './prisma/prisma.module';
-import { LoggingMiddleware } from './common/middleware/logging.middleware';
-import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
+import { LoggerModule } from 'nestjs-pino';
+import type { BaseEnv } from './config/env.base';
+import { buildLoggerParams } from './config/logger.config';
 import { HealthModule } from './modules/health/health.module';
 import { ChatbotModule } from './modules/chatbot/chatbot.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -28,6 +24,14 @@ import { SupabaseAuthGuard } from './modules/auth/auth.guard';
     ConfigModule.forRoot({
       isGlobal: true,
       validate: validateEnv,
+    }),
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<BaseEnv, true>) =>
+        buildLoggerParams({
+          level: config.get('LOG_LEVEL', { infer: true }),
+          pretty: config.get('NODE_ENV', { infer: true }) === 'development',
+        }),
     }),
 
     // Database
@@ -72,11 +76,4 @@ import { SupabaseAuthGuard } from './modules/auth/auth.guard';
     },
   ],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer) {
-    // RequestIdMiddleware must run first: it opens the AsyncLocalStorage
-    // scope that LoggingMiddleware (and every downstream logger call) reads
-    // the correlation id from.
-    consumer.apply(RequestIdMiddleware, LoggingMiddleware).forRoutes('*path');
-  }
-}
+export class AppModule {}

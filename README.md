@@ -101,7 +101,7 @@ npx prisma migrate deploy
 | ------------------ | -------------------------- |
 | Frontend           | http://localhost:4200      |
 | API                | http://localhost:3005      |
-| API Docs (Swagger) | http://localhost:3005/docs |
+| API Docs (Swagger) | http://localhost:3005/docs (not published in production unless `API_DOCS_ENABLED=true`) |
 
 ## Architecture
 
@@ -123,8 +123,7 @@ italia/
 │   │   └── common/                # @Public(), @CurrentUser(), exception filters, logging
 │   ├── prisma/schema.prisma       # Region, PointOfInterest, SavedItem, Comune
 │   ├── baml_src/                  # StreamRAGChat + ClassifyQuery + chunking prompts
-│   ├── scripts/                   # KB ingestion: chunk-kb.ts, upload-to-qdrant.ts, seed-comuni.ts
-│   └── serverless.ts              # Vercel entry point (singleton Express across cold starts)
+│   └── scripts/                   # KB ingestion: chunk-kb.ts, upload-to-qdrant.ts, seed-comuni.ts
 ├── frontend/                      # Angular SPA
 │   ├── src/app/
 │   │   ├── pages/

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_LOG_LEVEL, LOG_LEVELS, normalizeLogLevel } from './logger.config';
 
 /** Runtime modes the application recognises. */
 export const NODE_ENVS = ['development', 'production', 'test'] as const;
@@ -8,6 +9,8 @@ export type NodeEnv = (typeof NODE_ENVS)[number];
 
 const MIN_TCP_PORT = 1;
 const MAX_TCP_PORT = 65_535;
+const MIN_TRUST_PROXY_HOPS = 0;
+const MAX_TRUST_PROXY_HOPS = 10;
 
 const ENV_DEFAULTS = {
   PORT: 3005,
@@ -15,6 +18,7 @@ const ENV_DEFAULTS = {
   DB_QUERY_TIMEOUT_MS: 15_000,
   // node-postgres' own pool default, so leaving the key unset keeps the pool size unchanged.
   DB_POOL_MAX: 10,
+  TRUST_PROXY_HOPS: 1,
 } as const;
 
 const ENV_ERROR_PREFIX = 'Invalid environment variables:';
@@ -44,6 +48,15 @@ export function optionalEnv<T extends z.ZodType>(schema: T) {
 const portSchema = z.coerce.number().pipe(z.int().min(MIN_TCP_PORT).max(MAX_TCP_PORT));
 const positiveIntegerSchema = z.coerce.number().pipe(z.int().positive());
 const postgresUrlSchema = z.url({ protocol: /^postgres(ql)?$/ });
+const trustProxyHopsSchema = z.coerce
+  .number()
+  .pipe(z.int().min(MIN_TRUST_PROXY_HOPS).max(MAX_TRUST_PROXY_HOPS));
+// Normalisation lives in logger.config so the vocabulary and the casing rule stay together.
+const logLevelSchema = z
+  .string()
+  .default(DEFAULT_LOG_LEVEL)
+  .transform(normalizeLogLevel)
+  .pipe(z.enum(LOG_LEVELS));
 
 /**
  * Keys every variant needs, as a plain shape so an overlay can spread it next to its own keys.
@@ -52,11 +65,19 @@ const postgresUrlSchema = z.url({ protocol: /^postgres(ql)?$/ });
  * - `DIRECT_URL`: optional, because only the Prisma CLI and the seed scripts read it; the running
  *   API never does.
  * - `PORT`: TCP port, 1 to 65535.
- * - `NODE_ENV`: no default here, because `ConfigModule` writes schema defaults back into
- *   `process.env`, and each entry point (`main.ts`, `serverless.ts`) applies its own fallback.
- * - `CORS_ORIGINS`, `LOG_LEVEL`: pass through verbatim. Their readers parse `process.env` directly
- *   rather than through `ConfigService`, and `ConfigModule` copies only the keys declared here from
- *   `.env` into `process.env`, so they still need to be declared to reach those readers at all.
+ * - `NODE_ENV`: no default, so an unset mode stays distinguishable from `development`. The
+ *   production container sets no `NODE_ENV` and installs no dev dependencies; a `development`
+ *   default would switch on `pino-pretty` there and stop start-up.
+ * - `CORS_ORIGINS`: passes through verbatim. `configureApp` parses it from `process.env` directly,
+ *   and `ConfigModule` copies only the keys declared here from `.env` into `process.env`, so it
+ *   still needs to be declared to reach that reader at all.
+ * - `LOG_LEVEL`: one pino level in any casing, validated lowercase; blank or unset means `info`.
+ * - `TRUST_PROXY_HOPS`: reverse proxies between the client and this process (0 to 10). The client
+ *   address the rate limiter keys on is read that many entries from the right of
+ *   `X-Forwarded-For`. Use 0 when the API is exposed directly, otherwise a client can spoof the
+ *   header.
+ * - `API_DOCS_ENABLED`: publishes the OpenAPI UI at `/docs`; unset means on everywhere except
+ *   production.
  * - `DB_*`: the pool size and the client-side connect/query timeouts, in milliseconds.
  */
 export const baseEnvShape = {
@@ -65,7 +86,12 @@ export const baseEnvShape = {
   PORT: portSchema.default(ENV_DEFAULTS.PORT),
   NODE_ENV: optionalEnv(z.enum(NODE_ENVS)),
   CORS_ORIGINS: z.string().optional(),
-  LOG_LEVEL: z.string().optional(),
+  LOG_LEVEL: z.preprocess(blankToUndefined, logLevelSchema),
+  TRUST_PROXY_HOPS: z.preprocess(
+    blankToUndefined,
+    trustProxyHopsSchema.default(ENV_DEFAULTS.TRUST_PROXY_HOPS),
+  ),
+  API_DOCS_ENABLED: optionalEnv(z.stringbool()),
   DB_CONNECT_TIMEOUT_MS: positiveIntegerSchema.default(ENV_DEFAULTS.DB_CONNECT_TIMEOUT_MS),
   DB_QUERY_TIMEOUT_MS: positiveIntegerSchema.default(ENV_DEFAULTS.DB_QUERY_TIMEOUT_MS),
   DB_POOL_MAX: positiveIntegerSchema.default(ENV_DEFAULTS.DB_POOL_MAX),

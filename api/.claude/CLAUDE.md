@@ -20,11 +20,11 @@ Migrations are hand-written SQL applied with `prisma db execute`, not `prisma mi
 
 ## Architecture
 
-NestJS 12 app with two entry points: `main.ts` (local, port 3005) and `serverless.ts` (Vercel, singleton Express).
+NestJS 12 app with one entry point, `main.ts` (port 3005 locally; Vercel's NestJS preset runs it too). HTTP wiring lives in `app.setup.ts`.
 
 ### Request pipeline
 
-Helmet -> CORS -> `/api/v1` prefix -> RequestIdMiddleware -> LoggingMiddleware -> ThrottlerGuard (100 req/60s) -> SupabaseAuthGuard (global, bypass with `@Public()`) -> native Standard Schema validation pipe (`createSchemaValidationPipe`, global `APP_PIPE`) -> route handler -> native Standard Schema serializer (`StandardSchemaSerializerInterceptor`, global `APP_INTERCEPTOR`) -> HttpExceptionFilter + PrismaClientExceptionFilter
+Helmet -> CORS -> JSON body parser (512 KiB; malformed JSON -> 400) -> `/api/v1` prefix -> `nestjs-pino` request logger (assigns `X-Request-Id`; every log line in the request carries `req.id`) -> ThrottlerGuard (100 req/60s, keyed on the client address behind `TRUST_PROXY_HOPS` proxies) -> SupabaseAuthGuard (global, bypass with `@Public()`) -> native Standard Schema validation pipe (`createSchemaValidationPipe`, global `APP_PIPE`) -> route handler -> native Standard Schema serializer (`StandardSchemaSerializerInterceptor`, global `APP_INTERCEPTOR`) -> HttpExceptionFilter + PrismaClientExceptionFilter. Any other path outside `/api/v1` except `/docs` answers a JSON 404.
 
 ### Modules
 
@@ -37,4 +37,5 @@ Helmet -> CORS -> `/api/v1` prefix -> RequestIdMiddleware -> LoggingMiddleware -
 - **DTOs**: `Create<Entity>Dto` / `Update<Entity>Dto` / `<Entity>ResponseDto`. Zod schemas, validated and serialized via Nest 12's native Standard Schema support (`@Body({schema})`/`@ResponseSchema`); no `nestjs-zod`.
 - **LangChain/LangGraph**: `src/modules/llm/chat-model.factory.ts` builds every runtime and ingestion `ChatOpenAI` (`gpt-5.2`). The runtime chat pipeline lives in `src/modules/chatbot/graph/` as a LangGraph `StateGraph` (classify -> retrieve -> generate), with Zod schemas for the classification and generation structured-output calls.
 - **Configuration**: `src/config/env.base.ts` holds the keys shared by every variant and `createEnvValidator`; `src/config/env.validation.ts` holds this API's own keys, its `validate` function and the `Env` type. Validated at boot (`ConfigModule.forRoot({ validate })`); a variable not declared in that schema is not loaded from `.env`.
+- **Logging**: `nestjs-pino`, configured in `src/config/logger.config.ts`. Keep logging through `new Logger(Class.name)` from `@nestjs/common`: inside a request every line carries `req.id` (the `X-Request-Id` value) without passing it around. Pass an error as `{ err }` in the first argument; a second argument that is not a stack string is dropped.
 - **Path aliases**: `@/*` -> `src/*`, `@generated/prisma`, `@generated/zod`.

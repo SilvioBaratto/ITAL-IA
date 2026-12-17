@@ -67,7 +67,7 @@ describe('global validation pipe + serializer interceptor + exception filter, wi
     }).compile();
 
     app = module.createNestApplication();
-    // Mirrors configureApp()'s configureGlobalFilters(): the pipe/interceptor are registered via
+    // Mirrors configureApp(): the pipe/interceptor are registered via
     // APP_PIPE/APP_INTERCEPTOR in the module itself, but filters are wired on the app instance.
     app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();

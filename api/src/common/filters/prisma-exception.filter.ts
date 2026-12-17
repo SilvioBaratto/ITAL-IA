@@ -1,47 +1,57 @@
-import { ArgumentsHost, Catch, HttpStatus, Logger } from '@nestjs/common';
-import { BaseExceptionFilter } from '@nestjs/core';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, Logger } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { Prisma } from '../../../generated/prisma/client';
-import { Request, Response } from 'express';
+import { buildErrorBody, describeRequest, sendErrorBody } from './error-body';
 
+/** Client-facing status and message for one Prisma error code. */
+interface PrismaErrorMapping {
+  status: number;
+  message: string;
+}
+
+/** Message of a 500 caused by a Prisma error no mapping covers. */
+export const DATABASE_ERROR_MESSAGE = 'Database error';
+
+/**
+ * Client-facing answer for each Prisma error code that a caller can cause.
+ *
+ * The messages are fixed on purpose. Prisma's own text and `meta` name constraint columns, which
+ * would let a client enumerate the schema or probe for existing values.
+ */
+export const PRISMA_ERROR_MAP: Readonly<Record<string, PrismaErrorMapping>> = {
+  P2002: { status: HttpStatus.CONFLICT, message: 'A record with these details already exists' },
+  P2003: { status: HttpStatus.BAD_REQUEST, message: 'Foreign key constraint failed' },
+  P2025: { status: HttpStatus.NOT_FOUND, message: 'Record not found' },
+};
+
+function findMapping(code: string): PrismaErrorMapping | undefined {
+  // An own-property check, so a code such as "constructor" cannot resolve to an inherited member.
+  return Object.hasOwn(PRISMA_ERROR_MAP, code) ? PRISMA_ERROR_MAP[code] : undefined;
+}
+
+/**
+ * Maps known Prisma request errors to the shared error body. Codes in PRISMA_ERROR_MAP are caller
+ * mistakes and log one warning line carrying only the code; any other code is an unexpected
+ * database failure, answered with a fixed 500 and logged with the error itself.
+ */
 @Catch(Prisma.PrismaClientKnownRequestError)
-export class PrismaClientExceptionFilter extends BaseExceptionFilter {
+export class PrismaClientExceptionFilter implements ExceptionFilter<Prisma.PrismaClientKnownRequestError> {
   private readonly logger = new Logger(PrismaClientExceptionFilter.name);
 
-  catch(exception: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
-    const ctx = host.switchToHttp();
-    const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<Request>();
-
-    // Full detail (constraint columns, meta.cause) is server-side only —
-    // it can reveal schema/column names to the client, so the response
-    // below always uses a generic message.
-    this.logger.error(
-      `Prisma error ${exception.code} on ${request.url}: ${exception.message}`,
-      exception.stack,
-    );
-
-    const respond = (status: HttpStatus, message: string, error: string) =>
-      response.status(status).json({
-        statusCode: status,
-        error,
-        message,
-        path: request.url,
-        timestamp: new Date().toISOString(),
-      });
-
-    switch (exception.code) {
-      case 'P2002':
-        respond(HttpStatus.CONFLICT, 'A record with these details already exists', 'Conflict');
-        break;
-      case 'P2025':
-        respond(HttpStatus.NOT_FOUND, 'Record not found', 'Not Found');
-        break;
-      case 'P2003':
-        respond(HttpStatus.BAD_REQUEST, 'Foreign key constraint failed', 'Bad Request');
-        break;
-      default:
-        respond(HttpStatus.INTERNAL_SERVER_ERROR, 'Database error', 'Internal Server Error');
-        break;
+  catch(exception: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost): void {
+    const http = host.switchToHttp();
+    const request = http.getRequest<Request>();
+    const summary = `Prisma error ${exception.code} on ${describeRequest(request)}`;
+    const mapping = findMapping(exception.code);
+    const { status, message } = mapping ?? {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      message: DATABASE_ERROR_MESSAGE,
+    };
+    if (mapping === undefined) {
+      this.logger.error({ err: exception }, summary);
+    } else {
+      this.logger.warn(summary);
     }
+    sendErrorBody(http.getResponse<Response>(), buildErrorBody({ status, message, request }));
   }
 }

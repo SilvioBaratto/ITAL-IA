@@ -42,11 +42,11 @@ npx playwright test                  # E2E tests (desktop + mobile)
 
 ## Backend architecture (`api/`)
 
-NestJS modular app. Entry points: `main.ts` (local dev, port 3005) and `serverless.ts` (Vercel, singleton Express cached across cold starts).
+NestJS modular app. Entry point: `main.ts` (port 3005 locally; on Vercel the NestJS framework preset runs the same file as one function). `app.setup.ts` holds the HTTP wiring shared with the tests (`configureApp`, `answerUnmatchedRequests`, `setupOpenApi`).
 
 ### Request pipeline
 
-Helmet -> CORS -> `/api/v1` prefix -> RequestIdMiddleware -> LoggingMiddleware -> ThrottlerGuard (100 req/60s) -> SupabaseAuthGuard (global, bypass with `@Public()`) -> native Standard Schema validation pipe (`createSchemaValidationPipe`, global `APP_PIPE`) -> route handler -> native Standard Schema serializer (`StandardSchemaSerializerInterceptor`, global `APP_INTERCEPTOR`) -> HttpExceptionFilter + PrismaClientExceptionFilter
+Helmet -> CORS -> JSON body parser (512 KiB; malformed JSON -> 400) -> `/api/v1` prefix -> `nestjs-pino` request logger (assigns `X-Request-Id`; every log line in the request carries `req.id`) -> ThrottlerGuard (100 req/60s, keyed on the client address behind `TRUST_PROXY_HOPS` proxies) -> SupabaseAuthGuard (global, bypass with `@Public()`) -> native Standard Schema validation pipe (`createSchemaValidationPipe`, global `APP_PIPE`) -> route handler -> native Standard Schema serializer (`StandardSchemaSerializerInterceptor`, global `APP_INTERCEPTOR`) -> HttpExceptionFilter + PrismaClientExceptionFilter. Any other path outside `/api/v1` except `/docs` answers a JSON 404.
 
 ### Modules
 
@@ -109,7 +109,7 @@ Validated at start-up by `api/src/config/env.validation.ts`. The process refuses
 
 Required: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `OPENAI_API_KEY` (used by `createChatModel()`'s `ChatOpenAI` and by `QdrantService.embed()`), `OPENAI_EMBEDDINGS_MODEL` (`text-embedding-3-large`), `OPENAI_EMBEDDINGS_DIM` (3072), `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION_NAME`, `QDRANT_SCORE_THRESHOLD`, `QDRANT_SEARCH_LIMIT`.
 
-Optional: `DIRECT_URL` (Supabase session pooler — needed by the Prisma CLI and `scripts/populate-pois.ts`, but not read by the running API), `SUPABASE_SERVICE_ROLE_KEY` (account deletion), `OPENAI_BASE_URL` (defaults to `https://api.openai.com/v1`), `OPENAI_CHAT_MODEL`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `OLLAMA_BASE_URL`, `CORS_ORIGINS`, `LOG_LEVEL`, `PORT` (3005), `NODE_ENV`, `DB_POOL_MAX` (10), `DB_CONNECT_TIMEOUT_MS` (5000), `DB_QUERY_TIMEOUT_MS` (15000).
+Optional: `DIRECT_URL` (Supabase session pooler — needed by the Prisma CLI and `scripts/populate-pois.ts`, but not read by the running API), `SUPABASE_SERVICE_ROLE_KEY` (account deletion), `OPENAI_BASE_URL` (defaults to `https://api.openai.com/v1`), `OPENAI_CHAT_MODEL`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `OLLAMA_BASE_URL`, `CORS_ORIGINS`, `LOG_LEVEL` (pino level, default `info`), `TRUST_PROXY_HOPS` (1), `API_DOCS_ENABLED` (unset: on except in production), `PORT` (3005), `NODE_ENV`, `DB_POOL_MAX` (10), `DB_CONNECT_TIMEOUT_MS` (5000), `DB_QUERY_TIMEOUT_MS` (15000).
 
 A variable not declared in the schema is not loaded from `api/.env`; declare new ones there. Never add `sslmode`/`ssl`/other TLS query parameters to either connection URL — they are stripped before the URL reaches node-postgres, and TLS is always verified against the pinned Supabase root CA.
 
@@ -200,4 +200,4 @@ Pipeline: `kb/{region-slug}/{CATEGORY}/.comuni/{comune-slug}.md` (produced by `k
 
 ## Deployment
 
-Vercel via GitHub Actions. Pushing to `main` deploys both API and frontend. The API uses `serverless.ts` as entry point (singleton Express app cached across invocations).
+Vercel via GitHub Actions. Pushing to `main` deploys both API and frontend. Vercel's NestJS framework preset runs `api/src/main.ts` as one function.

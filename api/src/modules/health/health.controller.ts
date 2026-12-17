@@ -27,8 +27,7 @@ export class HealthController {
   @ApiServiceUnavailableResponse({ standardSchema: HealthCheckResponseSchema })
   // Readiness, not liveness: the chat feature is unusable without the
   // database or Qdrant, so a monitor watching only the status code must see
-  // a failure here — unlike the bare `/health` in configure-app.ts, which
-  // never checks dependencies.
+  // a failure here.
   async check(@Res({ passthrough: true }) res: Response): Promise<HealthCheckResponseDto> {
     const [databaseHealthy, qdrantHealthy] = await Promise.all([
       this.prisma.isHealthy(),

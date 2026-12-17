@@ -80,6 +80,8 @@ describe('validate (defaults)', () => {
       DB_CONNECT_TIMEOUT_MS: 5000,
       DB_QUERY_TIMEOUT_MS: 15000,
       DB_POOL_MAX: 10,
+      LOG_LEVEL: 'info',
+      TRUST_PROXY_HOPS: 1,
     });
   });
 
@@ -101,14 +103,12 @@ describe('validate (coercion and pass-through)', () => {
     expect(validate({ ...VALID_BASE, EXTRA_KEY: 'value' })).not.toHaveProperty('EXTRA_KEY');
   });
 
-  it('when LOG_LEVEL and CORS_ORIGINS are set, then they come back verbatim', () => {
+  it('when CORS_ORIGINS is set, then it comes back verbatim', () => {
     const validated = validate({
       ...VALID_BASE,
-      LOG_LEVEL: 'error,warn,log',
       CORS_ORIGINS: 'https://a.example.com, https://b.example.com/',
     });
 
-    expect(validated.LOG_LEVEL).toBe('error,warn,log');
     expect(validated.CORS_ORIGINS).toBe('https://a.example.com, https://b.example.com/');
   });
 });
@@ -140,6 +140,70 @@ describe('validate (NODE_ENV)', () => {
 
   it('when NODE_ENV is blank, then it is undefined', () => {
     expect(validate({ ...VALID_BASE, NODE_ENV: '' }).NODE_ENV).toBeUndefined();
+  });
+});
+
+describe('validate (LOG_LEVEL)', () => {
+  it('when LOG_LEVEL has surrounding whitespace and mixed case, then it is normalised', () => {
+    expect(validate({ ...VALID_BASE, LOG_LEVEL: ' WARN ' }).LOG_LEVEL).toBe('warn');
+  });
+
+  it('when LOG_LEVEL is blank, then it defaults to info', () => {
+    expect(validate({ ...VALID_BASE, LOG_LEVEL: '' }).LOG_LEVEL).toBe('info');
+  });
+
+  it.each([['error,warn,log'], ['verbose']])(
+    'when LOG_LEVEL is %j, then it throws naming LOG_LEVEL without echoing the value',
+    (value) => {
+      expect(() => validate({ ...VALID_BASE, LOG_LEVEL: value })).toThrow('LOG_LEVEL');
+      try {
+        validate({ ...VALID_BASE, LOG_LEVEL: value });
+      } catch (error) {
+        expect(error instanceof Error ? error.message : '').not.toContain(value);
+      }
+    },
+  );
+});
+
+describe('validate (TRUST_PROXY_HOPS)', () => {
+  it.each([
+    ['0', 0],
+    ['10', 10],
+  ])('when TRUST_PROXY_HOPS is %j, then it is accepted as %d', (raw, expected) => {
+    expect(validate({ ...VALID_BASE, TRUST_PROXY_HOPS: raw }).TRUST_PROXY_HOPS).toBe(expected);
+  });
+
+  it.each([['11'], ['-1'], ['1.5'], ['abc']])(
+    'when TRUST_PROXY_HOPS is %j, then it throws naming the key',
+    (value) => {
+      expect(() => validate({ ...VALID_BASE, TRUST_PROXY_HOPS: value })).toThrow(
+        'TRUST_PROXY_HOPS',
+      );
+    },
+  );
+
+  it('when TRUST_PROXY_HOPS is blank, then it defaults to 1', () => {
+    expect(validate({ ...VALID_BASE, TRUST_PROXY_HOPS: '' }).TRUST_PROXY_HOPS).toBe(1);
+  });
+});
+
+describe('validate (API_DOCS_ENABLED)', () => {
+  it.each([[{}], [{ API_DOCS_ENABLED: '' }]])(
+    'when API_DOCS_ENABLED is absent or blank (%j), then it is undefined',
+    (extra) => {
+      expect(validate({ ...VALID_BASE, ...extra }).API_DOCS_ENABLED).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ['true', true],
+    ['false', false],
+  ])('when API_DOCS_ENABLED is %j, then it is %p', (raw, expected) => {
+    expect(validate({ ...VALID_BASE, API_DOCS_ENABLED: raw }).API_DOCS_ENABLED).toBe(expected);
+  });
+
+  it('when API_DOCS_ENABLED is not a recognised boolean, then it throws', () => {
+    expect(() => validate({ ...VALID_BASE, API_DOCS_ENABLED: 'maybe' })).toThrow();
   });
 });
 

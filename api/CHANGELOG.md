@@ -54,11 +54,11 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
 - `X-Request-Id` response header on every request, generated per request
   (or echoed from an inbound `X-Request-Id` when it's a safe value) and
   included in every log line for that request.
-- `LOG_LEVEL` environment variable to configure the runtime log levels
-  (`error,warn,log,debug,verbose,fatal`, comma-separated) without a code
-  change; defaults to a sensible set per `NODE_ENV`.
-- Structured JSON logging (one object per line: timestamp, level, message,
-  context, request id) replacing Nest's default colorized text output.
+- `LOG_LEVEL` environment variable sets the minimum log level (a pino
+  level, default `info`) without a code change.
+- Structured JSON logging through `nestjs-pino`, one object per line,
+  replacing Nest's default colorized text output; `NODE_ENV=development`
+  prints readable lines through `pino-pretty` instead.
 - `GET /api/v1/health` now also checks Qdrant, not just the database.
 - Chat retrieval's Qdrant search and OpenAI embeddings calls now time out
   (8s each) and retry once on a transient failure (a timeout, a network
@@ -159,3 +159,85 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   connection string that cannot be parsed as a URL is now rejected
   rather than passed through unexamined, since node-postgres parses
   more leniently than this check does.
+
+### Breaking
+
+- `LOG_LEVEL` now takes one pino level — `fatal`, `error`, `warn`, `info`,
+  `debug`, `trace` or `silent`, in any casing — instead of a
+  comma-separated list of Nest levels, and defaults to `info` in every
+  environment (development used to add `debug`). A deployment that still
+  sets the old format, for example `error,warn,log`, refuses to start and
+  names `LOG_LEVEL`. Replace the list with its quietest level:
+  `error,warn,log` becomes `info`, `error,warn` becomes `warn`.
+- Logs are now written by pino through `nestjs-pino`, all to standard
+  output (errors and warnings used to go to standard error). Each line
+  carries pino's numeric `level`, `time` and `msg`, plus `context` naming
+  the class that logged. A line written while a request is handled carries
+  `req: { id, method, path }` in place of the top-level `requestId` field,
+  and the access line is pino-http's `request completed` with
+  `res.statusCode` and `responseTime` instead of the `METHOD path status -
+  Nms` text. Log searches and alerts that match the old fields need
+  updating.
+- Removed the unprefixed `GET /` welcome route and the `GET /health`
+  route. Use `GET /api/v1/health`, which also checks the database and
+  Qdrant. Every path outside `/api/v1` except the API docs now answers a
+  JSON 404.
+
+### Added
+
+- Optional `TRUST_PROXY_HOPS` (0-10, default 1): the number of reverse
+  proxies in front of the API, such as Vercel's edge or the compose
+  nginx. Set it to 0 when clients reach the API directly.
+- Optional `API_DOCS_ENABLED` publishes the Swagger UI at `/docs`; unset
+  means on everywhere except production.
+- Error responses carry `requestId`, the same value as the `X-Request-Id`
+  header, and browser clients can now read `X-Request-Id` (CORS exposes
+  it).
+
+### Changed
+
+- The Swagger UI at `/docs` is no longer published in production unless
+  `API_DOCS_ENABLED=true`.
+- JSON request bodies up to 512 KiB are accepted (Express's default was
+  100 kB). A chat request with a long conversation history could exceed
+  100 kB while still within the request's own validation limits, and was
+  refused with 413.
+- Error responses: `error` is always the standard reason phrase of the
+  status code (a validation failure said `Error`, and a 413 said
+  `Internal Server Error`); `path` no longer includes the query string;
+  a request for an unknown route under `/api/v1` answers `Route not
+  found` instead of repeating the URL.
+- An inbound `X-Request-Id` is reused only when it is 1-64 letters,
+  digits, underscores or hyphens; anything else, including the dots and
+  lengths up to 128 accepted before, is replaced with a generated UUID.
+- A Prisma error a caller can cause (unique constraint, missing record,
+  foreign key) is logged as one warning with its code instead of an
+  error carrying Prisma's message and stack.
+- A start-up failure now logs one fatal line with the error, closes the
+  database pool and exits with code 1, at the latest 10 s later if
+  closing hangs.
+
+### Removed
+
+- `src/serverless.ts`, unused since the Vercel `api/index.ts` handler was
+  removed; Vercel's NestJS preset runs `src/main.ts`.
+- `AppLoggerService`, `RequestIdMiddleware` and `LoggingMiddleware`,
+  replaced by `nestjs-pino`.
+
+### Fixed
+
+- A failed start-up exited with code 1 but logged nothing: its `fatal`
+  line was below the default log levels.
+- Rate limiting counted every request that came through a reverse proxy
+  against the proxy's own address, so all clients behind it shared one
+  100-requests-per-minute budget. It now counts the client address the
+  proxy forwards (`TRUST_PROXY_HOPS`).
+
+### Security
+
+- A request body that is not valid JSON answers `400 Malformed JSON
+  request body` instead of the parser's message, which quoted part of the
+  body.
+- Request log lines carry only the request's id, method and path: no
+  headers, query string or client address. `Authorization`, `Cookie` and
+  `Set-Cookie` are redacted from anything else that logs headers.
