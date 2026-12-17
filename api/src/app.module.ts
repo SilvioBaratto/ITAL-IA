@@ -7,7 +7,7 @@ import {
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD, APP_PIPE, APP_INTERCEPTOR } from '@nestjs/core';
-import { createSchemaValidationPipe } from './common/filters/schema-validation.exception';
+import { createSchemaValidationPipe } from './common/pipes/schema-validation.pipe';
 import { PrismaModule } from './prisma/prisma.module';
 import { LoggingMiddleware } from './common/middleware/logging.middleware';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';

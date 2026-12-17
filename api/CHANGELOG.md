@@ -22,6 +22,18 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
 - Chat retrieval's result count now follows `QDRANT_SEARCH_LIMIT` instead
   of an ignored, hardcoded value of 8 — operators who already set this
   variable will see retrieval behavior actually change to match it.
+- Raised the minimum Node.js version to >=24.0.0 (`package.json` `engines`),
+  matching the runtime this API is actually deployed on; deploying with an
+  older Node version is no longer supported.
+- Upgraded NestJS from v11 to v12 and replaced `nestjs-zod` with Nest 12's
+  native Standard Schema validation (`@Body({ schema })` /
+  `@Query({ schema })` / `@Param({ schema })` behind a global `APP_PIPE`)
+  and serialization (`@ResponseSchema` behind a global `APP_INTERCEPTOR`).
+  A malformed path/query/body parameter now returns `"message": "Validation
+  failed"` with a structured `issues` array (one `{ path, message }` entry
+  per failing field) instead of the removed library's own error shape —
+  any client that parsed the old `ZodValidationPipe` error body needs
+  updating.
 
 ### Added
 
@@ -42,9 +54,10 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
 ### Changed
 
 - Response bodies for the saved-items, POI, region, and health endpoints
-  are now validated and documented via Zod DTOs (`@ZodResponse`), so a
-  future field rename or removal in the underlying data is caught instead
-  of silently changing the API's response shape.
+  are now validated and documented via Zod DTOs (`@ResponseSchema`, backed
+  by Nest's native Standard Schema serializer), so a future field rename
+  or removal in the underlying data is caught instead of silently changing
+  the API's response shape.
 - Unexpected server errors (previously forwarded verbatim, including stack
   traces and Prisma internals) now return a generic message to API
   clients; the real error is still logged server-side.

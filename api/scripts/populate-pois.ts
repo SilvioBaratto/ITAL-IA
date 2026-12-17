@@ -187,11 +187,10 @@ function normalizeComuneName(name: string): string {
 type ComuneLookup = Map<string, { id: string; province: string }>;
 
 /**
- * Looks up the comune lookup map for `regionId`, or the comune entry for
- * `comuneName` within it. Both pre-flight passes above already guarantee the
- * key is present before this runs; throwing here (instead of a non-null
- * assertion) still fails loudly if that invariant is ever broken, without
- * silently treating a missing key as present.
+ * Looks up the comune lookup map for `regionId`. The pre-flight pass above already guarantees
+ * the region's map is loaded before this runs; throwing here (instead of a non-null assertion)
+ * still fails loudly if that invariant is ever broken, without silently treating a missing map
+ * as present.
  */
 function requireComuneLookup(
   comuneMapByRegion: Map<string, ComuneLookup>,
@@ -204,6 +203,12 @@ function requireComuneLookup(
   return lookup;
 }
 
+/**
+ * Looks up the comune entry for `comuneName` within `lookup`. The pre-flight pass above already
+ * guarantees the comune is present before this runs; throwing here (instead of a non-null
+ * assertion) still fails loudly if that invariant is ever broken, without silently treating a
+ * missing comune as present.
+ */
 function requireComune(lookup: ComuneLookup, comuneName: string): { id: string; province: string } {
   const comune = lookup.get(normalizeComuneName(comuneName));
   if (!comune) {

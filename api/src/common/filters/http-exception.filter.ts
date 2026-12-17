@@ -20,6 +20,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Internal server error';
     let error = 'Internal Server Error';
+    let issues: Array<{ path: string; message: string }> | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -28,7 +29,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
       } else if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
-        const resp = exceptionResponse as { message?: unknown; error?: unknown };
+        const resp = exceptionResponse as { message?: unknown; error?: unknown; issues?: unknown };
         // Nest's own exceptions (and the StandardSchemaValidationPipe) only
         // ever put a string or a string[] in `message`; anything else is
         // untrusted shape from a thrown value and falls back to the safe
@@ -44,6 +45,20 @@ export class HttpExceptionFilter implements ExceptionFilter {
           message = exception.message;
         }
         error = typeof resp.error === 'string' ? resp.error : 'Error';
+        // Only SchemaValidationException's response carries this field; validate its shape
+        // defensively like `message` above, since it still comes from a thrown value's own body.
+        if (
+          Array.isArray(resp.issues) &&
+          resp.issues.every(
+            (issue): issue is { path: string; message: string } =>
+              typeof issue === 'object' &&
+              issue !== null &&
+              typeof (issue as { path?: unknown }).path === 'string' &&
+              typeof (issue as { message?: unknown }).message === 'string',
+          )
+        ) {
+          issues = resp.issues;
+        }
       }
     }
     // Non-HttpException (TypeError, Prisma/SDK internals, etc.): keep the
@@ -61,6 +76,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       statusCode: status,
       error,
       message,
+      ...(issues ? { issues } : {}),
       path: request.url,
       timestamp: new Date().toISOString(),
     });
