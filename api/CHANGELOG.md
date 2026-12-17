@@ -155,4 +155,7 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
     verification off.
 
   The seed scripts use the same helper. Current deployments carry none
-  of these parameters, so effective TLS settings are unchanged.
+  of these parameters, so effective TLS settings are unchanged. A
+  connection string that cannot be parsed as a URL is now rejected
+  rather than passed through unexamined, since node-postgres parses
+  more leniently than this check does.

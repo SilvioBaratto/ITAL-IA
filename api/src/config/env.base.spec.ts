@@ -47,7 +47,7 @@ describe('validate (required keys)', () => {
   });
 });
 
-describe('validate (template sslmode rule not ported)', () => {
+describe('validate', () => {
   it('when a Supabase pooler URL has no sslmode, then production accepts it unchanged', () => {
     const poolerUrl =
       'postgresql://postgres.ref:pw@aws-1-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true';

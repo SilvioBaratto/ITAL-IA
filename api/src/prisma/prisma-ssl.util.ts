@@ -1,7 +1,8 @@
 import { SUPABASE_ROOT_CA_PEM } from '../common/certs/supabase-root-ca';
 
-/** The `ssl` option node-postgres accepts. The literal `true` means no code typed with it can
- * switch verification off — it is either the pinned CA or absent. */
+/** The `ssl` option this repository ever builds for node-postgres (which itself accepts the wider
+ * `boolean | ConnectionOptions`). The literal `true` means no code typed with it can switch
+ * verification off — it is either the pinned CA or absent. */
 export type PgSslOption = { rejectUnauthorized: true; ca: string } | undefined;
 
 /** {@link PgSslOption} narrowed to the one value this module ever produces. */
@@ -48,16 +49,21 @@ export function pinnedSslOption(): PinnedSslOption {
  * Removes every {@link SSL_URL_PARAMETERS} occurrence from a Postgres connection URL, so none of
  * them can later override the pinned `ssl` option passed alongside it.
  *
- * @param databaseUrl - A `postgres(ql)://` connection string, or any string.
- * @returns The URL without TLS query parameters. An unparsable value is returned unchanged,
- *   because it is already invalid on its own terms and this helper is not the place to report
- *   that.
+ * @param databaseUrl - A `postgres(ql)://` connection string.
+ * @returns The URL without TLS query parameters.
+ * @throws Error if `databaseUrl` cannot be parsed as a URL. node-postgres parses more leniently
+ *   than the WHATWG `URL` constructor (it retries against a dummy base), so a value this function
+ *   rejects could still reach node-postgres carrying an unstripped TLS parameter; refusing it here
+ *   is safer than passing it through unexamined.
  */
 export function stripSslParameters(databaseUrl: string): string {
   const url = parseUrl(databaseUrl);
+  if (url === null) {
+    throw new Error('Database connection string could not be parsed as a URL');
+  }
   // Rebuilding re-encodes the whole query (%20 becomes +), so a URL without TLS parameters is
   // returned exactly as given.
-  if (url === null || !SSL_URL_PARAMETERS.some((parameter) => url.searchParams.has(parameter))) {
+  if (!SSL_URL_PARAMETERS.some((parameter) => url.searchParams.has(parameter))) {
     return databaseUrl;
   }
   for (const parameter of SSL_URL_PARAMETERS) {

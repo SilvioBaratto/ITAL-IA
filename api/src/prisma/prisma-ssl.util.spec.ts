@@ -36,8 +36,8 @@ describe('stripSslParameters', () => {
     expect(stripSslParameters(url)).toBe(url);
   });
 
-  it('when the value is not a URL, then it is returned unchanged', () => {
-    expect(stripSslParameters('not-a-url')).toBe('not-a-url');
+  it('when the value cannot be parsed as a URL, then it throws instead of passing it through', () => {
+    expect(() => stripSslParameters('not-a-url')).toThrow(/could not be parsed/);
   });
 });
 
