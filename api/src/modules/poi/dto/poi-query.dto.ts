@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { createZodDto } from 'nestjs-zod';
 import { PoiCategory } from '../../../../generated/prisma/client';
 
 export const PoiQuerySchema = z.object({
@@ -20,5 +19,5 @@ export const PoiStatsQuerySchema = z.object({
   comuneId: z.string().uuid().optional(),
 });
 
-export class PoiQueryDto extends createZodDto(PoiQuerySchema) {}
-export class PoiStatsQueryDto extends createZodDto(PoiStatsQuerySchema) {}
+export type PoiQueryDto = z.infer<typeof PoiQuerySchema>;
+export type PoiStatsQueryDto = z.infer<typeof PoiStatsQuerySchema>;

@@ -4,7 +4,6 @@ import {
   Post,
   Delete,
   Param,
-  ParseUUIDPipe,
   Body,
   Query,
   HttpCode,
@@ -13,22 +12,27 @@ import {
   Request,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { ZodResponse } from 'nestjs-zod';
+import { ResponseSchema } from '../../common/serialization/response-schema.decorator';
+import { UuidParamSchema, type UuidParamDto } from '../../common/dto/uuid-param.dto';
 import { SavedItemsService } from './saved-items.service';
 import {
-  CreateSavedItemDto,
-  ListSavedItemsQueryDto,
-  CheckSavedItemQueryDto,
-  SavedItemResponseDto,
-  PaginatedSavedItemsResponseDto,
-  CheckSavedItemResponseDto,
+  CreateSavedItemSchema,
+  ListSavedItemsQuerySchema,
+  CheckSavedItemQuerySchema,
+  SavedItemResponseSchema,
+  PaginatedSavedItemsResponseSchema,
+  CheckSavedItemResponseSchema,
+  type CreateSavedItemDto,
+  type ListSavedItemsQueryDto,
+  type CheckSavedItemQueryDto,
 } from './dto/saved-item.dto';
 
-/** Express request as seen after `SupabaseAuthGuard` has attached the caller's identity. */
+/** Express request as seen after `AccessTokenGuard` has attached the caller's identity. */
 interface AuthenticatedRequest {
   user: { id: string };
 }
 
+/** Manages the authenticated user's bookmarked places, restaurants and events. */
 @ApiTags('SavedItems')
 @ApiBearerAuth()
 @Controller('saved-items')
@@ -40,16 +44,22 @@ export class SavedItemsController {
   @Post()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Upsert a saved item for the authenticated user' })
-  @ZodResponse({ type: SavedItemResponseDto })
-  async upsert(@Body() dto: CreateSavedItemDto, @Request() req: AuthenticatedRequest) {
+  @ResponseSchema(HttpStatus.OK, SavedItemResponseSchema)
+  async upsert(
+    @Body({ schema: CreateSavedItemSchema }) dto: CreateSavedItemDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
     const userId = req.user.id;
     return this.savedItemsService.upsert(userId, dto);
   }
 
   @Get('check')
   @ApiOperation({ summary: 'Check if an item is already saved' })
-  @ZodResponse({ type: CheckSavedItemResponseDto })
-  async check(@Query() query: CheckSavedItemQueryDto, @Request() req: AuthenticatedRequest) {
+  @ResponseSchema(HttpStatus.OK, CheckSavedItemResponseSchema)
+  async check(
+    @Query({ schema: CheckSavedItemQuerySchema }) query: CheckSavedItemQueryDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
     const userId = req.user.id;
     return this.savedItemsService.check(userId, query);
   }
@@ -59,8 +69,11 @@ export class SavedItemsController {
     summary:
       'List saved items for the authenticated user, optionally filtered by region or category',
   })
-  @ZodResponse({ type: PaginatedSavedItemsResponseDto })
-  async list(@Query() query: ListSavedItemsQueryDto, @Request() req: AuthenticatedRequest) {
+  @ResponseSchema(HttpStatus.OK, PaginatedSavedItemsResponseSchema)
+  async list(
+    @Query({ schema: ListSavedItemsQuerySchema }) query: ListSavedItemsQueryDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
     const userId = req.user.id;
     return this.savedItemsService.listForUser(userId, query);
   }
@@ -68,7 +81,10 @@ export class SavedItemsController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a saved item (verifies user ownership)' })
-  async delete(@Param('id', ParseUUIDPipe) id: string, @Request() req: AuthenticatedRequest) {
+  async delete(
+    @Param({ schema: UuidParamSchema }) { id }: UuidParamDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
     const userId = req.user.id;
     await this.savedItemsService.delete(id, userId);
   }

@@ -1,26 +1,36 @@
-import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { Module, StandardSchemaSerializerInterceptor } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { validate as validateEnv } from './config/env.validation';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD, APP_PIPE, APP_INTERCEPTOR } from '@nestjs/core';
-import { ZodValidationPipe, ZodSerializerInterceptor } from 'nestjs-zod';
+import { createSchemaValidationPipe } from './common/pipes/schema-validation.pipe';
 import { PrismaModule } from './prisma/prisma.module';
-import { LoggingMiddleware } from './common/middleware/logging.middleware';
-import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
+import { LoggerModule } from 'nestjs-pino';
+import { DEVELOPMENT_NODE_ENV, type BaseEnv } from './config/env.base';
+import { buildLoggerParams } from './config/logger.config';
 import { HealthModule } from './modules/health/health.module';
 import { ChatbotModule } from './modules/chatbot/chatbot.module';
-import { AuthModule } from './modules/auth/auth.module';
 import { QdrantModule } from './modules/qdrant/qdrant.module';
 import { SavedItemsModule } from './modules/saved-items/saved-items.module';
 import { RegionModule } from './modules/region/region.module';
 import { PoiModule } from './modules/poi/poi.module';
 import { ComuneModule } from './modules/comune/comune.module';
-import { SupabaseAuthGuard } from './modules/auth/auth.guard';
+import { AUTH_GUARDS, AUTH_MODULES } from './app.auth';
 
 @Module({
   imports: [
     // Configuration
     ConfigModule.forRoot({
       isGlobal: true,
+      validate: validateEnv,
+    }),
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<BaseEnv, true>) =>
+        buildLoggerParams({
+          level: config.get('LOG_LEVEL', { infer: true }),
+          pretty: config.get('NODE_ENV', { infer: true }) === DEVELOPMENT_NODE_ENV,
+        }),
     }),
 
     // Database
@@ -40,36 +50,28 @@ import { SupabaseAuthGuard } from './modules/auth/auth.guard';
     // Feature modules
     HealthModule,
     ChatbotModule,
-    AuthModule,
+    ...AUTH_MODULES,
     SavedItemsModule,
     RegionModule,
     PoiModule,
     ComuneModule,
   ],
   providers: [
+    // The rate limiter runs before authentication so that requests with bad credentials are
+    // counted too and a caller cannot guess tokens at full speed.
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
     },
-    {
-      provide: APP_GUARD,
-      useClass: SupabaseAuthGuard,
-    },
+    ...AUTH_GUARDS,
     {
       provide: APP_PIPE,
-      useClass: ZodValidationPipe,
+      useFactory: createSchemaValidationPipe,
     },
     {
       provide: APP_INTERCEPTOR,
-      useClass: ZodSerializerInterceptor,
+      useClass: StandardSchemaSerializerInterceptor,
     },
   ],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer) {
-    // RequestIdMiddleware must run first: it opens the AsyncLocalStorage
-    // scope that LoggingMiddleware (and every downstream logger call) reads
-    // the correlation id from.
-    consumer.apply(RequestIdMiddleware, LoggingMiddleware).forRoutes('*path');
-  }
-}
+export class AppModule {}

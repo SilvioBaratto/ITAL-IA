@@ -58,6 +58,22 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
       ],
+      '@typescript-eslint/no-non-null-assertion': 'error',
+    },
+  },
+  {
+    // TypeScript 6's catch variables are `unknown` (was effectively `any`
+    // under this project's pre-upgrade tsconfig), and ESLint 10's
+    // `recommended` config added `preserve-caught-error`; both now flag
+    // long-standing code in these files. Remove this override once the
+    // chatbot/llm/qdrant modules listed below have their own
+    // `preserve-caught-error`/`restrict-template-expressions` fixes; until
+    // then, keep the violations visible as warnings rather than silencing
+    // them outright.
+    files: ['src/modules/chatbot/**/*.ts', 'src/modules/llm/**/*.ts', 'src/modules/qdrant/**/*.ts'],
+    rules: {
+      '@typescript-eslint/restrict-template-expressions': 'warn',
+      'preserve-caught-error': 'warn',
     },
   },
 );

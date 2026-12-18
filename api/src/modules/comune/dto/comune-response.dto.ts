@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { createZodDto } from 'nestjs-zod';
 
 export const ComuneResponseSchema = z.object({
   id: z.string().uuid(),
@@ -17,5 +16,5 @@ export const PaginatedComuneResponseSchema = z.object({
   offset: z.number().int().nonnegative(),
 });
 
-export class ComuneResponseDto extends createZodDto(ComuneResponseSchema) {}
-export class PaginatedComuneResponseDto extends createZodDto(PaginatedComuneResponseSchema) {}
+export type ComuneResponseDto = z.infer<typeof ComuneResponseSchema>;
+export type PaginatedComuneResponseDto = z.infer<typeof PaginatedComuneResponseSchema>;

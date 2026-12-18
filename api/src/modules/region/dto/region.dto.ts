@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { createZodDto } from 'nestjs-zod';
 
 export const RegionResponseSchema = z.object({
   id: z.string(),
@@ -8,4 +7,4 @@ export const RegionResponseSchema = z.object({
   hasKB: z.boolean(),
 });
 
-export class RegionResponseDto extends createZodDto(RegionResponseSchema) {}
+export type RegionResponseDto = z.infer<typeof RegionResponseSchema>;

@@ -30,7 +30,7 @@ import * as path from 'path';
 import * as dotenv from 'dotenv';
 import { PrismaClient, PoiCategory } from '../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { SUPABASE_ROOT_CA_PEM } from '../src/common/certs/supabase-root-ca';
+import { pinnedConnectionOptions } from '../src/prisma/prisma-ssl.util';
 
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
@@ -186,6 +186,37 @@ function normalizeComuneName(name: string): string {
 
 type ComuneLookup = Map<string, { id: string; province: string }>;
 
+/**
+ * Looks up the comune lookup map for `regionId`. The pre-flight pass above already guarantees
+ * the region's map is loaded before this runs; throwing here (instead of a non-null assertion)
+ * still fails loudly if that invariant is ever broken, without silently treating a missing map
+ * as present.
+ */
+function requireComuneLookup(
+  comuneMapByRegion: Map<string, ComuneLookup>,
+  regionId: string,
+): ComuneLookup {
+  const lookup = comuneMapByRegion.get(regionId);
+  if (!lookup) {
+    throw new Error(`Internal error: no comune lookup loaded for region '${regionId}'`);
+  }
+  return lookup;
+}
+
+/**
+ * Looks up the comune entry for `comuneName` within `lookup`. The pre-flight pass above already
+ * guarantees the comune is present before this runs; throwing here (instead of a non-null
+ * assertion) still fails loudly if that invariant is ever broken, without silently treating a
+ * missing comune as present.
+ */
+function requireComune(lookup: ComuneLookup, comuneName: string): { id: string; province: string } {
+  const comune = lookup.get(normalizeComuneName(comuneName));
+  if (!comune) {
+    throw new Error(`Internal error: no comune matched for '${comuneName}'`);
+  }
+  return comune;
+}
+
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
@@ -244,10 +275,11 @@ async function main(): Promise<void> {
   // the Prisma client on transactions — prefer DIRECT_URL here and fall
   // back to DATABASE_URL if DIRECT_URL is unset.
   const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL;
-  const adapter = new PrismaPg({
-    connectionString,
-    ssl: { rejectUnauthorized: true, ca: SUPABASE_ROOT_CA_PEM },
-  });
+  if (!connectionString) {
+    console.error('\nDIRECT_URL or DATABASE_URL must be set in api/.env.');
+    process.exit(1);
+  }
+  const adapter = new PrismaPg(pinnedConnectionOptions(connectionString));
   const prisma = new PrismaClient({ adapter });
 
   let totalUpserted = 0;
@@ -335,7 +367,7 @@ async function main(): Promise<void> {
       const { file, category } = group;
       const regionId = file.region_id;
       const key = `${regionId}/${category}`;
-      const lookup = comuneMapByRegion.get(regionId)!;
+      const lookup = requireComuneLookup(comuneMapByRegion, regionId);
 
       let upserted = 0;
       let failed = 0;
@@ -345,7 +377,7 @@ async function main(): Promise<void> {
         try {
           await prisma.$transaction(
             batch.map((poi) => {
-              const comuneId = lookup.get(normalizeComuneName(poi.comune_name))!.id;
+              const comuneId = requireComune(lookup, poi.comune_name).id;
               return prisma.pointOfInterest.upsert({
                 where: {
                   name_comuneId_category: {
@@ -365,7 +397,7 @@ async function main(): Promise<void> {
           // whole batch. We log each failure but keep going.
           for (const poi of batch) {
             try {
-              const comuneId = lookup.get(normalizeComuneName(poi.comune_name))!.id;
+              const comuneId = requireComune(lookup, poi.comune_name).id;
               await prisma.pointOfInterest.upsert({
                 where: {
                   name_comuneId_category: {
@@ -379,7 +411,8 @@ async function main(): Promise<void> {
               });
               upserted++;
             } catch (rowErr) {
-              console.error(`    FAIL ${key} ${JSON.stringify(poi.name)}: ${rowErr}`);
+              const message = rowErr instanceof Error ? rowErr.message : String(rowErr);
+              console.error(`    FAIL ${key} ${JSON.stringify(poi.name)}: ${message}`);
               failed++;
             }
           }

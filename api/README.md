@@ -97,12 +97,13 @@ ALTER TABLE "points_of_interest" DROP COLUMN "longitude";
 
 ```
 src/
-├── main.ts               # Bootstrap, Swagger, Helmet, CORS
+├── main.ts               # Bootstrap and start-up failure handling
+├── app.setup.ts          # Helmet, CORS, body limit, prefix, filters, Swagger
 ├── app.module.ts          # Root module
+├── config/               # Env schema, logger and HTTP limits
 ├── prisma/                # Global PrismaModule + PrismaService
 ├── common/
 │   ├── decorators/        # @CurrentUser, @Public
-│   ├── middleware/         # Logging middleware
 │   ├── filters/           # Exception filters
 │   ├── exceptions/        # Custom API exceptions
 │   └── interceptors/      # Response transform

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { createZodDto } from 'nestjs-zod';
 
 export const ComuneQuerySchema = z.object({
   regionId: z.string().max(50),
@@ -8,4 +7,4 @@ export const ComuneQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-export class ComuneQueryDto extends createZodDto(ComuneQuerySchema) {}
+export type ComuneQueryDto = z.infer<typeof ComuneQuerySchema>;

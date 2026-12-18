@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { createZodDto } from 'nestjs-zod';
 import { PoiCategory, RegionGroup } from '../../../../generated/prisma/client';
 import { ApiDateTimeSchema } from '../../../common/schemas/api-date-time.schema';
 
@@ -19,7 +18,7 @@ const ComuneSummarySchema = z.object({
   region: RegionSummarySchema.optional(),
 });
 
-// ── Response DTOs ───────────────────────────────────────────────────────────
+// ── Response schemas ──────────────────────────────────────────────────────────
 
 export const PoiResponseSchema = z.object({
   id: z.string().uuid(),
@@ -60,9 +59,9 @@ export const RelatedPoiItemSchema = z.object({
   comune: ComuneSummarySchema,
 });
 
-// ── DTO classes ─────────────────────────────────────────────────────────────
+// ── DTO types ─────────────────────────────────────────────────────────────
 
-export class PoiResponseDto extends createZodDto(PoiResponseSchema) {}
-export class PaginatedPoiResponseDto extends createZodDto(PaginatedPoiResponseSchema) {}
-export class PoiStatItemDto extends createZodDto(PoiStatItemSchema) {}
-export class RelatedPoiItemDto extends createZodDto(RelatedPoiItemSchema) {}
+export type PoiResponseDto = z.infer<typeof PoiResponseSchema>;
+export type PaginatedPoiResponseDto = z.infer<typeof PaginatedPoiResponseSchema>;
+export type PoiStatItemDto = z.infer<typeof PoiStatItemSchema>;
+export type RelatedPoiItemDto = z.infer<typeof RelatedPoiItemSchema>;

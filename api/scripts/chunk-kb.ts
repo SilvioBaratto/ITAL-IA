@@ -551,7 +551,8 @@ async function main(): Promise<void> {
             });
           }
         } catch (err) {
-          console.warn(`  WARN could not parse ${p}: ${err}`);
+          const message = err instanceof Error ? err.message : String(err);
+          console.warn(`  WARN could not parse ${p}: ${message}`);
         }
       }
     }

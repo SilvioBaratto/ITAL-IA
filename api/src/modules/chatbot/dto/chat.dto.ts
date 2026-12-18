@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { createZodDto } from 'nestjs-zod';
 import { SavedItemCategory } from '@generated/prisma';
 
 // User geolocation
@@ -78,5 +77,5 @@ export const StreamChunkSchema = z.object({
   done: z.boolean(),
 });
 
-export class ChatRequestDto extends createZodDto(ChatRequestSchema) {}
-export class StreamChunkDto extends createZodDto(StreamChunkSchema) {}
+export type ChatRequestDto = z.infer<typeof ChatRequestSchema>;
+export type StreamChunkDto = z.infer<typeof StreamChunkSchema>;

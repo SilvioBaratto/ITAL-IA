@@ -7,6 +7,8 @@ import {
   CheckSavedItemQueryDto,
 } from './dto/saved-item.dto';
 import { PoiService } from '../poi/poi.service';
+import { AuditLogger } from '../../common/audit/audit-logger';
+import { SAVED_ITEM_AUDIT_ACTIONS } from './saved-item.constants';
 
 @Injectable()
 export class SavedItemsService {
@@ -15,6 +17,7 @@ export class SavedItemsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly poiService: PoiService,
+    private readonly audit: AuditLogger,
   ) {}
 
   async upsert(userId: string, dto: CreateSavedItemDto) {
@@ -48,6 +51,8 @@ export class SavedItemsService {
         imageUrl: dto.imageUrl ?? null,
       },
     });
+
+    this.audit.record(SAVED_ITEM_AUDIT_ACTIONS.upsert, item.id, userId);
 
     // Best-effort: link to canonical POI without blocking the response
     this.linkPoiAsync(item.id, dto.name, dto.region);
@@ -111,7 +116,7 @@ export class SavedItemsService {
     }
 
     await this.prisma.savedItem.delete({ where: { id } });
-    this.logger.log(`Deleted saved item ${id} for user ${userId}`);
+    this.audit.record(SAVED_ITEM_AUDIT_ACTIONS.delete, id, userId);
   }
 
   async check(userId: string, query: CheckSavedItemQueryDto) {

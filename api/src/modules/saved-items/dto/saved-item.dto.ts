@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { createZodDto } from 'nestjs-zod';
 import { ApiDateTimeSchema } from '../../../common/schemas/api-date-time.schema';
 
 // ── Shared ──────────────────────────────────────────────────────────────────
@@ -15,7 +14,7 @@ export const SAVED_ITEM_CATEGORIES = [
 
 export const SavedItemCategorySchema = z.enum(SAVED_ITEM_CATEGORIES);
 
-// ── Request DTOs ─────────────────────────────────────────────────────────────
+// ── Request schemas ───────────────────────────────────────────────────────────
 
 // Links only ever point at http(s) resources (Google Maps, venue websites,
 // hosted images) — restricting the scheme blocks `javascript:`/`data:` URLs
@@ -47,7 +46,7 @@ export const CheckSavedItemQuerySchema = z.object({
   category: SavedItemCategorySchema,
 });
 
-// ── Response DTOs ─────────────────────────────────────────────────────────────
+// ── Response schemas ─────────────────────────────────────────────────────────
 
 export const SavedItemResponseSchema = z.object({
   id: z.string().uuid(),
@@ -75,13 +74,11 @@ export const CheckSavedItemResponseSchema = z.object({
   id: z.string().uuid().optional(),
 });
 
-// ── DTO classes ───────────────────────────────────────────────────────────────
+// ── DTO types ───────────────────────────────────────────────────────────────
 
-export class CreateSavedItemDto extends createZodDto(CreateSavedItemSchema) {}
-export class ListSavedItemsQueryDto extends createZodDto(ListSavedItemsQuerySchema) {}
-export class CheckSavedItemQueryDto extends createZodDto(CheckSavedItemQuerySchema) {}
-export class SavedItemResponseDto extends createZodDto(SavedItemResponseSchema) {}
-export class PaginatedSavedItemsResponseDto extends createZodDto(
-  PaginatedSavedItemsResponseSchema,
-) {}
-export class CheckSavedItemResponseDto extends createZodDto(CheckSavedItemResponseSchema) {}
+export type CreateSavedItemDto = z.infer<typeof CreateSavedItemSchema>;
+export type ListSavedItemsQueryDto = z.infer<typeof ListSavedItemsQuerySchema>;
+export type CheckSavedItemQueryDto = z.infer<typeof CheckSavedItemQuerySchema>;
+export type SavedItemResponseDto = z.infer<typeof SavedItemResponseSchema>;
+export type PaginatedSavedItemsResponseDto = z.infer<typeof PaginatedSavedItemsResponseSchema>;
+export type CheckSavedItemResponseDto = z.infer<typeof CheckSavedItemResponseSchema>;

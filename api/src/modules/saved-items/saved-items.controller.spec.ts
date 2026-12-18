@@ -114,7 +114,7 @@ describe('SavedItemsController', () => {
     it('should call SavedItemsService.delete with id and userId', async () => {
       mockSavedItemsService.delete.mockResolvedValue(undefined);
 
-      await controller.delete('item-id', mockReq as any);
+      await controller.delete({ id: 'item-id' }, mockReq as any);
 
       expect(mockSavedItemsService.delete).toHaveBeenCalledWith('item-id', USER_ID);
     });
@@ -122,7 +122,7 @@ describe('SavedItemsController', () => {
     it('should return undefined (no body) on successful delete', async () => {
       mockSavedItemsService.delete.mockResolvedValue(undefined);
 
-      const result = await controller.delete('item-id', mockReq as any);
+      const result = await controller.delete({ id: 'item-id' }, mockReq as any);
 
       expect(result).toBeUndefined();
     });
@@ -130,7 +130,9 @@ describe('SavedItemsController', () => {
     it('should propagate NotFoundException from service when item not found', async () => {
       mockSavedItemsService.delete.mockRejectedValue(new NotFoundException('Item not found'));
 
-      await expect(controller.delete('bad-id', mockReq as any)).rejects.toThrow(NotFoundException);
+      await expect(controller.delete({ id: 'bad-id' }, mockReq as any)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

@@ -66,7 +66,7 @@ describe('PoiController', () => {
       const poi = { id: 'poi-1', name: 'Trattoria' };
       mockPoiService.findOne.mockResolvedValue(poi);
 
-      const result = await controller.findOne('poi-1');
+      const result = await controller.findOne({ id: 'poi-1' });
 
       expect(mockPoiService.findOne).toHaveBeenCalledWith('poi-1');
       expect(result).toEqual(poi);
@@ -75,7 +75,7 @@ describe('PoiController', () => {
     it('should propagate NotFoundException from service', async () => {
       mockPoiService.findOne.mockRejectedValue(new NotFoundException());
 
-      await expect(controller.findOne('missing')).rejects.toThrow(NotFoundException);
+      await expect(controller.findOne({ id: 'missing' })).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -98,7 +98,7 @@ describe('PoiController', () => {
       ];
       mockPoiService.findRelated.mockResolvedValue(related);
 
-      const result = await controller.findRelated('poi-1');
+      const result = await controller.findRelated({ id: 'poi-1' });
 
       expect(mockPoiService.findRelated).toHaveBeenCalledWith('poi-1');
       expect(result).toEqual(related);
@@ -107,7 +107,7 @@ describe('PoiController', () => {
     it('should propagate NotFoundException when POI not found', async () => {
       mockPoiService.findRelated.mockRejectedValue(new NotFoundException());
 
-      await expect(controller.findRelated('missing')).rejects.toThrow(NotFoundException);
+      await expect(controller.findRelated({ id: 'missing' })).rejects.toThrow(NotFoundException);
     });
   });
 });

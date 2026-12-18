@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-Full-stack Italy regional discovery chatbot. NestJS 11 backend, Angular 21 frontend, Supabase (PostgreSQL + Auth), Qdrant vector DB, LangChain/LangGraph for LLM integration. Currently covers Friuli Venezia Giulia. No local database — everything hits hosted Supabase.
+Full-stack Italy regional discovery chatbot. NestJS 12 backend, Angular 21 frontend, Supabase (PostgreSQL + Auth), Qdrant vector DB, LangChain/LangGraph for LLM integration. Currently covers Friuli Venezia Giulia. No local database — everything hits hosted Supabase.
 
 Live at [italia.silviobaratto.com](https://italia.silviobaratto.com).
 
@@ -42,25 +42,25 @@ npx playwright test                  # E2E tests (desktop + mobile)
 
 ## Backend architecture (`api/`)
 
-NestJS modular app. Entry points: `main.ts` (local dev, port 3005) and `serverless.ts` (Vercel, singleton Express cached across cold starts).
+NestJS modular app. Entry point: `main.ts` (port 3005 locally; on Vercel the NestJS framework preset runs the same file as one function). `app.setup.ts` holds the HTTP wiring shared with the tests (`configureApp`, `answerUnmatchedRequests`, `setupOpenApi`).
 
 ### Request pipeline
 
-Helmet -> CORS -> `/api/v1` prefix -> RequestIdMiddleware -> LoggingMiddleware -> ThrottlerGuard (100 req/60s) -> SupabaseAuthGuard (global, bypass with `@Public()`) -> ZodValidationPipe -> route handler -> ZodSerializerInterceptor -> HttpExceptionFilter + PrismaClientExceptionFilter
+Helmet -> CORS -> JSON body parser (512 KiB; malformed JSON -> 400) -> `/api/v1` prefix -> `nestjs-pino` request logger (assigns `X-Request-Id`; every log line in the request carries `req.id`) -> ThrottlerGuard (100 req/60s, keyed on the client address behind `TRUST_PROXY_HOPS` proxies) -> AccessTokenGuard (global; checks the bearer token through the `ACCESS_TOKEN_VERIFIER` port: 401 for a rejected token, 503 when Supabase Auth is unreachable; bypass with `@Public()`) -> native Standard Schema validation pipe (`createSchemaValidationPipe`, global `APP_PIPE`) -> route handler -> native Standard Schema serializer (`StandardSchemaSerializerInterceptor`, global `APP_INTERCEPTOR`) -> HttpExceptionFilter + PrismaClientExceptionFilter. Any other path outside `/api/v1` except `/docs` answers a JSON 404.
 
 ### Modules
 
-- **auth** — validates Supabase JWT via `supabase.auth.getUser()`, injects `req.user`. `@CurrentUser()` param decorator. Account deletion removes the user's DB data first, then the Supabase account last, so a mid-failure leaves the account intact and retryable instead of orphaning data.
-- **chatbot** — the RAG pipeline, driven by a LangGraph `StateGraph` (`graph/chat-graph.service.ts`): classify -> retrieve (Qdrant cosine search, top-k from `QDRANT_SEARCH_LIMIT` (default 5), score >= threshold from `QDRANT_SCORE_THRESHOLD` (default 0.30), `italia-kb` collection; relaxes the category filter and retries once if the filtered search starves) -> generate -> SSE stream. Classification and generation are one-shot `withStructuredOutput` calls against `ChatOpenAI` (OpenAI `gpt-5.2`, built by `llm/chat-model.factory.ts`). The generate step's structured output is a `RagAnswerLlm` (Zod schema in `graph/schemas/rag-answer.schema.ts`) with text, images, links, map_links, tables, sources, and item_categories.
+- **auth** — the global `AccessTokenGuard` (`src/common/auth/`) reads the bearer token and checks it through the `ACCESS_TOKEN_VERIFIER` port, which `AuthService` implements with one `supabase.auth.getUser()` call bounded at 5 s. A token Supabase rejects is a 401; a Supabase outage (network failure, timeout, 5xx, 429) is a 503, so an outage does not log users out. The identity lands on `req.user` as `AuthenticatedUser` (`{ id, email?, roles }`); read it with `@CurrentUser()`. `GET /auth/me` returns `{ id, email | null, roles }`. `AccountService` deletes an account: it checks for the service-role client first, then removes the user's saved items, then the Supabase account last, so a missing `SUPABASE_SERVICE_ROLE_KEY` deletes nothing and a mid-failure leaves the account intact and retryable. No role-based authorization: ITAL-IA has one kind of user, and user data is scoped to its owner.
+- **chatbot** — the RAG pipeline, driven by a LangGraph `StateGraph` (`graph/chat-graph.service.ts`): classify -> retrieve (Qdrant cosine search, top-k from `QDRANT_SEARCH_LIMIT` (5 in `.env.example`), score >= threshold from `QDRANT_SCORE_THRESHOLD` (0.30 in `.env.example`), `italia-kb` collection; relaxes the category filter and retries once if the filtered search starves) -> generate -> SSE stream. Classification and generation are one-shot `withStructuredOutput` calls against `ChatOpenAI` (OpenAI `gpt-5.2`, built by `llm/chat-model.factory.ts`). The generate step's structured output is a `RagAnswerLlm` (Zod schema in `graph/schemas/rag-answer.schema.ts`) with text, images, links, map_links, tables, sources, and item_categories.
 - **region** — returns all 20 regions with `hasKb` flag. Cache-Control: 24hr (`s-maxage=86400`) with 7-day stale-while-revalidate.
 - **poi** — points of interest lookup, filterable by region and category (20 categories). Cache-Control: 1hr (`s-maxage=3600`) with 1-day stale-while-revalidate.
-- **saved-items** — user bookmarks. Upsert with async best-effort POI linking (case-insensitive name match against PointOfInterest table, non-blocking).
+- **saved-items** — user bookmarks. Upsert with async best-effort POI linking (case-insensitive name match against PointOfInterest table, non-blocking). Each successful upsert and delete writes one audit record (`saved-item.upsert` / `saved-item.delete`) through `AuditLogger` (`src/common/audit/`).
 - **qdrant** — wraps `@qdrant/js-client-rest`. `embed()` POSTs to the OpenAI `/v1/embeddings` endpoint with `text-embedding-3-large` (3072-dim, via `OPENAI_API_KEY` / `OPENAI_EMBEDDINGS_MODEL`, optional `OPENAI_BASE_URL`), with a runtime guard that throws if the returned vector length != `OPENAI_EMBEDDINGS_DIM`. `search()` does cosine similarity with optional region filter.
 - **health** — `@Public()`, checks the DB with `SELECT 1` and Qdrant via `isHealthy()`; returns HTTP 503 (instead of 200) when either dependency is down.
 
 ### Database (Prisma)
 
-Models: `Region`, `PointOfInterest`, `SavedItem`, `Comune`. Chat history is ephemeral and in-session only — not persisted. PrismaService uses the PrismaPg adapter for Supabase connection pooling. Zod schemas auto-generated from Prisma via `prisma-zod-generator` for DTO validation.
+Models: `Region`, `PointOfInterest`, `SavedItem`, `Comune`. Chat history is ephemeral and in-session only — not persisted. PrismaService uses the PrismaPg adapter for Supabase connection pooling, reading the connection URL and pool settings via a typed `ConfigService<BaseEnv, true>` and always verifying TLS against the pinned Supabase root CA (`src/prisma/prisma-ssl.util.ts`). Zod schemas auto-generated from Prisma via `prisma-zod-generator` for DTO validation.
 
 Path aliases in `tsconfig.json`: `@/*` -> `src/*`, `@generated/prisma`, `@generated/zod`.
 
@@ -105,9 +105,13 @@ Playwright in `e2e/`. Tests desktop (1280x720) and mobile (Pixel 5). Run with `n
 
 ## Environment variables (`api/.env`)
 
-Required: `DATABASE_URL`, `DIRECT_URL` (Supabase pooled/session), `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`. OpenAI for chat + embeddings: `OPENAI_API_KEY` (used by `createChatModel()`'s `ChatOpenAI` and by `QdrantService.embed()`), `OPENAI_EMBEDDINGS_MODEL` (`text-embedding-3-large`), `OPENAI_EMBEDDINGS_DIM` (3072).
+Validated at start-up by `api/src/config/env.validation.ts`. The process refuses to start and names every missing or malformed key.
 
-Optional: `OPENAI_BASE_URL` (defaults to `https://api.openai.com/v1`), `QDRANT_COLLECTION_NAME`, `QDRANT_SCORE_THRESHOLD`, `QDRANT_SEARCH_LIMIT`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS`.
+Required: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `OPENAI_API_KEY` (used by `createChatModel()`'s `ChatOpenAI` and by `QdrantService.embed()`), `OPENAI_EMBEDDINGS_MODEL` (`text-embedding-3-large`), `OPENAI_EMBEDDINGS_DIM` (3072), `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION_NAME`, `QDRANT_SCORE_THRESHOLD`, `QDRANT_SEARCH_LIMIT`.
+
+Optional: `DIRECT_URL` (Supabase session pooler — needed by the Prisma CLI and `scripts/populate-pois.ts`, but not read by the running API), `SUPABASE_SERVICE_ROLE_KEY` (account deletion; without it `DELETE /auth/account` answers 500 and deletes nothing), `OPENAI_BASE_URL` (defaults to `https://api.openai.com/v1`), `OPENAI_CHAT_MODEL`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `OLLAMA_BASE_URL`, `CORS_ORIGINS`, `LOG_LEVEL` (pino level, default `info`), `TRUST_PROXY_HOPS` (1), `API_DOCS_ENABLED` (unset: on except in production), `PORT` (3005), `NODE_ENV`, `DB_POOL_MAX` (10), `DB_CONNECT_TIMEOUT_MS` (5000), `DB_QUERY_TIMEOUT_MS` (15000).
+
+A variable not declared in the schema is not loaded from `api/.env`; declare new ones there. Never add `sslmode`/`ssl`/other TLS query parameters to either connection URL — they are stripped before the URL reaches node-postgres, and TLS is always verified against the pinned Supabase root CA.
 
 **`DATABASE_URL` vs `DIRECT_URL`** — runtime code uses `DATABASE_URL` (transaction pooler, port 6543) for efficient connection pooling across serverless cold starts. Prisma CLI commands (`migrate`, `db execute`) must use `DIRECT_URL` (session pooler, port 5432) because the transaction pooler hangs Prisma migrations indefinitely. See the "Database migrations" section below for the override pattern.
 
@@ -175,7 +179,7 @@ On a local (non-Supabase) Postgres where the user has CREATE DATABASE privileges
 ## Conventions
 
 - Angular: standalone components (don't set `standalone: true`, it's the default), `inject()` not constructor injection, `input()`/`output()` not decorators, native control flow (`@if`, `@for`, `@switch`), `ChangeDetectionStrategy.OnPush` on every component
-- DTOs: `Create<Entity>Dto`, `Update<Entity>Dto`, `<Entity>ResponseDto` pattern, Zod-based via nestjs-zod
+- DTOs: `Create<Entity>Dto`, `Update<Entity>Dto`, `<Entity>ResponseDto` pattern — Zod schemas, with Nest 12's native Standard Schema validation (`@Body({schema})`/`@Query({schema})`/`@Param({schema})`) and serialization (`@ResponseSchema`); no `nestjs-zod`
 - API routes: all under `/api/v1`, protected by default, opt-out with `@Public()`
 - Frontend npm: use `--legacy-peer-deps` flag
 
@@ -196,4 +200,4 @@ Pipeline: `kb/{region-slug}/{CATEGORY}/.comuni/{comune-slug}.md` (produced by `k
 
 ## Deployment
 
-Vercel via GitHub Actions. Pushing to `main` deploys both API and frontend. The API uses `serverless.ts` as entry point (singleton Express app cached across invocations).
+Vercel via GitHub Actions. Pushing to `main` deploys both API and frontend. Vercel's NestJS framework preset runs `api/src/main.ts` as one function.
