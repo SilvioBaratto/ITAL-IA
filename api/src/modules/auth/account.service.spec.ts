@@ -10,7 +10,6 @@ const USER_ID = 'user-1';
 function buildService(options: {
   adminClient: SupabaseAdminClient | null;
   deleteAllForUser?: jest.Mock;
-  deleteUser?: jest.Mock;
 }): { service: AccountService; audit: { record: jest.Mock } } {
   const savedItems = {
     deleteAllForUser: options.deleteAllForUser ?? jest.fn().mockResolvedValue(0),
@@ -45,7 +44,6 @@ describe('AccountService.deleteAccount', () => {
     const { service, audit } = buildService({
       adminClient: adminClientWith(deleteUser),
       deleteAllForUser,
-      deleteUser,
     });
     const order: string[] = [];
     deleteAllForUser.mockImplementation(async () => {
@@ -85,7 +83,6 @@ describe('AccountService.deleteAccount', () => {
     const { service, audit } = buildService({
       adminClient: adminClientWith(deleteUser),
       deleteAllForUser,
-      deleteUser,
     });
 
     const outcome = service.deleteAccount(USER_ID).catch((error: unknown) => error);
@@ -106,7 +103,6 @@ describe('AccountService.deleteAccount', () => {
     const { service, audit } = buildService({
       adminClient: adminClientWith(deleteUser),
       deleteAllForUser,
-      deleteUser,
     });
 
     await expect(service.deleteAccount(USER_ID)).rejects.toThrow(ACCOUNT_DELETION_FAILED_MESSAGE);
@@ -124,7 +120,6 @@ describe('AccountService.deleteAccount', () => {
     const { service, audit } = buildService({
       adminClient: adminClientWith(deleteUser),
       deleteAllForUser,
-      deleteUser,
     });
 
     const error = (await service

@@ -30,7 +30,7 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   `@Query({ schema })` / `@Param({ schema })` behind a global `APP_PIPE`)
   and serialization (`@ResponseSchema` behind a global `APP_INTERCEPTOR`).
   A malformed path/query/body parameter now returns `"message": "Validation
-  failed"` with a structured `issues` array (one `{ path, message }` entry
+failed"` with a structured `issues` array (one `{ path, message }` entry
   per failing field) instead of the removed library's own error shape —
   any client that parsed the old `ZodValidationPipe` error body needs
   updating.
@@ -48,7 +48,7 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   `req: { id, method, path }` in place of the top-level `requestId` field,
   and the access line is pino-http's `request completed` with
   `res.statusCode` and `responseTime` instead of the `METHOD path status -
-  Nms` text. Log searches and alerts that match the old fields need
+Nms` text. Log searches and alerts that match the old fields need
   updating.
 - Removed the unprefixed `GET /` welcome route and the `GET /health`
   route. Use `GET /api/v1/health`, which also checks the database and
@@ -74,15 +74,15 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   `email` is `null` instead of `""` when the account has no usable
   address. The frontend does not call this endpoint.
 - A protected request answers `503 Authentication service temporarily
-  unavailable` instead of 401 when Supabase Auth gives no verdict on the
+unavailable` instead of 401 when Supabase Auth gives no verdict on the
   token: a network failure, no answer within 5 seconds, a 5xx or 429
   answer, or an answer without a user. Only a token Supabase rejects (a
   4xx other than 429) is still a 401.
 - New 401 texts: a missing or non-bearer `Authorization` header answers
   `Authentication required` (was `Missing or invalid authorization
-  header`); a token Supabase rejects answers `Invalid or expired
-  credentials` (was `Invalid or expired token` or `Authentication
-  failed`). The frontend reads only the status.
+header`); a token Supabase rejects answers `Invalid or expired
+credentials` (was `Invalid or expired token` or `Authentication
+failed`). The frontend reads only the status.
 
 ### Added
 
@@ -99,8 +99,7 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   (8s each) and retry once on a transient failure (a timeout, a network
   error, a 5xx, or a 429) instead of a hung or flaky upstream call hanging
   the whole chat request indefinitely.
-- Optional `DB_POOL_MAX` (default 10), `DB_CONNECT_TIMEOUT_MS` (default
-  5000) and `DB_QUERY_TIMEOUT_MS` (default 15000) set the database pool
+- Optional `DB_POOL_MAX` (default 10), `DB_CONNECT_TIMEOUT_MS` (default 5000) and `DB_QUERY_TIMEOUT_MS` (default 15000) set the database pool
   size and client-side timeouts. Idle pool connection failures are now
   logged as a warning carrying only the error code.
 - Optional `TRUST_PROXY_HOPS` (0-10, default 1): the number of reverse
@@ -166,7 +165,7 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   status code (a validation failure said `Error`, and a 413 said
   `Internal Server Error`); `path` no longer includes the query string;
   a request for an unknown route under `/api/v1` answers `Route not
-  found` instead of repeating the URL.
+found` instead of repeating the URL.
 - An inbound `X-Request-Id` is reused only when it is 1-64 letters,
   digits, underscores or hyphens; anything else, including the dots and
   lengths up to 128 accepted before, is replaced with a generated UUID.
@@ -183,7 +182,7 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   and `AccountController`. Routes and the `@Public()`/`@CurrentUser()`
   decorators are unchanged for callers.
 - `@CurrentUser()` returns the whole identity (`AuthenticatedUser |
-  undefined`); the unused property-name argument is gone.
+undefined`); the unused property-name argument is gone.
 - Each Supabase Auth call (token check and account deletion) is bounded
   at 5 seconds, so a stalled Supabase can no longer hold every protected
   request open until the platform's own timeout.
@@ -221,7 +220,7 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   from that update rather than sent through unvalidated.
 - Account deletion now removes a user's saved items before deleting their
   Supabase account, not after. Previously, a failure deleting saved items
-  that happened *after* the Supabase account was already gone left the
+  that happened _after_ the Supabase account was already gone left the
   user locked out with no way to retry and orphaned data behind; now that
   failure leaves the account intact so the user can retry.
 - Updated dependencies to clear 25 high/critical `npm audit` findings
@@ -249,7 +248,7 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
 ### Security
 
 - CI now runs ESLint, a Prettier format check, and `npm audit
-  --omit=dev --audit-level=high` on every push to `main`/`development`
+--omit=dev --audit-level=high` on every push to `main`/`development`
   and every pull request, alongside the existing build and test steps
   (now run with coverage enforcement). The `lint` script's glob was also
   fixed — it pointed at a `test/` directory that doesn't exist in this
@@ -270,16 +269,19 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   more leniently than this check does.
 
 - A request body that is not valid JSON answers `400 Malformed JSON
-  request body` instead of the parser's message, which quoted part of the
+request body` instead of the parser's message, which quoted part of the
   body.
 - Request log lines carry only the request's id, method and path: no
   headers, query string or client address. `Authorization`, `Cookie` and
   `Set-Cookie` are redacted from anything else that logs headers.
 - The access log's `path` field no longer carries a scheme, host or
   credentials from an absolute-form request target (`GET
-  http://user:pass@host/...`, which a proxy can send); a target the URL
+http://user:pass@host/...`, which a proxy can send); a target the URL
   parser rejects outright now logs as a fixed placeholder instead of
   whatever was salvageable from it.
 - The guard rejects a bearer token longer than 8,192 characters, or one
-  containing whitespace, with 401 before calling Supabase, and never
-  picks one of several `Authorization` values.
+  containing whitespace, with 401 before calling Supabase. It also types
+  a repeated `Authorization` header as invalid rather than guessing
+  which value to use, though in this deployment Node's own HTTP parser
+  already keeps only the first such header before the guard ever sees
+  the request.
