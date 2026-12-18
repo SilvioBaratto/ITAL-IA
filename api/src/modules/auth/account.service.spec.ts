@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { AuditLogger } from '../../common/audit/audit-logger';
-import { PrismaService } from '../../prisma/prisma.service';
+import type { SavedItemsRepository } from '../saved-items/saved-items.repository';
 import { ACCOUNT_AUDIT_ACTIONS, ACCOUNT_DELETION_FAILED_MESSAGE } from './account.constants';
 import { AccountService } from './account.service';
 import type { SupabaseAdminClient } from './supabase-admin-client.provider';
@@ -9,14 +9,18 @@ const USER_ID = 'user-1';
 
 function buildService(options: {
   adminClient: SupabaseAdminClient | null;
-  deleteMany?: jest.Mock;
+  deleteAllForUser?: jest.Mock;
   deleteUser?: jest.Mock;
 }): { service: AccountService; audit: { record: jest.Mock } } {
-  const prisma = {
-    savedItem: { deleteMany: options.deleteMany ?? jest.fn().mockResolvedValue({ count: 0 }) },
-  } as unknown as PrismaService;
+  const savedItems = {
+    deleteAllForUser: options.deleteAllForUser ?? jest.fn().mockResolvedValue(0),
+  } as unknown as SavedItemsRepository;
   const audit = { record: jest.fn() };
-  const service = new AccountService(prisma, options.adminClient, audit as unknown as AuditLogger);
+  const service = new AccountService(
+    savedItems,
+    options.adminClient,
+    audit as unknown as AuditLogger,
+  );
   return { service, audit };
 }
 
@@ -36,17 +40,17 @@ describe('AccountService.deleteAccount', () => {
   });
 
   it('when every step succeeds, then saved items are deleted before the Supabase user and both actions are recorded in order', async () => {
-    const deleteMany = jest.fn().mockResolvedValue({ count: 2 });
+    const deleteAllForUser = jest.fn().mockResolvedValue(2);
     const deleteUser = jest.fn().mockResolvedValue({ error: null });
     const { service, audit } = buildService({
       adminClient: adminClientWith(deleteUser),
-      deleteMany,
+      deleteAllForUser,
       deleteUser,
     });
     const order: string[] = [];
-    deleteMany.mockImplementation(async () => {
+    deleteAllForUser.mockImplementation(async () => {
       order.push('purge');
-      return { count: 2 };
+      return 2;
     });
     deleteUser.mockImplementation(async () => {
       order.push('delete-user');
@@ -56,7 +60,7 @@ describe('AccountService.deleteAccount', () => {
     await service.deleteAccount(USER_ID);
 
     expect(order).toEqual(['purge', 'delete-user']);
-    expect(deleteMany).toHaveBeenCalledWith({ where: { userId: USER_ID } });
+    expect(deleteAllForUser).toHaveBeenCalledWith(USER_ID);
     expect(deleteUser).toHaveBeenCalledWith(USER_ID);
     expect(audit.record.mock.calls).toEqual([
       [ACCOUNT_AUDIT_ACTIONS.purgeSavedItems, USER_ID, USER_ID],
@@ -76,11 +80,11 @@ describe('AccountService.deleteAccount', () => {
 
   it('when purging saved items rejects, then the Supabase user is never deleted and the cause is preserved', async () => {
     const cause = new Error('database unavailable');
-    const deleteMany = jest.fn().mockRejectedValue(cause);
+    const deleteAllForUser = jest.fn().mockRejectedValue(cause);
     const deleteUser = jest.fn();
     const { service, audit } = buildService({
       adminClient: adminClientWith(deleteUser),
-      deleteMany,
+      deleteAllForUser,
       deleteUser,
     });
 
@@ -96,12 +100,12 @@ describe('AccountService.deleteAccount', () => {
   });
 
   it('when Supabase answers deleteUser with an error, then the purge was recorded but the account deletion was not', async () => {
-    const deleteMany = jest.fn().mockResolvedValue({ count: 1 });
+    const deleteAllForUser = jest.fn().mockResolvedValue(1);
     const supabaseError = new Error('not found');
     const deleteUser = jest.fn().mockResolvedValue({ error: supabaseError });
     const { service, audit } = buildService({
       adminClient: adminClientWith(deleteUser),
-      deleteMany,
+      deleteAllForUser,
       deleteUser,
     });
 
@@ -114,12 +118,12 @@ describe('AccountService.deleteAccount', () => {
   });
 
   it('when deleteUser throws, then the same failure and audit behaviour apply as for a returned error', async () => {
-    const deleteMany = jest.fn().mockResolvedValue({ count: 1 });
+    const deleteAllForUser = jest.fn().mockResolvedValue(1);
     const thrown = new Error('network failure');
     const deleteUser = jest.fn().mockRejectedValue(thrown);
     const { service, audit } = buildService({
       adminClient: adminClientWith(deleteUser),
-      deleteMany,
+      deleteAllForUser,
       deleteUser,
     });
 

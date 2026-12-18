@@ -1,6 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AuditLogger } from '../../common/audit/audit-logger';
-import { PrismaService } from '../../prisma/prisma.service';
+import {
+  SAVED_ITEMS_REPOSITORY,
+  type SavedItemsRepository,
+} from '../saved-items/saved-items.repository';
 import { ACCOUNT_AUDIT_ACTIONS, ACCOUNT_DELETION_FAILED_MESSAGE } from './account.constants';
 import { SUPABASE_ADMIN_CLIENT, type SupabaseAdminClient } from './supabase-admin-client.provider';
 
@@ -27,7 +30,7 @@ export class AccountService {
   private readonly logger = new Logger(AccountService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    @Inject(SAVED_ITEMS_REPOSITORY) private readonly savedItems: SavedItemsRepository,
     @Inject(SUPABASE_ADMIN_CLIENT) private readonly adminClient: SupabaseAdminClient | null,
     private readonly audit: AuditLogger,
   ) {}
@@ -58,7 +61,7 @@ export class AccountService {
 
   private async purgeSavedItems(userId: string): Promise<void> {
     try {
-      await this.prisma.savedItem.deleteMany({ where: { userId } });
+      await this.savedItems.deleteAllForUser(userId);
     } catch (error) {
       this.logger.error(
         { err: error },
