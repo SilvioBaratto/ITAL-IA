@@ -1,161 +1,213 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { Logger, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { createClient } from '@supabase/supabase-js';
-import { AuthService } from './auth.service';
-import { PrismaService } from '../../prisma/prisma.service';
+import { Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+  AuthUnknownError,
+  type AuthError,
+  type User,
+  type UserResponse,
+} from '@supabase/supabase-js';
+import {
+  AUTH_PROVIDER_UNAVAILABLE_MESSAGE,
+  INVALID_CREDENTIALS_MESSAGE,
+} from '../../common/auth/auth-messages';
+import { AuthService, SUPABASE_ANONYMOUS_ROLE, SUPABASE_DEFAULT_ROLE } from './auth.service';
 
-jest.mock('@supabase/supabase-js', () => ({
-  createClient: jest.fn(),
-}));
+const ACCESS_TOKEN = 'opaque.jwt.value';
+const NETWORK_FAILURE_STATUS = 0;
 
-const mockCreateClient = createClient as jest.Mock;
+function buildUser(overrides: Partial<User> = {}): User {
+  return {
+    id: '8f0f4b0e-6c5d-4d57-9a64-0f6e0f3f0a11',
+    aud: 'authenticated',
+    app_metadata: {},
+    user_metadata: {},
+    created_at: '2026-01-01T00:00:00Z',
+    email: 'ada@example.com',
+    role: 'authenticated',
+    ...overrides,
+  };
+}
 
-const mockPrisma = {
-  savedItem: {
-    deleteMany: jest.fn(),
-  },
-};
+function userFound(user: User): UserResponse {
+  return { data: { user }, error: null };
+}
 
-const configValues: Record<string, string> = {
-  SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_PUBLISHABLE_KEY: 'public-key',
-  SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
-};
+function userRejected(error: AuthError): UserResponse {
+  return { data: { user: null }, error };
+}
 
-const mockConfigService = {
-  getOrThrow: jest.fn((key: string) => configValues[key]),
-};
+async function rejection(attempt: Promise<unknown>): Promise<unknown> {
+  try {
+    await attempt;
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected the promise to reject');
+}
 
-describe('AuthService', () => {
-  let service: AuthService;
-  let publicClient: { auth: { getUser: jest.Mock } };
-  let adminClient: { auth: { admin: { deleteUser: jest.Mock } } };
-  let logSpy: jest.SpyInstance;
-  let warnSpy: jest.SpyInstance;
-  let errorSpy: jest.SpyInstance;
+/** Validates src/modules/auth/auth.service.ts AuthService (Supabase access token verification). */
+describe('AuthService.verify', () => {
+  const getUser = jest.fn<Promise<UserResponse>, [string?]>();
+  const service = new AuthService({ auth: { getUser } });
+  let errorLog: jest.SpyInstance;
 
-  beforeEach(async () => {
-    jest.clearAllMocks();
-    publicClient = { auth: { getUser: jest.fn() } };
-    adminClient = { auth: { admin: { deleteUser: jest.fn() } } };
-    // The service builds the public client eagerly (constructor) and the admin
-    // client lazily (first deleteAccount call); tell createClient() which one
-    // to hand back by the key it was called with, same as the real SDK would
-    // route by credential.
-    mockCreateClient.mockImplementation((_url: string, key: string) =>
-      key === configValues.SUPABASE_SERVICE_ROLE_KEY ? adminClient : publicClient,
-    );
+  beforeAll(() => {
+    Logger.overrideLogger(false);
+  });
 
-    logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-    warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        AuthService,
-        { provide: ConfigService, useValue: mockConfigService },
-        { provide: PrismaService, useValue: mockPrisma },
-      ],
-    }).compile();
-
-    service = module.get<AuthService>(AuthService);
+  beforeEach(() => {
+    getUser.mockReset();
+    errorLog = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    logSpy.mockRestore();
-    warnSpy.mockRestore();
-    errorSpy.mockRestore();
+    jest.restoreAllMocks();
   });
 
-  describe('getUser', () => {
-    it('returns id, email and role when Supabase confirms the token', async () => {
-      publicClient.auth.getUser.mockResolvedValue({
-        data: { user: { id: 'u1', email: 'a@b.com', role: 'authenticated' } },
-        error: null,
+  describe('accepted tokens', () => {
+    it('when Supabase returns a user, then the identity carries id, email and role', async () => {
+      const user = buildUser();
+      getUser.mockResolvedValue(userFound(user));
+
+      await expect(service.verify(ACCESS_TOKEN)).resolves.toEqual({
+        id: user.id,
+        email: 'ada@example.com',
+        roles: ['authenticated'],
       });
-
-      const result = await service.getUser('token');
-
-      expect(result).toEqual({ id: 'u1', email: 'a@b.com', role: 'authenticated' });
-      expect(publicClient.auth.getUser).toHaveBeenCalledWith('token');
+      expect(getUser).toHaveBeenCalledWith(ACCESS_TOKEN);
     });
 
-    it('defaults a missing email to an empty string and a missing role to "authenticated"', async () => {
-      publicClient.auth.getUser.mockResolvedValue({
-        data: { user: { id: 'u1', email: null, role: null } },
-        error: null,
-      });
+    it('when the user has no email, as for phone sign-ins, then email is undefined', async () => {
+      getUser.mockResolvedValue(userFound(buildUser({ email: undefined, phone: '+15550100' })));
 
-      const result = await service.getUser('token');
+      const identity = await service.verify(ACCESS_TOKEN);
 
-      expect(result).toEqual({ id: 'u1', email: '', role: 'authenticated' });
+      expect(identity.email).toBeUndefined();
+      expect(identity.id).toEqual(expect.any(String));
     });
 
-    it('throws a generic UnauthorizedException when Supabase reports an error, without leaking its message', async () => {
-      publicClient.auth.getUser.mockResolvedValue({
-        data: { user: null },
-        error: { message: 'jwt malformed: internal supabase diagnostic detail' },
-      });
+    it('when Supabase reports an empty email, then email is undefined', async () => {
+      getUser.mockResolvedValue(userFound(buildUser({ email: '' })));
 
-      await expect(service.getUser('bad-token')).rejects.toThrow(UnauthorizedException);
-      await expect(service.getUser('bad-token')).rejects.toThrow('Invalid or expired token');
+      await expect(service.verify(ACCESS_TOKEN)).resolves.toMatchObject({ email: undefined });
     });
 
-    it('throws UnauthorizedException when Supabase returns no error but also no user', async () => {
-      publicClient.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
+    it.each([
+      ['first!last@example.com', 'first!last@example.com'],
+      ['dev@localhost', 'dev@localhost'],
+      ['müller@bücher.de', undefined],
+    ])('when the email is %j, then the identity email is %j', async (email, expected) => {
+      getUser.mockResolvedValue(userFound(buildUser({ email })));
 
-      await expect(service.getUser('token')).rejects.toThrow(UnauthorizedException);
+      const identity = await service.verify(ACCESS_TOKEN);
+
+      expect(identity.email).toBe(expected);
+    });
+
+    it('when the user has no role, then the default Supabase role is used', async () => {
+      getUser.mockResolvedValue(userFound(buildUser({ role: undefined })));
+
+      await expect(service.verify(ACCESS_TOKEN)).resolves.toMatchObject({
+        roles: [SUPABASE_DEFAULT_ROLE],
+      });
+    });
+
+    it('when the user has a custom role, then it is exposed as the only role', async () => {
+      getUser.mockResolvedValue(userFound(buildUser({ role: 'editor' })));
+
+      await expect(service.verify(ACCESS_TOKEN)).resolves.toMatchObject({ roles: ['editor'] });
+    });
+
+    it('when the user signed in anonymously, then the anonymous role replaces authenticated', async () => {
+      getUser.mockResolvedValue(
+        userFound(buildUser({ email: undefined, is_anonymous: true, role: 'authenticated' })),
+      );
+
+      await expect(service.verify(ACCESS_TOKEN)).resolves.toMatchObject({
+        roles: [SUPABASE_ANONYMOUS_ROLE],
+      });
     });
   });
 
-  describe('deleteAccount', () => {
-    const userId = 'user-1';
+  describe('rejected tokens', () => {
+    it.each([
+      ['401 bad_jwt', new AuthApiError('invalid JWT: provider-specific detail', 401, 'bad_jwt')],
+      ['403 bad_jwt', new AuthApiError('invalid JWT', 403, 'bad_jwt')],
+      [
+        '404 user_not_found',
+        new AuthApiError('User from sub claim does not exist', 404, 'user_not_found'),
+      ],
+      ['a signed-out session', new AuthSessionMissingError()],
+    ])('when Supabase answers %s, then the response is the generic 401', async (_label, error) => {
+      getUser.mockResolvedValue(userRejected(error));
 
-    it('deletes saved items before deleting the Supabase user', async () => {
-      const callOrder: string[] = [];
-      mockPrisma.savedItem.deleteMany.mockImplementation(() => {
-        callOrder.push('savedItems');
-        return Promise.resolve({ count: 0 });
-      });
-      adminClient.auth.admin.deleteUser.mockImplementation(() => {
-        callOrder.push('supabaseUser');
-        return Promise.resolve({ error: null });
-      });
+      const outcome = await rejection(service.verify(ACCESS_TOKEN));
 
-      await service.deleteAccount(userId);
+      expect(outcome).toBeInstanceOf(UnauthorizedException);
+      expect(outcome).toHaveProperty('message', INVALID_CREDENTIALS_MESSAGE);
+      expect(errorLog).not.toHaveBeenCalled();
+    });
+  });
 
-      expect(callOrder).toEqual(['savedItems', 'supabaseUser']);
-      expect(mockPrisma.savedItem.deleteMany).toHaveBeenCalledWith({ where: { userId } });
-      expect(adminClient.auth.admin.deleteUser).toHaveBeenCalledWith(userId);
+  describe('answers that are no verdict on the token', () => {
+    it.each([
+      ['a network failure', new AuthRetryableFetchError('fetch failed', NETWORK_FAILURE_STATUS)],
+      [
+        'a 429 over_request_rate_limit',
+        new AuthApiError('rate limited', 429, 'over_request_rate_limit'),
+      ],
+      ['a 500', new AuthApiError('upstream failure', 500, undefined)],
+      ['a 502', new AuthApiError('bad gateway', 502, undefined)],
+      ['a 503', new AuthRetryableFetchError('unavailable', 503)],
+      [
+        'an unparseable body',
+        new AuthUnknownError('Unexpected token < in JSON', new SyntaxError()),
+      ],
+    ])(
+      'when Supabase answers with %s, then the response is 503 carrying the cause',
+      async (_label, error) => {
+        getUser.mockResolvedValue(userRejected(error));
+
+        const outcome = await rejection(service.verify(ACCESS_TOKEN));
+
+        expect(outcome).toBeInstanceOf(ServiceUnavailableException);
+        expect(outcome).not.toBeInstanceOf(UnauthorizedException);
+        expect(outcome).toHaveProperty('message', AUTH_PROVIDER_UNAVAILABLE_MESSAGE);
+        expect(outcome).toHaveProperty('cause', error);
+      },
+    );
+
+    it.each([
+      ['no user', { data: { user: null }, error: null }],
+      ['a user without an id', { data: { user: {} }, error: null }],
+    ])('when Supabase answers 200 with %s, then the response is 503', async (_label, answer) => {
+      getUser.mockResolvedValue(answer as unknown as UserResponse);
+
+      const outcome = await rejection(service.verify(ACCESS_TOKEN));
+
+      expect(outcome).toBeInstanceOf(ServiceUnavailableException);
+      expect(outcome).toHaveProperty('cause', expect.any(Error));
     });
 
-    it('leaves the Supabase user intact when saved-items deletion fails, so the user can retry', async () => {
-      mockPrisma.savedItem.deleteMany.mockRejectedValue(new Error('connection reset'));
+    it('when the Supabase client throws, then the response is 503 carrying what was thrown', async () => {
+      const failure = new TypeError('unexpected client failure');
+      getUser.mockRejectedValue(failure);
 
-      await expect(service.deleteAccount(userId)).rejects.toThrow('Failed to delete account');
+      const outcome = await rejection(service.verify(ACCESS_TOKEN));
 
-      expect(adminClient.auth.admin.deleteUser).not.toHaveBeenCalled();
-      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(userId));
+      expect(outcome).toBeInstanceOf(ServiceUnavailableException);
+      expect(outcome).toHaveProperty('message', AUTH_PROVIDER_UNAVAILABLE_MESSAGE);
+      expect(outcome).toHaveProperty('cause', failure);
     });
 
-    it('surfaces a failure when the Supabase user deletion fails after saved items are already gone', async () => {
-      mockPrisma.savedItem.deleteMany.mockResolvedValue({ count: 2 });
-      adminClient.auth.admin.deleteUser.mockResolvedValue({
-        error: { message: 'service unavailable' },
-      });
+    it('when Supabase is unavailable, then the verifier itself writes no error log', async () => {
+      getUser.mockResolvedValue(userRejected(new AuthApiError('upstream failure', 500, undefined)));
 
-      await expect(service.deleteAccount(userId)).rejects.toThrow('Failed to delete account');
-      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(userId));
-    });
+      await rejection(service.verify(ACCESS_TOKEN));
 
-    it('logs an audit line naming the user once both steps succeed', async () => {
-      mockPrisma.savedItem.deleteMany.mockResolvedValue({ count: 1 });
-      adminClient.auth.admin.deleteUser.mockResolvedValue({ error: null });
-
-      await service.deleteAccount(userId);
-
-      expect(logSpy).toHaveBeenCalledWith(expect.stringContaining(userId));
+      expect(errorLog).not.toHaveBeenCalled();
     });
   });
 });

@@ -27,7 +27,7 @@ import {
   type CheckSavedItemQueryDto,
 } from './dto/saved-item.dto';
 
-/** Express request as seen after `SupabaseAuthGuard` has attached the caller's identity. */
+/** Express request as seen after `AccessTokenGuard` has attached the caller's identity. */
 interface AuthenticatedRequest {
   user: { id: string };
 }

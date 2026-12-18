@@ -3,6 +3,8 @@ import { NotFoundException } from '@nestjs/common';
 import { SavedItemsService } from './saved-items.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PoiService } from '../poi/poi.service';
+import { AuditLogger } from '../../common/audit/audit-logger';
+import { SAVED_ITEM_AUDIT_ACTIONS } from './saved-item.constants';
 
 const mockPrisma = {
   savedItem: {
@@ -19,6 +21,10 @@ const mockPoiService = {
   findByNameAndRegion: jest.fn().mockResolvedValue(null),
 };
 
+const mockAudit = {
+  record: jest.fn(),
+};
+
 describe('SavedItemsService', () => {
   let service: SavedItemsService;
 
@@ -28,6 +34,7 @@ describe('SavedItemsService', () => {
         SavedItemsService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: PoiService, useValue: mockPoiService },
+        { provide: AuditLogger, useValue: mockAudit },
       ],
     }).compile();
 
@@ -115,6 +122,23 @@ describe('SavedItemsService', () => {
           }),
         }),
       );
+    });
+
+    it('should record saved-item.upsert exactly once with the item id and the user id', async () => {
+      mockPrisma.savedItem.upsert.mockResolvedValue({ id: 'abc', userId, ...dto });
+
+      await service.upsert(userId, dto);
+
+      expect(mockAudit.record).toHaveBeenCalledTimes(1);
+      expect(mockAudit.record).toHaveBeenCalledWith(SAVED_ITEM_AUDIT_ACTIONS.upsert, 'abc', userId);
+    });
+
+    it('should record nothing when the upsert query rejects', async () => {
+      mockPrisma.savedItem.upsert.mockRejectedValue(new Error('database unavailable'));
+
+      await expect(service.upsert(userId, dto)).rejects.toThrow('database unavailable');
+
+      expect(mockAudit.record).not.toHaveBeenCalled();
     });
   });
 
@@ -217,11 +241,23 @@ describe('SavedItemsService', () => {
       });
     });
 
+    it('should record saved-item.delete exactly once with the item id and the user id', async () => {
+      const item = { id: 'abc', userId };
+      mockPrisma.savedItem.findFirst.mockResolvedValue(item);
+      mockPrisma.savedItem.delete.mockResolvedValue(item);
+
+      await service.delete('abc', userId);
+
+      expect(mockAudit.record).toHaveBeenCalledTimes(1);
+      expect(mockAudit.record).toHaveBeenCalledWith(SAVED_ITEM_AUDIT_ACTIONS.delete, 'abc', userId);
+    });
+
     it('should throw NotFoundException if item not found or not owned', async () => {
       mockPrisma.savedItem.findFirst.mockResolvedValue(null);
 
       await expect(service.delete('abc', userId)).rejects.toThrow(NotFoundException);
       expect(mockPrisma.savedItem.delete).not.toHaveBeenCalled();
+      expect(mockAudit.record).not.toHaveBeenCalled();
     });
   });
 

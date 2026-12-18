@@ -39,8 +39,10 @@ const scoreThresholdTextSchema = z.string().refine(
  * parse them through an untyped `ConfigService` and must keep seeing the same string they did
  * before this schema existed.
  *
- * `SUPABASE_SERVICE_ROLE_KEY` is optional because only account deletion reads it, lazily, long
- * after start-up.
+ * `SUPABASE_SERVICE_ROLE_KEY` is optional because only account deletion uses it; without it the
+ * admin client is not built and `DELETE /auth/account` refuses before deleting anything. The
+ * template leaves this key out on purpose because it bypasses Row Level Security; this API needs
+ * it for `auth.admin.deleteUser`.
  *
  * `SUPABASE_URL` must use `https` when `NODE_ENV` is `production`, because every auth check sends
  * the caller's access token and the publishable key to it over the network.

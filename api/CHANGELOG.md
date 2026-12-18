@@ -68,6 +68,21 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   `OPENAI_EMBEDDINGS_DIM`, `QDRANT_URL`, `QDRANT_API_KEY`,
   `QDRANT_COLLECTION_NAME`, `QDRANT_SCORE_THRESHOLD`,
   `QDRANT_SEARCH_LIMIT`.
+- `GET /api/v1/auth/me` answers `{ id, email, roles }`. `roles` is an
+  array (today always one entry: `authenticated`, or `anonymous` for an
+  anonymous Supabase sign-in) that replaces the `role` string, and
+  `email` is `null` instead of `""` when the account has no usable
+  address. The frontend does not call this endpoint.
+- A protected request answers `503 Authentication service temporarily
+  unavailable` instead of 401 when Supabase Auth gives no verdict on the
+  token: a network failure, no answer within 5 seconds, a 5xx or 429
+  answer, or an answer without a user. Only a token Supabase rejects (a
+  4xx other than 429) is still a 401.
+- New 401 texts: a missing or non-bearer `Authorization` header answers
+  `Authentication required` (was `Missing or invalid authorization
+  header`); a token Supabase rejects answers `Invalid or expired
+  credentials` (was `Invalid or expired token` or `Authentication
+  failed`). The frontend reads only the status.
 
 ### Added
 
@@ -96,6 +111,19 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
 - Error responses carry `requestId`, the same value as the `X-Request-Id`
   header, and browser clients can now read `X-Request-Id` (CORS exposes
   it).
+- Audit trail. `AuditLogger` (`src/common/audit/`) writes one structured
+  line (`event: "audit.action"`, `action`, `resourceId`, `actorId`, plus
+  the request id) after each saved-item upsert (`saved-item.upsert`) and
+  delete (`saved-item.delete`), and during account deletion after the
+  saved items are removed (`account.purge-saved-items`) and after the
+  Supabase account is removed (`account.delete`). It is written at a
+  fixed `info` level that `LOG_LEVEL` cannot silence. Ids are opaque
+  user and record ids, never an email.
+- The OpenAPI document describes the bodies of `GET /auth/me` and
+  `DELETE /auth/account`, and the response serializer validates both
+  like every other endpoint.
+- A start-up warning when `SUPABASE_SERVICE_ROLE_KEY` is not set, since
+  account deletion then refuses every request.
 
 ### Changed
 
@@ -148,6 +176,22 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
 - A start-up failure now logs one fatal line with the error, closes the
   database pool and exits with code 1, at the latest 10 s later if
   closing hangs.
+- Authentication follows the template's port/adapter layout. The global
+  `AccessTokenGuard` (`src/common/auth/`) replaces `SupabaseAuthGuard`
+  and checks tokens through the `ACCESS_TOKEN_VERIFIER` port, which
+  `AuthService` implements. Account deletion moved to `AccountService`
+  and `AccountController`. Routes and the `@Public()`/`@CurrentUser()`
+  decorators are unchanged for callers.
+- `@CurrentUser()` returns the whole identity (`AuthenticatedUser |
+  undefined`); the unused property-name argument is gone.
+- Each Supabase Auth call (token check and account deletion) is bounded
+  at 5 seconds, so a stalled Supabase can no longer hold every protected
+  request open until the platform's own timeout.
+- Both server-side Supabase clients run without a stored session, a
+  token-refresh timer or URL session detection.
+- A rejected request writes one warn line (status, method, path, request
+  id) instead of two; Supabase's reason for rejecting a token is logged
+  at debug only.
 
 ### Removed
 
@@ -194,6 +238,13 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   against the proxy's own address, so all clients behind it shared one
   100-requests-per-minute budget. It now counts the client address the
   proxy forwards (`TRUST_PROXY_HOPS`).
+- `DELETE /auth/account` without `SUPABASE_SERVICE_ROLE_KEY` deleted the
+  caller's saved items and then failed on every attempt without ever
+  deleting the account, and the log did not say why. It now answers 500
+  before deleting anything and logs that the key is missing.
+- An error thrown (rather than returned) by Supabase's admin
+  `deleteUser` is now logged with its cause; before, it surfaced only as
+  a bare 500.
 
 ### Security
 
@@ -229,3 +280,6 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   http://user:pass@host/...`, which a proxy can send); a target the URL
   parser rejects outright now logs as a fixed placeholder instead of
   whatever was salvageable from it.
+- The guard rejects a bearer token longer than 8,192 characters, or one
+  containing whitespace, with 401 before calling Supabase, and never
+  picks one of several `Authorization` values.
