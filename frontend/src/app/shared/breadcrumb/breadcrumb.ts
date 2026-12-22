@@ -3,49 +3,43 @@ import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { icons } from '../icons';
 
+/** One step of the path to a page; a step without a `route` is not a link. */
 export interface BreadcrumbItem {
   label: string;
   route?: string;
 }
 
+/** The path to the current page, its last step, with long names cut short to fit one line. */
 @Component({
   selector: 'app-breadcrumb',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, LucideDynamicIcon],
   template: `
-    <nav aria-label="Breadcrumb" class="overflow-x-auto" tabindex="0">
-      <ol class="flex items-center gap-1 whitespace-nowrap text-xs text-text-tertiary min-w-0">
+    <nav aria-label="Percorso">
+      <ol role="list">
         @for (crumb of crumbs(); track crumb.label; let last = $last) {
-          <li class="flex items-center gap-1 min-w-0">
-            @if (!last) {
+          <li>
+            @if (last) {
+              <span class="crumb-text is-current" aria-current="page">{{ crumb.label }}</span>
+            } @else {
               @if (crumb.route) {
-                <a
-                  [routerLink]="crumb.route"
-                  class="hover:text-text-secondary transition-colors motion-reduce:transition-none truncate"
-                >
-                  {{ crumb.label }}
+                <a [routerLink]="crumb.route">
+                  <span class="crumb-text">{{ crumb.label }}</span>
                 </a>
               } @else {
-                <span class="truncate">{{ crumb.label }}</span>
+                <span class="crumb-text">{{ crumb.label }}</span>
               }
-              <svg
-                [lucideIcon]="icons.chevronRight"
-                class="w-3 h-3 shrink-0"
-                strokeWidth="2"
-                aria-hidden="true"
-              ></svg>
-            } @else {
-              <span aria-current="page" class="text-text-secondary font-medium truncate">
-                {{ crumb.label }}
-              </span>
+              <svg [lucideIcon]="icons.chevronRight" strokeWidth="2" aria-hidden="true"></svg>
             }
           </li>
         }
       </ol>
     </nav>
   `,
+  styleUrl: './breadcrumb.scss',
 })
 export class BreadcrumbComponent {
   protected readonly icons = icons;
+  /** The steps from the first page to the current one. */
   readonly crumbs = input.required<BreadcrumbItem[]>();
 }

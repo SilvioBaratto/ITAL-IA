@@ -1,10 +1,13 @@
+import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import { Component, ChangeDetectionStrategy, input, computed, signal } from '@angular/core';
+import { MatCard } from '@angular/material/card';
 import { RouterLink } from '@angular/router';
-import { Region, RegionGroup } from '../../models/region.model';
 import { LucideDynamicIcon } from '@lucide/angular';
+import { Region, RegionGroup } from '../../models/region.model';
 import { icons } from '../icons';
 import { getRegionImageUrl } from '../utils/region-images';
 
+/** Figures a card can show about its region. */
 export interface RegionCardStats {
   poiCount?: number;
 }
@@ -16,137 +19,86 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
   isole: 'Isole',
 };
 
-const GROUP_GRADIENTS: Record<RegionGroup, string> = {
-  nord: 'bg-gradient-to-br from-accent/5 to-surface-raised',
-  centro: 'bg-gradient-to-br from-primary/5 to-surface-raised',
-  sud: 'bg-gradient-to-br from-gold/5 to-surface-raised',
-  isole: 'bg-gradient-to-br from-accent/10 to-surface-raised',
-};
-
+/**
+ * A region as a photo card. It links to the region's page only when the region has content;
+ * otherwise it is marked as coming soon. A card without a photo to show is tinted instead.
+ */
 @Component({
   selector: 'app-region-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, LucideDynamicIcon],
+  imports: [NgOptimizedImage, NgTemplateOutlet, RouterLink, MatCard, LucideDynamicIcon],
   template: `
     @if (region().hasKB) {
       <a
+        class="region-link"
         [routerLink]="['/italiapedia', region().id]"
-        class="relative overflow-hidden flex flex-col justify-between w-44 h-52 md:w-48 md:h-56 rounded-2xl border border-border/60 p-4
-               transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-primary
-               motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-        [class]="imageError() ? gradientClass() : ''"
-        [attr.aria-label]="
-          region().name +
-          (stats().poiCount !== undefined ? ' — ' + stats().poiCount + ' luoghi' : '')
-        "
+        [attr.aria-label]="linkName()"
       >
-        @if (!imageError() && imageUrl()) {
-          <img
-            [src]="imageUrl()"
-            [alt]="region().name"
-            loading="lazy"
-            (error)="onImageError()"
-            class="absolute inset-0 w-full h-full object-cover rounded-2xl"
-          />
-          <div
-            class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-2xl"
-          ></div>
-        }
-
-        <div class="relative z-10 flex items-start justify-between gap-2">
-          <svg
-            [lucideIcon]="icons.mapPin"
-            class="w-5 h-5 shrink-0 mt-0.5"
-            [class]="imageError() ? 'text-primary' : 'text-white'"
-            strokeWidth="1"
-            aria-hidden="true"
-          ></svg>
-        </div>
-
-        <div class="relative z-10 flex flex-col gap-1 min-w-0">
-          <span
-            class="font-display font-semibold leading-snug line-clamp-2 break-words"
-            [class]="imageError() ? 'text-text' : 'text-white'"
-          >
-            {{ region().name }}
-          </span>
-          <span class="text-xs" [class]="imageError() ? 'text-text-tertiary' : 'text-white/70'">
-            {{ groupLabel() }}
-          </span>
-          @if (stats().poiCount !== undefined) {
-            <span
-              class="text-xs mt-1"
-              [class]="imageError() ? 'text-text-secondary' : 'text-white/80'"
-            >
-              {{ stats().poiCount }} luoghi
-            </span>
-          }
-        </div>
+        <mat-card
+          appearance="outlined"
+          class="region-card"
+          [class.is-fallback]="!hasPhoto()"
+          [attr.data-group]="region().group"
+        >
+          <ng-container [ngTemplateOutlet]="face" />
+        </mat-card>
       </a>
     } @else {
-      <div
-        class="relative overflow-hidden flex flex-col justify-between w-44 h-52 md:w-48 md:h-56 rounded-2xl border border-border/60 p-4
-               opacity-60"
-        [class]="imageError() ? gradientClass() : ''"
+      <mat-card
+        appearance="outlined"
+        class="region-card is-coming-soon"
         role="group"
-        [attr.aria-label]="region().name + ' — In arrivo'"
         aria-disabled="true"
         tabindex="-1"
+        [attr.aria-label]="region().name + ' — In arrivo'"
+        [class.is-fallback]="!hasPhoto()"
+        [attr.data-group]="region().group"
       >
-        @if (!imageError() && imageUrl()) {
-          <img
-            [src]="imageUrl()"
-            [alt]="region().name"
-            loading="lazy"
-            (error)="onImageError()"
-            class="absolute inset-0 w-full h-full object-cover rounded-2xl opacity-40"
-          />
-          <div
-            class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-2xl"
-          ></div>
-        }
-
-        <div class="relative z-10 flex items-start justify-between gap-2">
-          <svg
-            [lucideIcon]="icons.mapPin"
-            class="w-5 h-5 shrink-0 mt-0.5"
-            [class]="imageError() ? 'text-text-tertiary' : 'text-white/60'"
-            strokeWidth="1"
-            aria-hidden="true"
-          ></svg>
-          <span
-            class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-surface-inset text-text-tertiary whitespace-nowrap"
-          >
-            In arrivo
-          </span>
-        </div>
-
-        <div class="relative z-10 flex flex-col gap-1 min-w-0">
-          <span
-            class="font-display font-semibold leading-snug line-clamp-2 break-words"
-            [class]="imageError() ? 'text-text' : 'text-white'"
-          >
-            {{ region().name }}
-          </span>
-          <span class="text-xs" [class]="imageError() ? 'text-text-tertiary' : 'text-white/70'">
-            {{ groupLabel() }}
-          </span>
-        </div>
-      </div>
+        <ng-container [ngTemplateOutlet]="face" />
+      </mat-card>
     }
+
+    <ng-template #face>
+      @if (hasPhoto()) {
+        <img [ngSrc]="imageUrl()" [alt]="region().name" fill (error)="showWithoutPhoto()" />
+        <div class="region-scrim"></div>
+      }
+      <div class="region-top">
+        <svg [lucideIcon]="icons.mapPin" strokeWidth="1" aria-hidden="true"></svg>
+        @if (!region().hasKB) {
+          <span class="region-soon">In arrivo</span>
+        }
+      </div>
+      <div class="region-text">
+        <span class="region-name">{{ region().name }}</span>
+        <span class="region-group">{{ groupLabel() }}</span>
+        @if (region().hasKB && stats().poiCount !== undefined) {
+          <span class="region-count">{{ stats().poiCount }} luoghi</span>
+        }
+      </div>
+    </ng-template>
   `,
+  styleUrl: './region-card.scss',
 })
 export class RegionCardComponent {
   protected readonly icons = icons;
+  /** The region shown; `hasKB` decides whether the card is a link. */
   readonly region = input.required<Region>();
+  /** Figures to add to the card and to the name of its link. */
   readonly stats = input<RegionCardStats>({});
 
-  readonly gradientClass = computed(() => GROUP_GRADIENTS[this.region().group]);
-  readonly groupLabel = computed(() => GROUP_LABELS[this.region().group]);
-  readonly imageUrl = computed(() => getRegionImageUrl(this.region().id));
-  readonly imageError = signal(false);
+  protected readonly groupLabel = computed(() => GROUP_LABELS[this.region().group]);
+  protected readonly imageUrl = computed(() => getRegionImageUrl(this.region().id));
+  protected readonly linkName = computed(() => {
+    const { name } = this.region();
+    const { poiCount } = this.stats();
+    return poiCount === undefined ? name : `${name} — ${poiCount} luoghi`;
+  });
 
-  onImageError(): void {
-    this.imageError.set(true);
+  private readonly photoFailed = signal(false);
+  protected readonly hasPhoto = computed(() => !this.photoFailed() && this.imageUrl() !== '');
+
+  protected showWithoutPhoto(): void {
+    this.photoFailed.set(true);
   }
 }

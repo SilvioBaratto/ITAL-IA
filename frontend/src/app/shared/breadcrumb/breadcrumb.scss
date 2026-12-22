@@ -1,0 +1,73 @@
+$target-size: 48px;
+$chevron-size: 0.75rem;
+$gap: 4px;
+$link-inset: 4px;
+// How far a link's target reaches above and below its line of text.
+$target-bleed: calc((#{$target-size} - var(--mat-sys-label-medium-line-height)) / 2);
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// The padding keeps the links' targets inside the scrolling box, which would otherwise clip them;
+// the margin takes it back from the layout.
+nav {
+  overflow-x: auto;
+  margin: calc(-1 * #{$target-bleed}) (-$link-inset);
+  padding: $target-bleed $link-inset;
+}
+
+ol,
+li {
+  display: flex;
+  align-items: center;
+  gap: $gap;
+  min-width: 0;
+}
+
+ol {
+  padding: 0;
+  list-style: none;
+  color: var(--app-text-subtle);
+  font: var(--mat-sys-label-medium);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+a {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: $target-size;
+  margin: calc(-1 * #{$target-bleed}) (-$link-inset);
+  padding-inline: $link-inset;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  // Inside the link, whose target already fills the scrolling box from top to bottom.
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.crumb-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.is-current {
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 500;
+}
+
+svg {
+  flex: none;
+  width: $chevron-size;
+  height: $chevron-size;
+}
