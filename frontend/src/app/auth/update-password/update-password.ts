@@ -1,32 +1,60 @@
 import { Component, signal, inject, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
+import { MatButton } from '@angular/material/button';
+import { MatCard } from '@angular/material/card';
+import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../services/auth.service';
 import { LucideDynamicIcon } from '@lucide/angular';
+import { AuthService } from '../../services/auth.service';
 import { icons } from '../../shared/icons';
+import { BUTTON_SPINNER_DIAMETER } from '../../shared/utils/button-spinner';
+
+const MINIMUM_PASSWORD_LENGTH = 6;
+// Long enough to read the confirmation before the screen changes.
+const REDIRECT_DELAY_MS = 2000;
 
 @Component({
   selector: 'app-update-password',
-  imports: [ReactiveFormsModule, RouterLink, LucideDynamicIcon],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    LucideDynamicIcon,
+    MatButton,
+    MatCard,
+    MatError,
+    MatFormField,
+    MatInput,
+    MatLabel,
+    MatProgressSpinner,
+  ],
   templateUrl: './update-password.html',
-  styleUrl: './update-password.css',
+  styleUrl: './update-password.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/** Sets a new password for a user who is signed in or arrived from a recovery link. */
 export class UpdatePasswordComponent {
   protected readonly icons = icons;
+  protected readonly minimumPasswordLength = MINIMUM_PASSWORD_LENGTH;
+  protected readonly spinnerDiameter = BUTTON_SPINNER_DIAMETER;
   private readonly authService = inject(AuthService);
+  private readonly announcer = inject(LiveAnnouncer);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
   form = this.fb.nonNullable.group({
-    password: ['', [Validators.required, Validators.minLength(6)]],
+    password: ['', [Validators.required, Validators.minLength(MINIMUM_PASSWORD_LENGTH)]],
     confirmPassword: ['', Validators.required],
   });
 
   isLoading = signal(false);
   errorMessage = signal('');
-  updated = signal(false);
+  /** Set once the password is changed; it replaces the form. */
+  confirmation = signal('');
   noRecoverySession = signal(false);
 
   constructor() {
@@ -35,28 +63,43 @@ export class UpdatePasswordComponent {
         this.noRecoverySession.set(true);
       }
     });
+
+    // A mismatch is shown on the confirmation field, but correcting either field resolves it.
+    this.form.controls.password.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.form.controls.confirmPassword.updateValueAndValidity());
   }
 
+  /**
+   * Changes the password, confirms it and then leaves for the home page. A mismatch is shown on the
+   * confirmation field and a refusal above the button. Does nothing while the form is invalid or a
+   * request is already running.
+   */
   async onSubmit(): Promise<void> {
     if (this.isLoading() || this.form.invalid) return;
 
     const { password, confirmPassword } = this.form.getRawValue();
+    this.errorMessage.set('');
 
     if (password !== confirmPassword) {
-      this.errorMessage.set('Passwords do not match.');
+      this.form.controls.confirmPassword.setErrors({ mismatch: true });
       return;
     }
 
     this.isLoading.set(true);
-    this.errorMessage.set('');
 
     const result = await this.authService.updatePassword(password);
 
     this.isLoading.set(false);
 
     if (result.success) {
-      this.updated.set(true);
-      const timer = setTimeout(() => this.router.navigate(['/'], { replaceUrl: true }), 2000);
+      this.confirmation.set(result.message);
+      // The form that held focus is gone, so nothing else would read the outcome out.
+      this.announcer.announce(result.message);
+      const timer = setTimeout(
+        () => this.router.navigate(['/'], { replaceUrl: true }),
+        REDIRECT_DELAY_MS,
+      );
       this.destroyRef.onDestroy(() => clearTimeout(timer));
     } else {
       this.errorMessage.set(result.message);

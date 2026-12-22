@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { loginViaApi, SUPABASE_STORAGE_KEY } from './helpers/auth';
+import { mockBackend } from './support/mock-backend';
 
 // ---------------------------------------------------------------------------
 // Test 17: Signup Flow
@@ -11,29 +12,70 @@ test.describe('Signup flow', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Sign-in screen
+// ---------------------------------------------------------------------------
+test.describe('Sign-in screen', () => {
+  test('greets in Italian and offers Google sign-in', async ({ page }) => {
+    await mockBackend(page, { signedIn: false });
+    await page.goto('/login');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Bentornato' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Accedi con Google' })).toBeVisible();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Test 18: Forgot Password Flow
 // ---------------------------------------------------------------------------
 test.describe('Forgot password flow', () => {
   test('renders form, submits email, and shows confirmation message', async ({ page }) => {
-    // Mock the Supabase recover endpoint to avoid real emails and rate limits
+    await mockBackend(page, { signedIn: false });
+    // Held back so that the busy button can be inspected before the answer arrives.
+    let releaseAnswer!: () => void;
+    const answerReleased = new Promise<void>((resolve) => (releaseAnswer = resolve));
     await page.route(/\/auth\/v1\/recover/, async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      await answerReleased;
+      await route.fallback();
     });
 
     await page.goto('/auth/forgot-password');
 
-    await expect(page.locator('h1', { hasText: 'Reset password' })).toBeVisible();
-    await expect(page.getByLabel('Email')).toBeVisible();
-    await expect(page.getByRole('button', { name: /send reset link/i })).toBeVisible();
-
-    await page.getByLabel('Email').fill('test@example.com');
-    await page.getByRole('button', { name: /send reset link/i }).click();
-
-    // Success state — form replaces with confirmation message
     await expect(
-      page.getByText('Check your email for a reset link.'),
-    ).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByRole('button', { name: /send reset link/i })).not.toBeVisible();
+      page.getByRole('heading', { level: 1, name: 'Reimposta la password' }),
+    ).toBeVisible();
+
+    const email = page.getByLabel('Email');
+    await email.fill('nome');
+    await email.blur();
+    await expect(page.getByText('Indirizzo email non valido')).toBeVisible();
+
+    await email.fill('test@example.com');
+    await page.getByRole('button', { name: 'Invia il link' }).click();
+    await expect(page.getByRole('button', { name: 'Invio in corso…' })).toBeDisabled();
+
+    releaseAnswer();
+    await expect(
+      page
+        .getByRole('main')
+        .getByText('Controlla la posta: ti abbiamo inviato un link per reimpostare la password'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Invia il link' })).toBeHidden();
+    await expect(page.getByRole('link', { name: "Torna all'accesso" })).toBeVisible();
+  });
+
+  test('shows a Supabase refusal in Italian', async ({ page }) => {
+    await mockBackend(page, { signedIn: false });
+    await page.route(/\/auth\/v1\/recover/, (route) =>
+      route.fulfill({ status: 429, json: { msg: 'email rate limit exceeded' } }),
+    );
+
+    await page.goto('/auth/forgot-password');
+    await page.getByLabel('Email').fill('test@example.com');
+    await page.getByRole('button', { name: 'Invia il link' }).click();
+
+    await expect(page.getByRole('alert')).toHaveText(
+      'Troppi tentativi. Riprova tra qualche minuto',
+    );
   });
 
   test('guestGuard redirects authenticated user to home', async ({ page }) => {
@@ -52,65 +94,41 @@ test.describe('Forgot password flow', () => {
 // ---------------------------------------------------------------------------
 test.describe('Update password flow', () => {
   test('shows form when user is authenticated', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
-
-    await loginViaApi(page);
+    await mockBackend(page);
     await page.goto('/auth/update-password');
 
-    // Authenticated users can use the form — condition is !isPasswordRecovery() && !isAuthenticated()
-    await expect(page.locator('h1', { hasText: 'Update password' })).toBeVisible();
-    await expect(page.getByLabel('New password')).toBeVisible();
-    await expect(page.getByLabel('Confirm password')).toBeVisible();
-    await expect(page.getByRole('button', { name: /update password/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nuova password' })).toBeVisible();
+    await expect(page.getByLabel('Nuova password')).toBeVisible();
+    await expect(page.getByLabel('Conferma password')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Aggiorna la password' })).toBeVisible();
   });
 
-  test('shows error when passwords do not match', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
-
-    await loginViaApi(page);
+  test('mismatched passwords say so in Italian', async ({ page }) => {
+    await mockBackend(page);
     await page.goto('/auth/update-password');
 
-    await page.getByLabel('New password').fill('Password123!');
-    await page.getByLabel('Confirm password').fill('DifferentPassword!');
-    await page.getByRole('button', { name: /update password/i }).click();
+    await page.getByLabel('Nuova password').fill('Password123!');
+    await page.getByLabel('Conferma password').fill('DifferentPassword!');
+    await page.getByRole('button', { name: 'Aggiorna la password' }).click();
 
-    await expect(page.getByText('Passwords do not match.')).toBeVisible();
+    await expect(page.getByText('Le password non coincidono')).toBeVisible();
+
+    // Correcting either field has to clear the error, not only the confirmation
+    await page.getByLabel('Nuova password').fill('DifferentPassword!');
+    await expect(page.getByText('Le password non coincidono')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Aggiorna la password' })).toBeEnabled();
   });
 
   test('shows success message and redirects to home after update', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
-
-    await loginViaApi(page);
-
-    // Mock the Supabase updateUser endpoint — avoids actually changing the password
-    await page.route(/\/auth\/v1\/user$/, async (route) => {
-      if (route.request().method() === 'PUT') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ id: 'mock-user-id', email }),
-        });
-      } else {
-        await route.continue();
-      }
-    });
-
+    await mockBackend(page);
     await page.goto('/auth/update-password');
 
-    const newPassword = `TestPass${Date.now()}!`;
-    await page.getByLabel('New password').fill(newPassword);
-    await page.getByLabel('Confirm password').fill(newPassword);
-    await page.getByRole('button', { name: /update password/i }).click();
+    await page.getByLabel('Nuova password').fill('Password123!');
+    await page.getByLabel('Conferma password').fill('Password123!');
+    await page.getByRole('button', { name: 'Aggiorna la password' }).click();
 
-    await expect(page.getByText('Password updated successfully.')).toBeVisible({ timeout: 5_000 });
-    // Component auto-redirects to / after 2 s
-    await page.waitForURL('/', { timeout: 5_000 });
+    await expect(page.getByRole('main').getByText('Password aggiornata')).toBeVisible();
+    await page.waitForURL('/');
   });
 });
 
@@ -119,16 +137,11 @@ test.describe('Update password flow', () => {
 // ---------------------------------------------------------------------------
 test.describe('Update password without recovery session', () => {
   test('shows no-session error when visiting directly without auth', async ({ page }) => {
-    // Navigate first to establish the origin, then clear any leftover session and reload
+    await mockBackend(page, { signedIn: false });
     await page.goto('/auth/update-password');
-    await page.evaluate((key: string) => localStorage.removeItem(key), SUPABASE_STORAGE_KEY);
-    await page.reload();
 
-    await expect(
-      page.getByText('No password recovery session found.'),
-    ).toBeVisible({ timeout: 5_000 });
-    // Link to reset-password page is present
-    await expect(page.getByRole('link', { name: /reset password/i })).toBeVisible();
+    await expect(page.getByText('Nessuna sessione di recupero trovata')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Reimposta la password' })).toBeVisible();
   });
 });
 
@@ -158,7 +171,7 @@ test.describe('Logout and re-login flow', () => {
 
     // Login page renders
     await expect(page.getByText('ITAL-IA').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /sign in with google/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Accedi con Google' })).toBeVisible();
 
     // Re-login via API — verifies the session flow works end-to-end after logout
     await loginViaApi(page);

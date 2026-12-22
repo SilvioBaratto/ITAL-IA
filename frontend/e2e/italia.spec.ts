@@ -23,7 +23,7 @@ test.describe('Login page', () => {
     await page.goto('/login');
 
     await expect(page.getByText('ITAL-IA').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /sign in with google/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Accedi con Google' })).toBeVisible();
 
     await page.screenshot({ path: `e2e-screenshots/login-${test.info().project.name}.png` });
   });

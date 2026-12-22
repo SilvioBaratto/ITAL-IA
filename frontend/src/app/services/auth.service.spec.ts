@@ -125,40 +125,64 @@ describe('AuthService', () => {
 
   // ── login ─────────────────────────────────────────────────────────────────
 
-  it('login returns { success: true } on success', async () => {
+  it('login reports success in Italian', async () => {
     const { service, authSpy } = setup();
     authSpy.signInWithPassword.mockReturnValue(Promise.resolve({ error: null }));
     const result = await service.login('a@b.com', 'pass');
-    expect(result.success).toBe(true);
+    expect(result).toEqual({ success: true, message: 'Accesso eseguito' });
   });
 
-  it('login returns { success: false, message } on error', async () => {
+  it('login reports a Supabase error in Italian', async () => {
     const { service, authSpy } = setup();
     authSpy.signInWithPassword.mockReturnValue(
-      Promise.resolve({ error: { message: 'Invalid credentials' } }),
+      Promise.resolve({ error: { message: 'Invalid login credentials' } }),
     );
     const result = await service.login('a@b.com', 'wrong');
-    expect(result.success).toBe(false);
-    expect(result.message).toBe('Invalid credentials');
+    expect(result).toEqual({ success: false, message: 'Email o password non corretti' });
   });
 
   // ── signup ────────────────────────────────────────────────────────────────
 
-  it('signup returns { success: true } on success', async () => {
+  it('signup reports success in Italian', async () => {
     const { service, authSpy } = setup();
     authSpy.signUp.mockReturnValue(Promise.resolve({ error: null }));
     const result = await service.signup('a@b.com', 'pass');
-    expect(result.success).toBe(true);
+    expect(result).toEqual({
+      success: true,
+      message: 'Controlla la posta per confermare il tuo account',
+    });
   });
 
-  it('signup returns { success: false, message } on error', async () => {
+  it('signup reports a Supabase error in Italian', async () => {
     const { service, authSpy } = setup();
     authSpy.signUp.mockReturnValue(
-      Promise.resolve({ error: { message: 'Email taken' } }),
+      Promise.resolve({ error: { message: 'User already registered' } }),
     );
     const result = await service.signup('a@b.com', 'pass');
-    expect(result.success).toBe(false);
-    expect(result.message).toBe('Email taken');
+    expect(result).toEqual({ success: false, message: 'Qualcosa è andato storto. Riprova' });
+  });
+
+  // ── forgotPassword ────────────────────────────────────────────────────────
+
+  it('forgotPassword reports the sent link in Italian', async () => {
+    const { service } = setup();
+    const result = await service.forgotPassword('a@b.com');
+    expect(result).toEqual({
+      success: true,
+      message: 'Controlla la posta: ti abbiamo inviato un link per reimpostare la password',
+    });
+  });
+
+  it('forgotPassword reports a Supabase error in Italian', async () => {
+    const { service, authSpy } = setup();
+    authSpy.resetPasswordForEmail.mockReturnValue(
+      Promise.resolve({ error: { message: 'Email rate limit exceeded' } }),
+    );
+    const result = await service.forgotPassword('a@b.com');
+    expect(result).toEqual({
+      success: false,
+      message: 'Troppi tentativi. Riprova tra qualche minuto',
+    });
   });
 
   // ── logout ────────────────────────────────────────────────────────────────
@@ -204,17 +228,19 @@ describe('AuthService', () => {
 
     authSpy.updateUser.mockReturnValue(Promise.resolve({ error: null }));
     const result = await service.updatePassword('newpass123');
-    expect(result.success).toBe(true);
+    expect(result).toEqual({ success: true, message: 'Password aggiornata' });
     expect(service.isPasswordRecovery()).toBe(false);
   });
 
-  it('updatePassword returns { success: false } on error', async () => {
+  it('updatePassword reports a Supabase error in Italian', async () => {
     const { service, authSpy } = setup();
     authSpy.updateUser.mockReturnValue(
-      Promise.resolve({ error: { message: 'Too weak' } }),
+      Promise.resolve({ error: { message: 'Password should be at least 6 characters.' } }),
     );
     const result = await service.updatePassword('123');
-    expect(result.success).toBe(false);
-    expect(result.message).toBe('Too weak');
+    expect(result).toEqual({
+      success: false,
+      message: 'La password deve avere almeno 6 caratteri',
+    });
   });
 });
