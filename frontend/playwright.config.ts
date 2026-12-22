@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Another checkout of this app may already be serving on the default port.
+const port = process.env['E2E_PORT'] || '4200';
+const appUrl = `http://localhost:${port}`;
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -9,9 +13,9 @@ export default defineConfig({
   reporter: 'html',
   timeout: 60_000,
   globalSetup: './e2e/global-setup.ts',
-  webServer: { command: 'npm start', url: 'http://localhost:4200', reuseExistingServer: true },
+  webServer: { command: `npm start -- --port ${port}`, url: appUrl, reuseExistingServer: true },
   use: {
-    baseURL: 'http://localhost:4200',
+    baseURL: appUrl,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },

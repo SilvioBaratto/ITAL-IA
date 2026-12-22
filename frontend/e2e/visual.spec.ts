@@ -2,9 +2,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mockBackend } from './support/mock-backend';
 import { CHAT_ANSWER, FAKE_USER, POIS, SAVED_ITEMS } from './support/mock-data';
 
-const SHOTS_DIR = `e2e-screenshots/${process.env['SHOTS_SET'] ?? 'baseline'}`;
+const SHOTS_SET = process.env['SHOTS_SET'];
 const WIDTHS = [390, 700, 1024, 1440];
-const HEIGHT = 844;
+const MIN_HEIGHT = 844;
+const MAX_HEIGHT = 6000;
+// A sheet sized in dvh grows with the viewport, so one pass does not absorb all it hides.
+const MAX_GROWTH_PASSES = 8;
 const THEMES = ['light', 'dark'] as const;
 const REGION_PATH = '/italiapedia/friuli-venezia-giulia';
 
@@ -39,7 +42,33 @@ async function settle(page: Page): Promise<void> {
         });
       }),
     );
+    // Under reduced motion a resized `dvh` layout keeps its old height until the next frame.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
+}
+
+// How much the most overflowing vertical scroll container still hides.
+function hiddenHeight(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    Math.max(
+      0,
+      ...Array.from(document.querySelectorAll('*'))
+        .filter((element) => /auto|scroll/.test(getComputedStyle(element).overflowY))
+        .map((element) => element.scrollHeight - element.clientHeight),
+    ),
+  );
+}
+
+// `fullPage` follows the document only, and this app scrolls inside its own containers.
+async function growViewportToContent(page: Page, width: number): Promise<void> {
+  let height = MIN_HEIGHT;
+  for (let pass = 0; pass < MAX_GROWTH_PASSES && height < MAX_HEIGHT; pass++) {
+    const hidden = await hiddenHeight(page);
+    if (hidden === 0) return;
+    height = Math.min(height + hidden, MAX_HEIGHT);
+    await page.setViewportSize({ width, height });
+    await settle(page);
+  }
 }
 
 // The first button in the log is a suggested prompt, so seeing it means they have loaded.
@@ -50,11 +79,7 @@ async function askAQuestion(page: Page): Promise<void> {
   await suggestedPrompts(page);
   await composer(page).fill('Quali vini bianchi mi consigli?');
   await composer(page).press('Enter');
-  const log = page.getByRole('log');
-  await expect(log.getByText(CHAT_ANSWER.sources[0].title)).toBeVisible();
-  // The app scrolls down while the answer's image is still loading, so where it stops varies.
-  await settle(page);
-  await log.evaluate((element) => element.lastElementChild?.scrollIntoView({ block: 'end' }));
+  await expect(page.getByRole('log').getByText(CHAT_ANSWER.sources[0].title)).toBeVisible();
 }
 
 // The one step that depends on how a saved place is presented.
@@ -136,6 +161,7 @@ test('signed-in shell renders with the fake backend', async ({ page }) => {
 });
 
 test.describe('reference screenshots', () => {
+  test.skip(!SHOTS_SET, 'Set SHOTS_SET to take them, so that a plain run keeps the baseline');
   test.skip(({ isMobile }) => isMobile, 'Widths are set here: one project is enough');
 
   for (const screen of SCREENS) {
@@ -147,13 +173,14 @@ test.describe('reference screenshots', () => {
           await makeRandomRepeatable(page);
           // An entry animation leaves text rasterised slightly differently from run to run.
           await page.emulateMedia({ reducedMotion: 'reduce' });
-          await page.setViewportSize({ width, height: HEIGHT });
+          await page.setViewportSize({ width, height: MIN_HEIGHT });
           await page.goto(screen.path);
           await screen.reach(page);
           await expect(page).toHaveURL(screen.path);
           await settle(page);
+          await growViewportToContent(page, width);
           await page.screenshot({
-            path: `${SHOTS_DIR}/${shot}.png`,
+            path: `e2e-screenshots/${SHOTS_SET}/${shot}.png`,
             fullPage: true,
             animations: 'disabled',
           });
