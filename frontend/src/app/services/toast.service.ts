@@ -1,47 +1,40 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
-export interface Toast {
-  id: string;
-  message: string;
-  undoAction?: () => void;
-  timerId?: ReturnType<typeof setTimeout>;
-}
+import { ToastData, ToastSnackbarComponent } from '../shared/toast/toast-snackbar';
 
+/** `timed` notices close by themselves; `until-closed` ones wait for the user. */
+export type ToastPersistence = 'timed' | 'until-closed';
+
+const TIMED_NOTICE_MS = 5000;
+/** The snack bar's value for "no time limit". */
+const NO_TIME_LIMIT = 0;
+
+/** The app's notices, one at a time, on Material's snack bar. */
 @Injectable({
   providedIn: 'root',
 })
 export class ToastService {
-  private readonly toastsSignal = signal<Toast[]>([]);
-  readonly toasts = this.toastsSignal.asReadonly();
+  private readonly snackBar = inject(MatSnackBar);
 
-  private static readonly MAX_TOASTS = 3;
-
-  show(message: string, undoAction?: () => void): void {
-    const id = crypto.randomUUID();
-    const timerId = setTimeout(() => this.dismiss(id), 5000);
-
-    this.toastsSignal.update((prev) => {
-      const next = [...prev, { id, message, undoAction, timerId }];
-      // Dismiss oldest if exceeding max
-      while (next.length > ToastService.MAX_TOASTS) {
-        const oldest = next.shift();
-        if (oldest?.timerId) clearTimeout(oldest.timerId);
-      }
-      return next;
+  /**
+   * Shows a notice, replacing the one on screen along with its undo.
+   *
+   * @param message - shown and announced to screen readers
+   * @param undoAction - offered as "Annulla" and run at most once
+   * @param persistence - `until-closed` suits an undo that is the only way back
+   */
+  show(message: string, undoAction?: () => void, persistence: ToastPersistence = 'timed'): void {
+    this.snackBar.openFromComponent<ToastSnackbarComponent, ToastData>(ToastSnackbarComponent, {
+      data: { message, undoAction },
+      duration: persistence === 'timed' ? TIMED_NOTICE_MS : NO_TIME_LIMIT,
+      announcementMessage: message,
+      panelClass: 'app-toast',
     });
   }
 
-  dismiss(id: string): void {
-    this.toastsSignal.update((prev) => {
-      const toast = prev.find((t) => t.id === id);
-      if (toast?.timerId) clearTimeout(toast.timerId);
-      return prev.filter((t) => t.id !== id);
-    });
-  }
-
-  undo(id: string): void {
-    const toast = this.toastsSignal().find((t) => t.id === id);
-    toast?.undoAction?.();
-    this.dismiss(id);
+  /** Closes the notice on screen, if there is one, without running its undo. */
+  dismiss(): void {
+    this.snackBar.dismiss();
   }
 }

@@ -273,9 +273,13 @@ export class SavedPageComponent {
 
     this.savedItemsService.unsave(item.name, item.region, item.category).subscribe();
 
-    this.toastService.show(`"${item.name}" rimosso dai salvati`, () => {
-      this.savedItemsService.save(request).subscribe();
-    });
+    this.toastService.show(
+      `"${item.name}" rimosso dai salvati`,
+      () => {
+        this.savedItemsService.save(request).subscribe();
+      },
+      'until-closed',
+    );
   }
 
   getCategoryLabel(category: SavedItemCategory): string {

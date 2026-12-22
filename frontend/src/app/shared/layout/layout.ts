@@ -5,7 +5,6 @@ import { Title } from '@angular/platform-browser';
 import { filter } from 'rxjs';
 import { SidebarComponent } from '../sidebar/sidebar';
 import { BottomTabBarComponent } from '../bottom-tab-bar/bottom-tab-bar';
-import { ToastComponent } from '../toast/toast';
 import { ThemeService } from '../../services/theme.service';
 import { AuthService } from '../../services/auth.service';
 import { LucideDynamicIcon } from '@lucide/angular';
@@ -15,7 +14,7 @@ import { MobileChatBridgeService } from '../../services/mobile-chat-bridge.servi
 
 @Component({
   selector: 'app-layout',
-  imports: [RouterOutlet, RouterLink, SidebarComponent, BottomTabBarComponent, ToastComponent, LucideDynamicIcon],
+  imports: [RouterOutlet, RouterLink, SidebarComponent, BottomTabBarComponent, LucideDynamicIcon],
   templateUrl: './layout.html',
   styleUrl: './layout.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

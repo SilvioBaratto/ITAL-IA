@@ -649,7 +649,7 @@ test.describe('Toast notification', () => {
     await bookmarkBtn.click();
 
     // Toast notification should appear
-    const toast = page.locator('app-toast [role="status"]');
+    const toast = page.locator('.app-toast');
     await expect(toast).toBeVisible({ timeout: 5_000 });
   });
 });

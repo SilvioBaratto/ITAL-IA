@@ -3,6 +3,7 @@
 @use 'sass:meta';
 @use '@angular/material' as mat;
 @use './styles/theme-colors' as palettes;
+@use './styles/breakpoints' as bp;
 
 // Cascade layers rank by first appearance, so the order has to be declared before any rule is
 // emitted. That is why the partials below are loaded with `load-css` instead of `@use`.
@@ -142,4 +143,14 @@ html {
 // `ThemeService` and the pre-paint script in `index.html` switch this class.
 html.dark {
   color-scheme: dark;
+}
+
+// The notice clears the phone's bottom navigation. Two classes, because Material's own margin on
+// the container would otherwise win by being loaded later.
+.mat-mdc-snack-bar-container.app-toast {
+  margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+
+  @include bp.up(medium) {
+    margin-bottom: 1.5rem;
+  }
 }
