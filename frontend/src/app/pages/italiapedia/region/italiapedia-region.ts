@@ -27,7 +27,8 @@ import { getCategoryBadgeConfig } from '../../../shared/utils/category-badge';
 import { PoiCategory, PointOfInterest } from '../../../models/poi.model';
 import { Comune } from '../../../models/comune.model';
 import { HorizontalScrollDirective } from '../../../shared/utils/horizontal-scroll.directive';
-import { LucideMapPin, LucideX } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../../../shared/icons';
 
 const ALL_FILTER = 'ALL' as const;
 type CategoryFilter = PoiCategory | typeof ALL_FILTER;
@@ -76,11 +77,11 @@ function haversineKm(
     ComuneComboboxComponent,
     OnVisibleDirective,
     HorizontalScrollDirective,
-    LucideMapPin,
-    LucideX,
+    LucideDynamicIcon,
   ],
 })
 export class ItaliapediaRegionComponent implements OnInit, OnDestroy {
+  protected readonly icons = icons;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly titleService = inject(Title);

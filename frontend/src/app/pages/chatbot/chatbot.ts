@@ -23,45 +23,19 @@ import { ChatMessage, RichContent, UserLocation } from '../../models/chat.model'
 import { SavedItemCategory } from '../../models/saved-item.model';
 import { MarkdownPipe } from '../../shared/pipes/markdown.pipe';
 import { ChatInputComponent } from '../../shared/chat-input/chat-input';
-import {
-  LucidePlus,
-  LucideTriangleAlert,
-  LucideCircleAlert,
-  LucideRotateCcw,
-  LucideBookmark,
-  LucideExternalLink,
-  LucideMapPin,
-  LucideFileText,
-  LucideSun,
-  LucideMoon,
-  LucideLocate,
-  LucideLoader,
-} from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../../shared/icons';
 
 @Component({
   selector: 'app-chatbot',
-  imports: [
-    MarkdownPipe,
-    ChatInputComponent,
-    LucidePlus,
-    LucideTriangleAlert,
-    LucideCircleAlert,
-    LucideRotateCcw,
-    LucideBookmark,
-    LucideExternalLink,
-    LucideMapPin,
-    LucideFileText,
-    LucideSun,
-    LucideMoon,
-    LucideLocate,
-    LucideLoader,
-  ],
+  imports: [MarkdownPipe, ChatInputComponent, LucideDynamicIcon],
   templateUrl: './chatbot.html',
   styleUrl: './chatbot.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'flex:1; display:flex; flex-direction:column; min-height:0' },
 })
 export class ChatbotComponent implements OnInit, OnDestroy {
+  protected readonly icons = icons;
   private readonly chatService = inject(ChatService);
   readonly geoService = inject(GeolocationService);
   private readonly regionService = inject(RegionService);

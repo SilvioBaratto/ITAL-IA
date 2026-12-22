@@ -1,7 +1,8 @@
 import { Component, ChangeDetectionStrategy, input, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Region, RegionGroup } from '../../models/region.model';
-import { LucideMapPin } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 import { getRegionImageUrl } from '../utils/region-images';
 
 export interface RegionCardStats {
@@ -25,7 +26,7 @@ const GROUP_GRADIENTS: Record<RegionGroup, string> = {
 @Component({
   selector: 'app-region-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, LucideMapPin],
+  imports: [RouterLink, LucideDynamicIcon],
   template: `
     @if (region().hasKB) {
       <a
@@ -54,7 +55,7 @@ const GROUP_GRADIENTS: Record<RegionGroup, string> = {
 
         <div class="relative z-10 flex items-start justify-between gap-2">
           <svg
-            lucideMapPin
+            [lucideIcon]="icons.mapPin"
             class="w-5 h-5 shrink-0 mt-0.5"
             [class]="imageError() ? 'text-primary' : 'text-white'"
             strokeWidth="1"
@@ -107,7 +108,7 @@ const GROUP_GRADIENTS: Record<RegionGroup, string> = {
 
         <div class="relative z-10 flex items-start justify-between gap-2">
           <svg
-            lucideMapPin
+            [lucideIcon]="icons.mapPin"
             class="w-5 h-5 shrink-0 mt-0.5"
             [class]="imageError() ? 'text-text-tertiary' : 'text-white/60'"
             strokeWidth="1"
@@ -136,6 +137,7 @@ const GROUP_GRADIENTS: Record<RegionGroup, string> = {
   `,
 })
 export class RegionCardComponent {
+  protected readonly icons = icons;
   readonly region = input.required<Region>();
   readonly stats = input<RegionCardStats>({});
 

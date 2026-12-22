@@ -6,7 +6,8 @@ import {
   viewChild,
   ElementRef,
 } from '@angular/core';
-import { LucideArrowUp } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 
 /**
  * Chat input — Gemini-style pill, identical on mobile and desktop (shared by
@@ -22,7 +23,7 @@ import { LucideArrowUp } from '@lucide/angular';
  */
 @Component({
   selector: 'app-chat-input',
-  imports: [LucideArrowUp],
+  imports: [LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -51,12 +52,13 @@ import { LucideArrowUp } from '@lucide/angular';
         [disabled]="isLoading() || !userInput().trim()"
         class="shrink-0 flex items-center justify-center w-9 h-9 rounded-full bg-primary hover:bg-primary-hover disabled:opacity-40 disabled:cursor-not-allowed text-white transition-colors"
       >
-        <svg lucideArrowUp class="w-5 h-5" strokeWidth="2" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.arrowUp" class="w-5 h-5" strokeWidth="2" aria-hidden="true"></svg>
       </button>
     </form>
   `,
 })
 export class ChatInputComponent {
+  protected readonly icons = icons;
   readonly userInput = input<string>('');
   readonly isLoading = input<boolean>(false);
 

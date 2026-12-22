@@ -13,7 +13,8 @@ import {
 } from '@angular/core';
 import { RegionService } from '../../services/region.service';
 import { Region, RegionGroup } from '../../models/region.model';
-import { LucideX, LucideCheck } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 
 interface RegionGroupDisplay {
   key: RegionGroup;
@@ -31,7 +32,7 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
 
 @Component({
   selector: 'app-region-bottom-sheet',
-  imports: [LucideX, LucideCheck],
+  imports: [LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'onEscape()',
@@ -74,7 +75,7 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
             class="flex items-center justify-center min-h-11 min-w-11 -mr-2 rounded-full text-text-secondary hover:text-text hover:bg-surface-inset transition-colors"
             aria-label="Close region selector"
           >
-            <svg lucideX class="w-5 h-5" aria-hidden="true"></svg>
+            <svg [lucideIcon]="icons.x" class="w-5 h-5" aria-hidden="true"></svg>
           </button>
         </div>
 
@@ -143,7 +144,7 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
                   }
                   @if (region.id === selectedRegion().id) {
                     <svg
-                      lucideCheck
+                      [lucideIcon]="icons.check"
                       class="w-4 h-4 text-primary shrink-0"
                       strokeWidth="2"
                       aria-hidden="true"
@@ -208,6 +209,7 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
   `,
 })
 export class RegionBottomSheetComponent {
+  protected readonly icons = icons;
   private readonly regionService = inject(RegionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly searchInputRef = viewChild<ElementRef<HTMLInputElement>>('searchInput');

@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideChevronRight } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 
 export interface BreadcrumbItem {
   label: string;
@@ -10,7 +11,7 @@ export interface BreadcrumbItem {
 @Component({
   selector: 'app-breadcrumb',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, LucideChevronRight],
+  imports: [RouterLink, LucideDynamicIcon],
   template: `
     <nav aria-label="Breadcrumb" class="overflow-x-auto" tabindex="0">
       <ol class="flex items-center gap-1 whitespace-nowrap text-xs text-text-tertiary min-w-0">
@@ -28,7 +29,7 @@ export interface BreadcrumbItem {
                 <span class="truncate">{{ crumb.label }}</span>
               }
               <svg
-                lucideChevronRight
+                [lucideIcon]="icons.chevronRight"
                 class="w-3 h-3 shrink-0"
                 strokeWidth="2"
                 aria-hidden="true"
@@ -45,5 +46,6 @@ export interface BreadcrumbItem {
   `,
 })
 export class BreadcrumbComponent {
+  protected readonly icons = icons;
   readonly crumbs = input.required<BreadcrumbItem[]>();
 }

@@ -12,7 +12,7 @@
       <!-- Text block -->
       <div class="flex flex-col gap-2">
         <div class="flex items-center gap-2">
-          <svg lucideMapPin class="w-5 h-5 text-primary shrink-0" strokeWidth="1" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.mapPin" class="w-5 h-5 text-primary shrink-0" strokeWidth="1" aria-hidden="true"></svg>
           <span class="text-xs font-semibold uppercase tracking-wider text-primary">
             In evidenza
           </span>
@@ -50,7 +50,7 @@
         <a [routerLink]="['/italiapedia', region.id]" class="inline-flex items-center gap-2 bg-primary text-white rounded-lg px-4 py-2 text-sm font-medium
                    hover:bg-primary-hover transition-colors focus-visible:outline-primary min-h-11">
           <span>Esplora {{ region.name }}</span>
-          <svg lucideArrowRight class="w-4 h-4 shrink-0" strokeWidth="2" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.arrowRight" class="w-4 h-4 shrink-0" strokeWidth="2" aria-hidden="true"></svg>
         </a>
       </div>
 

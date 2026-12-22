@@ -10,16 +10,18 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { SavedItemsService } from '../../services/saved-items.service';
-import { LucideLogOut } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../../shared/icons';
 import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-profile-page',
-  imports: [LucideLogOut],
+  imports: [LucideDynamicIcon],
   templateUrl: './profile.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfilePageComponent {
+  protected readonly icons = icons;
   private readonly authService = inject(AuthService);
   private readonly savedItemsService = inject(SavedItemsService);
   private readonly http = inject(HttpClient);

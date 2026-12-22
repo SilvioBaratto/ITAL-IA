@@ -15,26 +15,8 @@ import { RegionService } from '../../services/region.service';
 import { ToastService } from '../../services/toast.service';
 import { ThemeService } from '../../services/theme.service';
 import { SavedItem, SavedItemCategory, SaveItemRequest } from '../../models/saved-item.model';
-import {
-  LucideMapPin,
-  LucideTriangleAlert,
-  LucideRotateCcw,
-  LucideBookmark,
-  LucideMessageCircle,
-  LucideChevronRight,
-  LucideArrowDown,
-  LucideLoader,
-  LucideX,
-  LucideMap,
-  LucideGlobe,
-  LucideSun,
-  LucideMoon,
-  LucideUtensils,
-  LucideLandmark,
-  LucideCalendar,
-  LucideWine,
-  LucideStar,
-} from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../../shared/icons';
 
 interface CategoryDescriptor {
   value: SavedItemCategory;
@@ -69,28 +51,7 @@ type RegionFilter = string | 'all';
 
 @Component({
   selector: 'app-saved-page',
-  imports: [
-    RouterLink,
-    BreadcrumbComponent,
-    LucideMapPin,
-    LucideTriangleAlert,
-    LucideRotateCcw,
-    LucideBookmark,
-    LucideMessageCircle,
-    LucideChevronRight,
-    LucideArrowDown,
-    LucideLoader,
-    LucideX,
-    LucideMap,
-    LucideGlobe,
-    LucideSun,
-    LucideMoon,
-    LucideUtensils,
-    LucideLandmark,
-    LucideCalendar,
-    LucideWine,
-    LucideStar,
-  ],
+  imports: [RouterLink, BreadcrumbComponent, LucideDynamicIcon],
   templateUrl: './saved.html',
   styleUrl: './saved.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -103,6 +64,7 @@ type RegionFilter = string | 'all';
   },
 })
 export class SavedPageComponent {
+  protected readonly icons = icons;
   private readonly savedItemsService = inject(SavedItemsService);
   private readonly regionService = inject(RegionService);
   private readonly toastService = inject(ToastService);

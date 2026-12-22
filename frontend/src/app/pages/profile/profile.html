@@ -69,7 +69,7 @@
       <!-- Sign out -->
       <button type="button" (click)="signOut()"
         class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-surface-raised border border-border text-text-secondary text-sm font-medium hover:bg-surface-inset hover:text-text transition-colors min-h-11">
-        <svg lucideLogOut class="w-4 h-4" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.logOut" class="w-4 h-4" aria-hidden="true"></svg>
         Esci
       </button>
 

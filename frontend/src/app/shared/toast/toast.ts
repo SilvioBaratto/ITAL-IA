@@ -1,11 +1,12 @@
 import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
 import { ToastService } from '../../services/toast.service';
-import { LucideX } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 
 @Component({
   selector: 'app-toast',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LucideX],
+  imports: [LucideDynamicIcon],
   host: {
     class:
       'fixed left-1/2 -translate-x-1/2 z-50 flex flex-col-reverse items-center gap-2 pointer-events-none toast-position',
@@ -32,7 +33,7 @@ import { LucideX } from '@lucide/angular';
           class="shrink-0 -mr-1 p-2 rounded-lg text-text-tertiary hover:text-text hover:bg-surface-inset transition-colors min-h-11 min-w-11 flex items-center justify-center"
           aria-label="Chiudi notifica"
         >
-          <svg lucideX class="w-4 h-4" strokeWidth="2" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.x" class="w-4 h-4" strokeWidth="2" aria-hidden="true"></svg>
         </button>
       </div>
     }
@@ -69,5 +70,6 @@ import { LucideX } from '@lucide/angular';
   ],
 })
 export class ToastComponent {
+  protected readonly icons = icons;
   readonly toastService = inject(ToastService);
 }

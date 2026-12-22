@@ -8,18 +8,20 @@ import { BottomTabBarComponent } from '../bottom-tab-bar/bottom-tab-bar';
 import { ToastComponent } from '../toast/toast';
 import { ThemeService } from '../../services/theme.service';
 import { AuthService } from '../../services/auth.service';
-import { LucideSun, LucideMoon, LucidePlus, LucideLocate, LucideLoader } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 import { GeolocationService } from '../../services/geolocation.service';
 import { MobileChatBridgeService } from '../../services/mobile-chat-bridge.service';
 
 @Component({
   selector: 'app-layout',
-  imports: [RouterOutlet, RouterLink, SidebarComponent, BottomTabBarComponent, ToastComponent, LucideSun, LucideMoon, LucidePlus, LucideLocate, LucideLoader],
+  imports: [RouterOutlet, RouterLink, SidebarComponent, BottomTabBarComponent, ToastComponent, LucideDynamicIcon],
   templateUrl: './layout.html',
   styleUrl: './layout.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LayoutComponent implements OnInit, OnDestroy {
+  protected readonly icons = icons;
   private readonly router = inject(Router);
   private readonly titleService = inject(Title);
   private readonly destroyRef = inject(DestroyRef);

@@ -2,16 +2,18 @@ import { Component, signal, inject, ChangeDetectionStrategy } from '@angular/cor
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
-import { LucideMail } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../../shared/icons';
 
 @Component({
   selector: 'app-forgot-password',
-  imports: [ReactiveFormsModule, RouterLink, LucideMail],
+  imports: [ReactiveFormsModule, RouterLink, LucideDynamicIcon],
   templateUrl: './forgot-password.html',
   styleUrl: './forgot-password.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ForgotPasswordComponent {
+  protected readonly icons = icons;
   private readonly authService = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 

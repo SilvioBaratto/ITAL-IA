@@ -17,12 +17,8 @@ import { BreadcrumbComponent, BreadcrumbItem } from '../../../shared/breadcrumb/
 import { PoiCardComponent } from '../../../shared/poi-card/poi-card';
 import { getCategoryBadgeConfig } from '../../../shared/utils/category-badge';
 import { poiCategoryToSavedCategory } from '../../../models/poi.model';
-import {
-  LucideMapPin,
-  LucideExternalLink,
-  LucideBookmark,
-  LucideBookmarkCheck,
-} from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../../../shared/icons';
 import { HorizontalScrollDirective } from '../../../shared/utils/horizontal-scroll.directive';
 
 @Component({
@@ -35,14 +31,12 @@ import { HorizontalScrollDirective } from '../../../shared/utils/horizontal-scro
   imports: [
     BreadcrumbComponent,
     PoiCardComponent,
-    LucideMapPin,
-    LucideExternalLink,
-    LucideBookmark,
-    LucideBookmarkCheck,
+    LucideDynamicIcon,
     HorizontalScrollDirective,
   ],
 })
 export class ItaliapediaPoiComponent implements OnInit, OnDestroy {
+  protected readonly icons = icons;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly titleService = inject(Title);

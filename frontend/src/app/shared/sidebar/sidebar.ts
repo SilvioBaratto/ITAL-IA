@@ -6,43 +6,18 @@ import { ThemeService } from '../../services/theme.service';
 import { GeolocationService } from '../../services/geolocation.service';
 import { RegionSelectorComponent } from '../region-selector/region-selector';
 import { NavItem, NAV_ITEMS } from '../nav-item';
-import {
-  LucideX,
-  LucidePlus,
-  LucideMessageCircle,
-  LucideBookmark,
-  LucideBookOpen,
-  LucideUser,
-  LucideSun,
-  LucideMoon,
-  LucideLogOut,
-  LucideLocate,
-  LucideLoader,
-} from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 
 @Component({
   selector: 'app-sidebar',
-  imports: [
-    RouterLink,
-    RouterLinkActive,
-    RegionSelectorComponent,
-    LucideX,
-    LucidePlus,
-    LucideMessageCircle,
-    LucideBookmark,
-    LucideBookOpen,
-    LucideUser,
-    LucideSun,
-    LucideMoon,
-    LucideLogOut,
-    LucideLocate,
-    LucideLoader,
-  ],
+  imports: [RouterLink, RouterLinkActive, RegionSelectorComponent, LucideDynamicIcon],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SidebarComponent {
+  protected readonly icons = icons;
   private readonly authService = inject(AuthService);
   private readonly bridge = inject(MobileChatBridgeService);
   private readonly router = inject(Router);

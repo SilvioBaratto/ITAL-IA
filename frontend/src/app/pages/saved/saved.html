@@ -30,13 +30,13 @@
       @else if (error()) {
       <div class="flex flex-col items-center justify-center min-h-75 px-6 text-center animate-fade-in-up" role="alert">
         <div class="w-12 h-12 rounded-full bg-danger/10 flex items-center justify-center mb-4">
-          <svg lucideTriangleAlert class="w-6 h-6 text-danger" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.triangleAlert" class="w-6 h-6 text-danger" aria-hidden="true"></svg>
         </div>
         <h2 class="font-display font-semibold text-text mb-2">Impossibile caricare i salvati</h2>
         <p class="text-sm text-text-secondary mb-6">Verifica la connessione e riprova.</p>
         <button type="button" (click)="retryLoad()"
           class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-hover transition-colors min-h-11">
-          <svg lucideRotateCcw class="w-4 h-4" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.rotateCcw" class="w-4 h-4" aria-hidden="true"></svg>
           Riprova
         </button>
       </div>
@@ -52,7 +52,7 @@
         </p>
         <a routerLink="/"
           class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-hover transition-colors min-h-11">
-          <svg lucideMessageCircle class="w-4 h-4" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.messageCircle" class="w-4 h-4" aria-hidden="true"></svg>
           Vai alla chat
         </a>
       </div>
@@ -63,7 +63,7 @@
 
       <!-- Stats strip -->
       <div class="flex items-center gap-2 text-sm text-text-secondary flex-wrap">
-        <svg lucideBookmark class="w-4 h-4 text-primary shrink-0" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.bookmark" class="w-4 h-4 text-primary shrink-0" aria-hidden="true"></svg>
         <span class="font-medium text-text">{{ total() }} {{ total() === 1 ? 'luogo' : 'luoghi' }}</span>
         <span class="text-text-tertiary" aria-hidden="true">·</span>
         <span>{{ statCategories() }} {{ statCategories() === 1 ? 'categoria' : 'categorie' }}</span>
@@ -81,7 +81,7 @@
           [class.text-white]="regionFilter() === 'all'" [class.bg-surface-raised]="regionFilter() !== 'all'"
           [class.border-border]="regionFilter() !== 'all'" [class.text-text-secondary]="regionFilter() !== 'all'"
           [attr.aria-pressed]="regionFilter() === 'all'">
-          <svg lucideMapPin class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.mapPin" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg>
           Tutte
         </button>
         @for (r of availableRegions(); track r.id) {
@@ -118,12 +118,12 @@
           [class.text-text-secondary]="selectedCategory() !== cat.value"
           [attr.aria-pressed]="selectedCategory() === cat.value">
           @switch (cat.value) {
-            @case ('RESTAURANT') { <svg lucideUtensils class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
-            @case ('MUSEUM') { <svg lucideLandmark class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
-            @case ('EVENT') { <svg lucideCalendar class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
-            @case ('PLACE') { <svg lucideMapPin class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
-            @case ('WINE') { <svg lucideWine class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
-            @case ('EXPERIENCE') { <svg lucideStar class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
+            @case ('RESTAURANT') { <svg [lucideIcon]="icons.utensils" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
+            @case ('MUSEUM') { <svg [lucideIcon]="icons.landmark" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
+            @case ('EVENT') { <svg [lucideIcon]="icons.calendar" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
+            @case ('PLACE') { <svg [lucideIcon]="icons.mapPin" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
+            @case ('WINE') { <svg [lucideIcon]="icons.wine" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
+            @case ('EXPERIENCE') { <svg [lucideIcon]="icons.star" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
           }
           {{ cat.label }}
         </button>
@@ -165,20 +165,20 @@
                   </span>
                   @if (regionFilter() === 'all') {
                   <span class="text-[11px] text-text-tertiary flex items-center gap-1">
-                    <svg lucideMapPin class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
+                    <svg [lucideIcon]="icons.mapPin" class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
                     {{ regionName(item.region) }}
                   </span>
                   }
                 </div>
               </div>
-              <svg lucideChevronRight class="w-4 h-4 text-text-tertiary shrink-0 mt-0.5" aria-hidden="true"></svg>
+              <svg [lucideIcon]="icons.chevronRight" class="w-4 h-4 text-text-tertiary shrink-0 mt-0.5" aria-hidden="true"></svg>
             </div>
 
             <p class="text-[13px] text-text-secondary leading-relaxed line-clamp-3">{{ item.description }}</p>
 
             @if (item.address) {
             <p class="text-[11px] text-text-tertiary flex items-start gap-1.5 leading-snug mt-auto">
-              <svg lucideMapPin class="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true"></svg>
+              <svg [lucideIcon]="icons.mapPin" class="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true"></svg>
               <span class="line-clamp-2">{{ item.address }}</span>
             </p>
             }
@@ -190,14 +190,14 @@
             <a [href]="item.mapsUrl" target="_blank" rel="noopener noreferrer" (click)="$event.stopPropagation()"
               class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-accent-light text-accent text-xs font-medium hover:bg-accent hover:text-white transition-colors min-h-11"
               [attr.aria-label]="'Apri ' + item.name + ' su Maps'">
-              <svg lucideMap class="w-3.5 h-3.5" aria-hidden="true"></svg>
+              <svg [lucideIcon]="icons.map" class="w-3.5 h-3.5" aria-hidden="true"></svg>
               Maps
             </a>
             }
             <button type="button" (click)="$event.stopPropagation(); removeItem(item)"
               class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-inset text-text-secondary text-xs font-medium hover:bg-danger/10 hover:text-danger transition-colors min-h-11 ml-auto"
               [attr.aria-label]="'Rimuovi ' + item.name + ' dai salvati'">
-              <svg lucideBookmark class="w-3.5 h-3.5" aria-hidden="true"></svg>
+              <svg [lucideIcon]="icons.bookmark" class="w-3.5 h-3.5" aria-hidden="true"></svg>
               Rimuovi
             </button>
           </div>
@@ -211,7 +211,7 @@
         <button type="button" (click)="loadMore()"
           class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-inset text-text-secondary text-sm font-medium hover:bg-border transition-colors min-h-11"
           aria-label="Carica altri elementi salvati">
-          <svg lucideArrowDown class="w-4 h-4" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.arrowDown" class="w-4 h-4" aria-hidden="true"></svg>
           Carica altri
         </button>
       </div>
@@ -220,7 +220,7 @@
       @if (loadingMore()) {
       <div class="flex justify-center pt-2" aria-live="polite" aria-label="Caricamento elementi aggiuntivi">
         <div class="flex items-center gap-2 text-sm text-text-tertiary">
-          <svg lucideLoader class="w-4 h-4 animate-spin" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.loader" class="w-4 h-4 animate-spin" aria-hidden="true"></svg>
           Caricamento...
         </div>
       </div>
@@ -263,14 +263,14 @@
           {{ item.name }}
         </h2>
         <p class="flex items-center gap-1.5 mt-1.5 text-xs text-text-tertiary">
-          <svg lucideMapPin class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.mapPin" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg>
           {{ regionName(item.region) }}
         </p>
       </div>
       <button type="button" (click)="closeDetail()"
         class="flex items-center justify-center min-h-11 min-w-11 -mr-1 rounded-full text-text-secondary hover:text-text hover:bg-surface-inset transition-colors shrink-0"
         aria-label="Chiudi dettaglio">
-        <svg lucideX class="w-5 h-5" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.x" class="w-5 h-5" aria-hidden="true"></svg>
       </button>
     </div>
 
@@ -290,7 +290,7 @@
       <div class="bg-surface border border-border-muted rounded-xl p-4">
         <h3 class="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider mb-2">Indirizzo</h3>
         <p class="flex items-start gap-2 text-sm text-text-secondary">
-          <svg lucideMapPin class="w-4 h-4 shrink-0 mt-0.5 text-text-tertiary" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.mapPin" class="w-4 h-4 shrink-0 mt-0.5 text-text-tertiary" aria-hidden="true"></svg>
           {{ item.address }}
         </p>
       </div>
@@ -301,7 +301,7 @@
         <a [href]="item.mapsUrl" target="_blank" rel="noopener noreferrer"
           class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg bg-accent-light text-accent text-sm font-medium hover:bg-accent hover:text-white transition-colors min-h-11"
           [attr.aria-label]="'Apri ' + item.name + ' su Maps'">
-          <svg lucideMap class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.map" class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
           Maps
         </a>
         }
@@ -309,14 +309,14 @@
         <a [href]="item.website" target="_blank" rel="noopener noreferrer"
           class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg bg-surface-inset text-text-secondary text-sm font-medium hover:bg-border transition-colors min-h-11"
           [attr.aria-label]="'Visita il sito di ' + item.name">
-          <svg lucideGlobe class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.globe" class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
           Sito web
         </a>
         }
         <button type="button" (click)="removeItem(item)"
           class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg bg-surface-inset text-text-secondary text-sm font-medium hover:bg-danger/10 hover:text-danger transition-colors min-h-11"
           [attr.aria-label]="'Rimuovi ' + item.name + ' dai salvati'">
-          <svg lucideBookmark class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.bookmark" class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
           Rimuovi
         </button>
       </div>

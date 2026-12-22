@@ -15,7 +15,8 @@ import { GeolocationService } from '../../../services/geolocation.service';
 import { RegionCardComponent } from '../../../shared/region-card/region-card';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { Region, RegionGroup } from '../../../models/region.model';
-import { LucideArrowRight, LucideMapPin } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../../../shared/icons';
 import { HorizontalScrollDirective } from '../../../shared/utils/horizontal-scroll.directive';
 
 const GROUP_ORDER: RegionGroup[] = ['nord', 'centro', 'sud', 'isole'];
@@ -55,12 +56,12 @@ export interface RegionGroupEntry {
     RouterLink,
     RegionCardComponent,
     BreadcrumbComponent,
-    LucideArrowRight,
-    LucideMapPin,
+    LucideDynamicIcon,
     HorizontalScrollDirective,
   ],
 })
 export class ItaliapediaLandingComponent implements OnInit {
+  protected readonly icons = icons;
   private readonly regionService = inject(RegionService);
   private readonly italiapediaService = inject(ItaliapediaService);
   private readonly geoService = inject(GeolocationService);

@@ -35,6 +35,7 @@
     "@angular/router": "^22.3.4",
     "@lucide/angular": "^1.95.0",
     "@supabase/supabase-js": "^2.121.0",
+    "lucide": "^1.95.0",
     "marked": "^18.4.4",
     "rxjs": "~7.8.0",
     "tslib": "^2.9.1"

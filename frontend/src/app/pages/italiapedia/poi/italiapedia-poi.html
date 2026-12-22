@@ -91,7 +91,7 @@
         @if (poi.address) {
           <p class="text-text-secondary text-sm flex items-center gap-1">
             <svg
-              lucideMapPin
+              [lucideIcon]="icons.mapPin"
               class="w-3.5 h-3.5 shrink-0 text-text-tertiary"
               aria-hidden="true"
             ></svg>
@@ -138,7 +138,7 @@
             class="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white rounded-xl px-4 py-2.5 text-sm font-medium
                    transition-colors motion-reduce:transition-none focus-visible:outline-accent min-h-11"
           >
-            <svg lucideMapPin class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
+            <svg [lucideIcon]="icons.mapPin" class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
             Apri in Maps
           </a>
         }
@@ -152,7 +152,7 @@
             class="inline-flex items-center gap-2 bg-surface-raised border border-border hover:bg-surface-inset rounded-xl px-4 py-2.5 text-sm font-medium text-text
                    transition-colors motion-reduce:transition-none focus-visible:outline-primary min-h-11"
           >
-            <svg lucideExternalLink class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
+            <svg [lucideIcon]="icons.externalLink" class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
             Sito web
           </a>
         }
@@ -166,10 +166,10 @@
           [attr.aria-pressed]="isSaved()"
         >
           @if (isSaved()) {
-            <svg lucideBookmarkCheck class="w-4 h-4 shrink-0 text-primary" aria-hidden="true"></svg>
+            <svg [lucideIcon]="icons.bookmarkCheck" class="w-4 h-4 shrink-0 text-primary" aria-hidden="true"></svg>
             Salvato
           } @else {
-            <svg lucideBookmark class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
+            <svg [lucideIcon]="icons.bookmark" class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
             Salva
           }
         </button>
@@ -276,7 +276,7 @@
         class="flex-1 inline-flex items-center justify-center gap-2 bg-accent hover:bg-accent-hover text-white rounded-xl px-4 py-2.5 text-sm font-medium
                transition-colors motion-reduce:transition-none focus-visible:outline-accent min-h-11"
       >
-        <svg lucideMapPin class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.mapPin" class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
         Maps
       </a>
     }
@@ -290,10 +290,10 @@
       [attr.aria-pressed]="isSaved()"
     >
       @if (isSaved()) {
-        <svg lucideBookmarkCheck class="w-4 h-4 shrink-0 text-primary" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.bookmarkCheck" class="w-4 h-4 shrink-0 text-primary" aria-hidden="true"></svg>
         Salvato
       } @else {
-        <svg lucideBookmark class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.bookmark" class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
         Salva
       }
     </button>

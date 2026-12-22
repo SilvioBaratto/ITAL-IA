@@ -9,7 +9,8 @@ import {
 } from '@angular/core';
 import { RegionService } from '../../services/region.service';
 import { Region, RegionGroup } from '../../models/region.model';
-import { LucideMapPin, LucideChevronDown, LucideCheck } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 
 interface RegionGroupDisplay {
   key: RegionGroup;
@@ -27,7 +28,7 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
 
 @Component({
   selector: 'app-region-selector',
-  imports: [LucideMapPin, LucideChevronDown, LucideCheck],
+  imports: [LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'hidden md:block relative',
@@ -42,9 +43,9 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
       [attr.aria-expanded]="isOpen()"
       class="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-text-secondary
              hover:text-text hover:bg-surface-inset rounded-md transition-colors">
-      <svg lucideMapPin class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
+      <svg [lucideIcon]="icons.mapPin" class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
       <span class="truncate flex-1 text-left">{{ selectedRegion().name }}</span>
-      <svg lucideChevronDown
+      <svg [lucideIcon]="icons.chevronDown"
         class="w-3 h-3 shrink-0 transition-transform motion-reduce:transition-none"
         [class.rotate-180]="isOpen()"
         strokeWidth="2"
@@ -119,7 +120,7 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
                     </span>
                   }
                   @if (region.id === selectedRegion().id) {
-                    <svg lucideCheck class="w-3.5 h-3.5 text-primary shrink-0" strokeWidth="2" aria-hidden="true"></svg>
+                    <svg [lucideIcon]="icons.check" class="w-3.5 h-3.5 text-primary shrink-0" strokeWidth="2" aria-hidden="true"></svg>
                   }
                 </button>
               }
@@ -136,6 +137,7 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
   `,
 })
 export class RegionSelectorComponent {
+  protected readonly icons = icons;
   private readonly regionService = inject(RegionService);
   private readonly searchInputRef = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly triggerBtnRef = viewChild<ElementRef<HTMLButtonElement>>('triggerBtn');

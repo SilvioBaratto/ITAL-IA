@@ -10,7 +10,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { Comune } from '../../models/comune.model';
-import { LucideSearch, LucideX, LucideMapPin } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 
 /// Cap shown while the user is typing — we want the top N matches
 /// visible without requiring a scroll. When the input is empty we show
@@ -44,7 +45,7 @@ function scoreComune(query: string, name: string): number {
 @Component({
   selector: 'app-comune-combobox',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LucideSearch, LucideX, LucideMapPin],
+  imports: [LucideDynamicIcon],
   host: {
     class: 'relative block',
   },
@@ -62,7 +63,7 @@ function scoreComune(query: string, name: string): number {
       "
     >
       <svg
-        lucideSearch
+        [lucideIcon]="icons.search"
         class="w-3.5 h-3.5 shrink-0"
         strokeWidth="2"
         aria-hidden="true"
@@ -97,7 +98,7 @@ function scoreComune(query: string, name: string): number {
           aria-label="Cancella filtro comune"
         >
           <svg
-            lucideX
+            [lucideIcon]="icons.x"
             class="w-3 h-3"
             strokeWidth="2"
             aria-hidden="true"
@@ -157,7 +158,7 @@ function scoreComune(query: string, name: string): number {
                    bg-accent/5 hover:bg-accent/10 flex items-center gap-2"
           >
             <svg
-              lucideMapPin
+              [lucideIcon]="icons.mapPin"
               class="w-3 h-3 shrink-0 text-accent"
               strokeWidth="2"
               aria-hidden="true"
@@ -174,6 +175,7 @@ function scoreComune(query: string, name: string): number {
   `,
 })
 export class ComuneComboboxComponent {
+  protected readonly icons = icons;
   readonly comuni = input.required<Comune[]>();
   readonly selected = input<Comune | null>(null);
   readonly placeholder = input<string>('Cerca comune…');

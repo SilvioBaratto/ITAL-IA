@@ -19,7 +19,7 @@
           <div
             class="flex items-start gap-2 px-3 py-2.5 mb-6 rounded-lg bg-warning/10 border border-warning/30 text-sm text-warning"
             lang="it" role="status">
-            <svg lucideTriangleAlert class="w-4 h-4 shrink-0 mt-0.5 text-warning" aria-hidden="true"></svg>
+            <svg [lucideIcon]="icons.triangleAlert" class="w-4 h-4 shrink-0 mt-0.5 text-warning" aria-hidden="true"></svg>
             <span>La knowledge base per {{ currentRegion().name }} è in preparazione. Posso comunque aiutarti con
               informazioni generali sulla regione.</span>
           </div>
@@ -102,14 +102,14 @@
           <div
             class="max-w-[80%] rounded-2xl rounded-bl-md px-4 py-3 bg-danger/10 border border-danger/30 text-danger text-sm leading-relaxed">
             <div class="flex items-center gap-2">
-              <svg lucideCircleAlert class="w-4 h-4 shrink-0 text-danger" aria-hidden="true"></svg>
+              <svg [lucideIcon]="icons.circleAlert" class="w-4 h-4 shrink-0 text-danger" aria-hidden="true"></svg>
               <span>{{ msg.content }}</span>
             </div>
             <div class="mt-2.5 flex justify-end">
               <button (click)="retryLastMessage()" [disabled]="isLoading()"
                 class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-full border border-danger/40 text-danger hover:bg-danger/15 transition-colors motion-reduce:transition-none disabled:opacity-50 disabled:cursor-not-allowed min-h-11"
                 lang="it" aria-label="Riprova ad inviare il messaggio">
-                <svg lucideRotateCcw class="w-3.5 h-3.5" aria-hidden="true"></svg>
+                <svg [lucideIcon]="icons.rotateCcw" class="w-3.5 h-3.5" aria-hidden="true"></svg>
                 Riprova
               </button>
             </div>
@@ -162,7 +162,7 @@
                     [class.text-primary]="isItemSaved(img.alt, getItemCategory(img.alt, msg.richContent))"
                     [attr.aria-label]="isItemSaved(img.alt, getItemCategory(img.alt, msg.richContent)) ? 'Rimuovi ' + img.alt + ' dai preferiti' : 'Salva ' + img.alt + ' nei preferiti'"
                     [attr.aria-pressed]="isItemSaved(img.alt, getItemCategory(img.alt, msg.richContent))">
-                    <svg lucideBookmark class="w-4 h-4"
+                    <svg [lucideIcon]="icons.bookmark" class="w-4 h-4"
                       [attr.fill]="isItemSaved(img.alt, getItemCategory(img.alt, msg.richContent)) ? 'currentColor' : 'none'"
                       [attr.stroke-width]="isItemSaved(img.alt, getItemCategory(img.alt, msg.richContent)) ? '0' : '1.5'"></svg>
                   </button>
@@ -180,7 +180,7 @@
               <span class="inline-flex items-center rounded-full bg-primary/10">
                 <a [href]="link.url" target="_blank" rel="noopener"
                   class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 text-primary text-base font-medium hover:bg-primary/20 rounded-l-full transition-colors">
-                  <svg lucideExternalLink class="w-4 h-4" strokeWidth="2" aria-hidden="true"></svg>
+                  <svg [lucideIcon]="icons.externalLink" class="w-4 h-4" strokeWidth="2" aria-hidden="true"></svg>
                   {{ link.text }}
                 </a>
                 <button (click)="toggleBookmark($event, 'link', link.text, '', '', link.url, msg.richContent)"
@@ -189,7 +189,7 @@
                   [attr.aria-label]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? 'Rimuovi ' + link.text + ' dai preferiti' : 'Salva ' + link.text + ' nei preferiti'"
                   [attr.aria-pressed]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent))">
                   <!-- [class], not [class.name]: the icon rewrites its class attribute and drops the latter. -->
-                  <svg lucideBookmark class="w-3 h-3"
+                  <svg [lucideIcon]="icons.bookmark" class="w-3 h-3"
                     [class]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? 'text-primary' : 'text-text-secondary'"
                     [attr.fill]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? 'currentColor' : 'none'"
                     [attr.stroke-width]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? '0' : '1.5'"></svg>
@@ -206,7 +206,7 @@
               <div
                 class="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-raised border border-border hover:border-primary/30 hover:shadow-sm transition-all">
                 <a [href]="map.maps_url" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 flex-1">
-                  <svg lucideMapPin class="w-4 h-4 text-primary shrink-0" aria-hidden="true"></svg>
+                  <svg [lucideIcon]="icons.mapPin" class="w-4 h-4 text-primary shrink-0" aria-hidden="true"></svg>
                   <div class="min-w-0">
                     <div class="text-base font-medium text-text truncate">{{ map.place_name }}</div>
                     <div class="text-xs text-text-secondary truncate">{{ map.address }}</div>
@@ -217,7 +217,7 @@
                   [class.text-primary]="isItemSaved(map.place_name, getItemCategory(map.place_name, msg.richContent))"
                   [attr.aria-label]="isItemSaved(map.place_name, getItemCategory(map.place_name, msg.richContent)) ? 'Rimuovi ' + map.place_name + ' dai preferiti' : 'Salva ' + map.place_name + ' nei preferiti'"
                   [attr.aria-pressed]="isItemSaved(map.place_name, getItemCategory(map.place_name, msg.richContent))">
-                  <svg lucideBookmark class="w-4 h-4"
+                  <svg [lucideIcon]="icons.bookmark" class="w-4 h-4"
                     [attr.fill]="isItemSaved(map.place_name, getItemCategory(map.place_name, msg.richContent)) ? 'currentColor' : 'none'"
                     [attr.stroke-width]="isItemSaved(map.place_name, getItemCategory(map.place_name, msg.richContent)) ? '0' : '1.5'"></svg>
                 </button>
@@ -270,7 +270,7 @@
                     <span
                       class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/10 text-primary text-[10px] font-semibold shrink-0"
                       aria-hidden="true">{{ $index + 1 }}</span>
-                    <svg lucideFileText class="w-2.5 h-2.5 shrink-0" strokeWidth="2" aria-hidden="true"></svg>
+                    <svg [lucideIcon]="icons.fileText" class="w-2.5 h-2.5 shrink-0" strokeWidth="2" aria-hidden="true"></svg>
                     <span class="truncate min-w-0">{{ source.title }}</span>
                   </a>
                 </li>
@@ -322,13 +322,13 @@
       <div class="max-w-4xl mx-auto flex items-center gap-2 flex-wrap">
         <span
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-inset border border-border text-xs text-text-secondary">
-          <svg lucideMapPin class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.mapPin" class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
           {{ currentRegion().name }}
         </span>
         @if (!currentRegionHasKB()) {
         <span
           class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-warning/10 border border-warning/30 text-xs text-warning">
-          <svg lucideTriangleAlert class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.triangleAlert" class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
           <span lang="it">Knowledge base in arrivo</span>
         </span>
         }
@@ -336,7 +336,7 @@
           @if (geoService.hasPosition()) {
           <span
             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success/10 border border-success/30 text-xs text-success">
-            <svg lucideLocate class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
+            <svg [lucideIcon]="icons.locate" class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
             <span lang="it">{{ geoService.displayLocation() }}</span>
           </span>
           } @else {
@@ -344,10 +344,10 @@
             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-inset border border-border text-xs text-text-secondary hover:text-primary hover:border-primary/30 transition-colors disabled:opacity-50"
             lang="it" aria-label="Usa la mia posizione">
             @if (geoService.loading()) {
-            <svg lucideLoader class="w-3 h-3 shrink-0 animate-spin" aria-hidden="true"></svg>
+            <svg [lucideIcon]="icons.loader" class="w-3 h-3 shrink-0 animate-spin" aria-hidden="true"></svg>
             <span>Localizzazione...</span>
             } @else {
-            <svg lucideLocate class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
+            <svg [lucideIcon]="icons.locate" class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
             <span>Usa la mia posizione</span>
             }
           </button>

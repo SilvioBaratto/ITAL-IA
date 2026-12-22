@@ -2,16 +2,18 @@ import { Component, signal, inject, ChangeDetectionStrategy, DestroyRef } from '
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
-import { LucideCheck } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../../shared/icons';
 
 @Component({
   selector: 'app-update-password',
-  imports: [ReactiveFormsModule, RouterLink, LucideCheck],
+  imports: [ReactiveFormsModule, RouterLink, LucideDynamicIcon],
   templateUrl: './update-password.html',
   styleUrl: './update-password.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UpdatePasswordComponent {
+  protected readonly icons = icons;
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);

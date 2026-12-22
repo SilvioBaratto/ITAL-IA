@@ -1,12 +1,13 @@
 import { Component, ChangeDetectionStrategy, input, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideMapPin } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 import { PointOfInterest } from '../../models/poi.model';
 
 @Component({
   selector: 'app-poi-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, LucideMapPin],
+  imports: [RouterLink, LucideDynamicIcon],
   host: { class: 'block h-full' },
   template: `
     <a
@@ -27,7 +28,7 @@ import { PointOfInterest } from '../../models/poi.model';
           class="self-start inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary"
         >
           <svg
-            lucideMapPin
+            [lucideIcon]="icons.mapPin"
             class="w-3 h-3 shrink-0"
             strokeWidth="2"
             aria-hidden="true"
@@ -55,6 +56,7 @@ import { PointOfInterest } from '../../models/poi.model';
   `,
 })
 export class PoiCardComponent {
+  protected readonly icons = icons;
   readonly poi = input.required<PointOfInterest>();
 
   // "Trieste (TS)" — the comune name plus the 2-letter province code so

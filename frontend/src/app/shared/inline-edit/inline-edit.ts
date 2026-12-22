@@ -7,11 +7,12 @@ import {
   ElementRef,
   viewChild,
 } from '@angular/core';
-import { LucidePencil } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 
 @Component({
   selector: 'app-inline-edit',
-  imports: [LucidePencil],
+  imports: [LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing()) {
@@ -46,7 +47,7 @@ import { LucidePencil } from '@lucide/angular';
         [attr.aria-label]="'Edit ' + (value() || placeholder())"
       >
         {{ value() || placeholder() }}
-        <svg lucidePencil class="inline-edit-pencil" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.pencil" class="inline-edit-pencil" aria-hidden="true"></svg>
       </span>
     }
   `,
@@ -95,6 +96,7 @@ import { LucidePencil } from '@lucide/angular';
   `],
 })
 export class InlineEditComponent {
+  protected readonly icons = icons;
   value = input.required<string>();
   type = input<'text' | 'time' | 'textarea'>('text');
   placeholder = input('Click to edit');

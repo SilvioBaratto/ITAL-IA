@@ -1,10 +1,11 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideHouse } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../../shared/icons';
 
 @Component({
   selector: 'app-not-found',
-  imports: [RouterLink, LucideHouse],
+  imports: [RouterLink, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main
@@ -27,10 +28,12 @@ import { LucideHouse } from '@lucide/angular';
         routerLink="/"
         class="mt-8 inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
-        <svg lucideHouse class="w-4 h-4" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.house" class="w-4 h-4" aria-hidden="true"></svg>
         Torna alla home
       </a>
     </main>
   `,
 })
-export class NotFoundComponent {}
+export class NotFoundComponent {
+  protected readonly icons = icons;
+}

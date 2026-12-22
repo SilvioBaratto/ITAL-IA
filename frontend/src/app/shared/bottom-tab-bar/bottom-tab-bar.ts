@@ -5,13 +5,8 @@ import { MobileChatBridgeService } from '../../services/mobile-chat-bridge.servi
 import { RegionBottomSheetComponent } from '../region-bottom-sheet/region-bottom-sheet';
 import { ChatInputComponent } from '../chat-input/chat-input';
 import { NavItem, NAV_ITEMS } from '../nav-item';
-import {
-  LucideMapPin,
-  LucideChevronDown,
-  LucideMessageCircle,
-  LucideBookmark,
-  LucideCompass,
-} from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../icons';
 
 @Component({
   selector: 'app-bottom-tab-bar',
@@ -20,11 +15,7 @@ import {
     RouterLinkActive,
     RegionBottomSheetComponent,
     ChatInputComponent,
-    LucideMapPin,
-    LucideChevronDown,
-    LucideMessageCircle,
-    LucideBookmark,
-    LucideCompass,
+    LucideDynamicIcon,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block md:hidden' },
@@ -53,9 +44,9 @@ import {
         class="flex items-center gap-1.5 px-3 py-3 min-h-13 text-xs text-text-secondary active:bg-surface-inset transition-colors"
         aria-label="Cambia regione: {{ currentRegion().name }}"
       >
-        <svg lucideMapPin class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.mapPin" class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
         <span class="truncate max-w-20">{{ currentRegion().name }}</span>
-        <svg lucideChevronDown class="w-3 h-3 shrink-0" strokeWidth="2" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.chevronDown" class="w-3 h-3 shrink-0" strokeWidth="2" aria-hidden="true"></svg>
       </button>
 
       <!-- Divider -->
@@ -71,13 +62,13 @@ import {
         >
           @switch (item.icon) {
             @case ('chat') {
-              <svg lucideMessageCircle class="w-5 h-5" aria-hidden="true"></svg>
+              <svg [lucideIcon]="icons.messageCircle" class="w-5 h-5" aria-hidden="true"></svg>
             }
             @case ('italiapedia') {
-              <svg lucideCompass class="w-5 h-5" aria-hidden="true"></svg>
+              <svg [lucideIcon]="icons.compass" class="w-5 h-5" aria-hidden="true"></svg>
             }
             @case ('saved') {
-              <svg lucideBookmark class="w-5 h-5" aria-hidden="true"></svg>
+              <svg [lucideIcon]="icons.bookmark" class="w-5 h-5" aria-hidden="true"></svg>
             }
           }
           <span class="text-[10px] font-medium">{{ item.mobileLabel }}</span>
@@ -94,6 +85,7 @@ import {
   `,
 })
 export class BottomTabBarComponent {
+  protected readonly icons = icons;
   private readonly regionService = inject(RegionService);
 
   /** Exposed so the template can read bridge signals directly. */
