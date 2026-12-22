@@ -1,0 +1,193 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+
+$column-width: 36rem;
+$header-height: 64px;
+$sign-out-height: 48px;
+$icon-size: 1rem;
+$logo-size: 14px;
+$danger-card-outline: color-mix(in srgb, var(--mat-sys-error) 30%, transparent);
+$danger-button-outline: color-mix(in srgb, var(--mat-sys-error) 40%, transparent);
+
+:host {
+  display: block;
+}
+
+// A phone already has the app's top bar above the title, so the title gets a bar of its own only
+// from medium up.
+.profile-header {
+  padding: 24px 16px 0;
+
+  h1 {
+    font: var(--mat-sys-title-large);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  @include bp.up(medium) {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    height: $header-height;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    background: var(--mat-sys-surface-container);
+  }
+}
+
+// `content-box`, so that the column's width does not include the page's padding.
+.profile-content {
+  box-sizing: content-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: $column-width;
+  padding: 24px 16px;
+
+  @include bp.up(medium) {
+    padding: 24px;
+  }
+}
+
+.profile-card {
+  @include mat.card-overrides(
+    (
+      outlined-container-color: var(--mat-sys-surface-container),
+      outlined-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
+
+  gap: 16px;
+  padding: 20px;
+
+  h2 {
+    color: var(--app-text-subtle);
+    font: var(--mat-sys-label-medium);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+}
+
+.account-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  dt {
+    margin-bottom: 2px;
+    color: var(--app-text-subtle);
+    font: var(--mat-sys-body-small);
+  }
+
+  dd {
+    font: var(--mat-sys-body-medium);
+  }
+}
+
+// An address has no spaces to break at.
+.account-email {
+  overflow-wrap: anywhere;
+}
+
+.provider-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+
+  &.is-google {
+    border-color: transparent;
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+  }
+
+  svg {
+    width: $logo-size;
+    height: $logo-size;
+  }
+}
+
+.activity-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font: var(--mat-sys-body-medium);
+}
+
+.activity-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.sign-out-button {
+  @include mat.button-overrides(
+    (
+      outlined-container-height: $sign-out-height,
+      outlined-label-text-color: var(--mat-sys-on-surface-variant),
+      outlined-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
+
+  background: var(--mat-sys-surface-container);
+
+  svg {
+    width: $icon-size;
+    height: $icon-size;
+    margin-inline-end: 8px;
+  }
+}
+
+.danger-card {
+  @include mat.card-overrides(
+    (
+      outlined-outline-color: $danger-card-outline,
+    )
+  );
+
+  h2 {
+    color: var(--mat-sys-error);
+  }
+}
+
+.danger-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.danger-title {
+  font: var(--mat-sys-body-medium);
+  font-weight: 500;
+}
+
+.danger-hint {
+  margin-top: 2px;
+  color: var(--app-text-subtle);
+  font: var(--mat-sys-body-small);
+}
+
+.delete-button {
+  @include mat.button-overrides(
+    (
+      outlined-label-text-color: var(--mat-sys-error),
+      outlined-outline-color: $danger-button-outline,
+      outlined-state-layer-color: var(--mat-sys-error),
+    )
+  );
+
+  flex: none;
+}
+
+.delete-error {
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-medium);
+}

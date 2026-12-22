@@ -1,38 +1,26 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { icons } from '../../shared/icons';
 
+/** Shown for an address that matches no route, with the way back home. */
 @Component({
   selector: 'app-not-found',
-  imports: [RouterLink, LucideDynamicIcon],
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButton, RouterLink, LucideDynamicIcon],
   template: `
-    <main
-      class="min-h-screen bg-surface text-text flex flex-col items-center justify-center px-6 text-center animate-fade-in-up"
-      role="main"
-    >
-      <p
-        class="font-display text-[8rem] leading-none font-extrabold text-primary opacity-20 select-none"
-        aria-hidden="true"
-      >
-        404
-      </p>
-      <h1 class="font-display text-3xl font-bold tracking-tight mt-2">
-        Pagina non trovata
-      </h1>
-      <p class="mt-3 text-text-secondary max-w-sm">
-        La pagina che stai cercando non esiste o è stata spostata.
-      </p>
-      <a
-        routerLink="/"
-        class="mt-8 inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-      >
-        <svg [lucideIcon]="icons.house" class="w-4 h-4" aria-hidden="true"></svg>
+    <main class="not-found animate-fade-in-up" lang="it">
+      <p class="not-found-code" aria-hidden="true">404</p>
+      <h1>Pagina non trovata</h1>
+      <p class="not-found-text">La pagina che stai cercando non esiste o è stata spostata</p>
+      <a matButton="filled" routerLink="/">
+        <svg matButtonIcon [lucideIcon]="icons.house" strokeWidth="2" aria-hidden="true"></svg>
         Torna alla home
       </a>
     </main>
   `,
+  styleUrl: './not-found.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotFoundComponent {
   protected readonly icons = icons;
