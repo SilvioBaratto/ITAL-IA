@@ -12,7 +12,8 @@ function isInScrolledContent(touched: EventTarget | null): boolean {
 }
 
 /**
- * Lets a sheet be dismissed by dragging it down, the host following the finger.
+ * Lets a sheet be dismissed by dragging it down, the host following the finger. Inside a
+ * `MatBottomSheet` the whole sheet surface follows it instead.
  *
  * A swipe through content that is scrolled down scrolls it instead. This holds for a scroller
  * inside or around the host, so the host need not be the element that scrolls.
@@ -71,6 +72,13 @@ export class SwipeToCloseDirective {
 
   private moveTo(distance: number): void {
     this.distance = distance;
+    const sheetSurface = this.element.closest<HTMLElement>('.mat-bottom-sheet-container');
+    if (sheetSurface) {
+      // Not `transform`: the container's enter animation goes on filling it, and an animated value
+      // outranks an inline style.
+      sheetSurface.style.translate = distance ? `0 ${distance}px` : '';
+      return;
+    }
     this.element.style.transform = distance ? `translateY(${distance}px)` : '';
   }
 }

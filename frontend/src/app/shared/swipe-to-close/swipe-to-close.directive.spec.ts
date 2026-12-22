@@ -149,4 +149,22 @@ describe('SwipeToCloseDirective', () => {
     expect(sheet.style.transform).toBe('');
     expect(sheetHost.closeCount).toBe(0);
   });
+
+  it('moves the surface of an enclosing bottom sheet instead of the host', () => {
+    wrapper.classList.add('mat-bottom-sheet-container');
+
+    touch('touchstart', 200);
+    touch('touchmove', 260);
+
+    expect(wrapper.style.translate).toBe('0px 60px');
+    expect(sheet.style.transform).toBe('');
+  });
+
+  it('puts the bottom sheet surface back when the finger lifts', () => {
+    wrapper.classList.add('mat-bottom-sheet-container');
+
+    drag(200, 260);
+
+    expect(wrapper.style.translate).toBe('');
+  });
 });

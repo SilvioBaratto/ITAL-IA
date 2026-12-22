@@ -1,0 +1,124 @@
+@use '@angular/material' as mat;
+
+// Unencapsulated: every selector here has to start from the picker or from its sheet.
+
+// Material already leaves the dialog surface a flex column; the sheet has to be made one.
+.region-picker-sheet .mat-bottom-sheet-container {
+  display: flex;
+  flex-direction: column;
+  max-height: 70dvh;
+  padding: 0 0 env(safe-area-inset-bottom);
+  overflow: hidden;
+  border-radius: var(--mat-sys-corner-large) var(--mat-sys-corner-large) 0 0;
+}
+
+.region-picker-sheet app-region-picker,
+.region-picker-swipe {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+app-region-picker {
+  .region-picker-handle {
+    flex: none;
+    align-self: center;
+    width: 40px;
+    height: 4px;
+    margin-top: 12px;
+    border-radius: 2px;
+    background: var(--mat-sys-outline-variant);
+  }
+
+  .region-picker-header {
+    @include mat.icon-button-overrides(
+      (
+        icon-size: 1.25rem,
+      )
+    );
+
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 8px 0 24px;
+
+    h2 {
+      margin: 0;
+      font: var(--mat-sys-title-large);
+    }
+  }
+
+  .region-picker-search {
+    flex: none;
+    margin: 8px 16px;
+  }
+
+  // The only part that scrolls, so the heading and the search field stay in reach.
+  .region-picker-list {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mat-mdc-subheader {
+    margin: 0;
+    padding: 12px 24px 4px;
+    font: var(--mat-sys-label-medium);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .mat-mdc-list-option {
+    width: auto;
+    margin-inline: 8px;
+    border-radius: var(--mat-sys-corner-medium);
+  }
+
+  .mat-mdc-list-option[aria-selected='true'] {
+    @include mat.list-overrides(
+      (
+        list-item-label-text-color: var(--mat-sys-primary),
+        list-item-hover-label-text-color: var(--mat-sys-primary),
+        list-item-focus-label-text-color: var(--mat-sys-primary),
+      )
+    );
+
+    background: var(--mat-sys-primary-container);
+  }
+
+  .region-picker-row {
+    display: inline-flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .region-picker-meta {
+    display: flex;
+    align-items: center;
+    align-self: center;
+    gap: 8px;
+    font: var(--mat-sys-label-small);
+    font-style: italic;
+    color: var(--app-text-subtle);
+
+    svg {
+      width: 16px;
+      height: 16px;
+      color: var(--mat-sys-primary);
+    }
+  }
+
+  .region-picker-empty {
+    margin: 0;
+    padding: 24px 16px;
+    font: var(--mat-sys-body-medium);
+    text-align: center;
+    color: var(--app-text-subtle);
+  }
+}
