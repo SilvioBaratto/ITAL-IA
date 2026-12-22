@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ExploreService } from './explore.service';
 import { RegionService } from './region.service';
@@ -39,7 +39,7 @@ describe('ExploreService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: RegionService, useValue: fakeRegionService },
       ],
@@ -47,7 +47,7 @@ describe('ExploreService', () => {
 
     service = TestBed.inject(ExploreService);
     httpMock = TestBed.inject(HttpTestingController);
-    TestBed.flushEffects(); // flush initial effect so HTTP request is queued
+    TestBed.tick(); // flush initial effect so HTTP request is queued
   }
 
   afterEach(() => {
@@ -102,7 +102,7 @@ describe('ExploreService', () => {
     httpMock.expectOne('assets/explore/friuli-venezia-giulia.json').flush(MOCK_DATA);
 
     regionSignal.set(TOSCANA);
-    TestBed.flushEffects();
+    TestBed.tick();
     httpMock.expectOne('assets/explore/toscana.json').flush(MOCK_DATA);
     expect(service.prompts().length).toBe(1);
   });
@@ -113,11 +113,11 @@ describe('ExploreService', () => {
 
     // Change away then back
     regionSignal.set(TOSCANA);
-    TestBed.flushEffects();
+    TestBed.tick();
     httpMock.expectOne('assets/explore/toscana.json').flush(MOCK_DATA);
 
     regionSignal.set(FRIULI);
-    TestBed.flushEffects();
+    TestBed.tick();
     httpMock.expectNone('assets/explore/friuli-venezia-giulia.json'); // cache hit
     expect(service.prompts().length).toBe(1);
   });
@@ -130,7 +130,7 @@ describe('ExploreService', () => {
 
     // Second region also fails — should use cached _default
     regionSignal.set(TOSCANA);
-    TestBed.flushEffects();
+    TestBed.tick();
     httpMock.expectOne('assets/explore/toscana.json').error(new ErrorEvent('404'));
     httpMock.expectNone('assets/explore/_default.json');
     expect(service.prompts()[0].id).toBe('default');

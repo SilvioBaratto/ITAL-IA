@@ -1,0 +1,6 @@
+node_modules
+dist
+.angular
+e2e-screenshots
+test-results
+playwright-report

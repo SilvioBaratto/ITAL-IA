@@ -57,7 +57,7 @@ const GROUP_GRADIENTS: Record<RegionGroup, string> = {
             lucideMapPin
             class="w-5 h-5 shrink-0 mt-0.5"
             [class]="imageError() ? 'text-primary' : 'text-white'"
-            strokeWidth="1.5"
+            strokeWidth="1"
             aria-hidden="true"
           ></svg>
         </div>
@@ -110,7 +110,7 @@ const GROUP_GRADIENTS: Record<RegionGroup, string> = {
             lucideMapPin
             class="w-5 h-5 shrink-0 mt-0.5"
             [class]="imageError() ? 'text-text-tertiary' : 'text-white/60'"
-            strokeWidth="1.5"
+            strokeWidth="1"
             aria-hidden="true"
           ></svg>
           <span

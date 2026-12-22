@@ -106,14 +106,14 @@ describe('ThemeService', () => {
 
   it('effect adds dark class to documentElement when isDark is true', () => {
     setup({ storedTheme: 'dark' });
-    TestBed.flushEffects();
+    TestBed.tick();
     expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 
   it('effect removes dark class from documentElement when isDark is false', () => {
     document.documentElement.classList.add('dark'); // pre-existing class
     setup({ storedTheme: 'light' });
-    TestBed.flushEffects();
+    TestBed.tick();
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 

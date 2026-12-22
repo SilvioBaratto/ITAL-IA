@@ -3,6 +3,7 @@ import {
   HttpClient,
   provideHttpClient,
   withInterceptors,
+  withXhr,
 } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -27,7 +28,7 @@ function configure(token: string | null): {
 
   TestBed.configureTestingModule({
     providers: [
-      provideHttpClient(withInterceptors([authInterceptor])),
+      provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
       provideHttpClientTesting(),
       { provide: AuthService, useValue: authServiceSpy },
       { provide: Router, useValue: { navigate: vi.fn() } },

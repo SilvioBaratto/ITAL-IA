@@ -77,7 +77,8 @@
       @if (geoService.loading()) {
       <svg lucideLoader class="w-4 h-4 animate-spin shrink-0" aria-hidden="true"></svg>
       } @else {
-      <svg lucideLocate class="w-4 h-4 shrink-0" [class.text-success]="geoService.hasPosition()" aria-hidden="true"></svg>
+      <!-- [class], not [class.name]: the icon rewrites its class attribute and drops the latter. -->
+      <svg lucideLocate class="w-4 h-4 shrink-0" [class]="geoService.hasPosition() ? 'text-success' : ''" aria-hidden="true"></svg>
       }
       <span class="truncate">{{ geoService.hasPosition() ? (geoService.comuneName() || 'Posizione attiva') : 'Posizione' }}</span>
     </button>

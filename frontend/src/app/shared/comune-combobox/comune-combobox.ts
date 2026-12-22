@@ -99,7 +99,7 @@ function scoreComune(query: string, name: string): number {
           <svg
             lucideX
             class="w-3 h-3"
-            strokeWidth="2.5"
+            strokeWidth="2"
             aria-hidden="true"
           ></svg>
         </button>

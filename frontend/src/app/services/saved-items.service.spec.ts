@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { SavedItemsService } from './saved-items.service';
 import { RegionService } from './region.service';
@@ -44,7 +44,7 @@ describe('SavedItemsService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: RegionService, useValue: fakeRegionService },
       ],
@@ -52,7 +52,7 @@ describe('SavedItemsService', () => {
 
     service = TestBed.inject(SavedItemsService);
     httpMock = TestBed.inject(HttpTestingController);
-    TestBed.flushEffects(); // flush constructor effect so initial HTTP request is queued
+    TestBed.tick(); // flush constructor effect so initial HTTP request is queued
   }
 
   /** Flush the initial load request triggered by the constructor effect. */
@@ -243,7 +243,7 @@ describe('SavedItemsService', () => {
     expect(service.savedItems().length).toBe(1);
 
     regionSignal.set(TOSCANA);
-    TestBed.flushEffects();
+    TestBed.tick();
 
     const req = httpMock.expectOne((r) => r.url === ENDPOINT);
     expect(req.request.params.get('region')).toBe('toscana');

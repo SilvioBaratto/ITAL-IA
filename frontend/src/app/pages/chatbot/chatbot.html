@@ -188,9 +188,9 @@
                   [class.text-primary]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent))"
                   [attr.aria-label]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? 'Rimuovi ' + link.text + ' dai preferiti' : 'Salva ' + link.text + ' nei preferiti'"
                   [attr.aria-pressed]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent))">
+                  <!-- [class], not [class.name]: the icon rewrites its class attribute and drops the latter. -->
                   <svg lucideBookmark class="w-3 h-3"
-                    [class.text-primary]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent))"
-                    [class.text-text-secondary]="!isItemSaved(link.text, getItemCategory(link.text, msg.richContent))"
+                    [class]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? 'text-primary' : 'text-text-secondary'"
                     [attr.fill]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? 'currentColor' : 'none'"
                     [attr.stroke-width]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? '0' : '1.5'"></svg>
                 </button>
