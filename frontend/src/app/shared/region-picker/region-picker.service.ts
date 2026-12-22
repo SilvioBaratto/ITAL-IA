@@ -5,6 +5,9 @@ import { MatDialog } from '@angular/material/dialog';
 import { WindowSizeClassService } from '../layout/window-size-class.service';
 import { REGION_PICKER_TITLE, RegionPickerComponent } from './region-picker';
 
+const DIALOG_WIDTH = '420px';
+const DIALOG_MAX_HEIGHT = '80dvh';
+
 /** Opens the region picker on the surface that suits the window. */
 @Injectable({ providedIn: 'root' })
 export class RegionPickerService {
@@ -26,8 +29,8 @@ export class RegionPickerService {
     }
     this.dialog.open(RegionPickerComponent, {
       ariaLabel: REGION_PICKER_TITLE,
-      width: '420px',
-      maxHeight: '80dvh',
+      width: DIALOG_WIDTH,
+      maxHeight: DIALOG_MAX_HEIGHT,
     });
   }
 }
