@@ -72,7 +72,7 @@ export class NavigationControlsService {
     this.regionPicker.open();
   }
 
-  /** Moves to the next colour scheme preference. */
+  /** Flips between the light and the dark look. */
   toggleTheme(): void {
     this.themeService.toggleTheme();
   }

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 
+import { ChatActionsService } from '../../services/chat-actions.service';
 import { ToastService } from '../../services/toast.service';
 import { LayoutComponent } from './layout';
 
@@ -32,5 +33,16 @@ describe('LayoutComponent', () => {
 
     await vi.waitFor(() => expect(notices()).toHaveLength(0));
     expect(undo).not.toHaveBeenCalled();
+  });
+
+  it('drops the unsent chat draft when the signed-in shell is destroyed', () => {
+    const shell = TestBed.createComponent(LayoutComponent);
+    shell.detectChanges();
+    const chatActions = TestBed.inject(ChatActionsService);
+    chatActions.draft.set('Dove posso cenare a Udine?');
+
+    shell.destroy();
+
+    expect(chatActions.draft()).toBe('');
   });
 });

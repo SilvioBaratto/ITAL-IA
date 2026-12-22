@@ -74,21 +74,40 @@ describe('ThemeService', () => {
     expect(service.theme()).toBe('system');
   });
 
-  it('toggleTheme cycles system → light → dark → system', () => {
-    const service = setup();
-    expect(service.theme()).toBe('system');
-    service.toggleTheme();
-    expect(service.theme()).toBe('light');
-    service.toggleTheme();
-    expect(service.theme()).toBe('dark');
-    service.toggleTheme();
-    expect(service.theme()).toBe('system');
-  });
+  for (const { os, prefersDark, override } of [
+    { os: 'light', prefersDark: false, override: 'dark' },
+    { os: 'dark', prefersDark: true, override: 'light' },
+  ] as const) {
+    it(`toggleTheme flips the look on each press and then follows the ${os} OS again`, () => {
+      const service = setup({ prefersDark });
 
-  it('toggleTheme persists the new value to localStorage', () => {
+      service.toggleTheme();
+      expect(service.theme()).toBe(override);
+      expect(service.isDark()).toBe(!prefersDark);
+
+      service.toggleTheme();
+      expect(service.theme()).toBe('system');
+      expect(service.isDark()).toBe(prefersDark);
+    });
+
+    it(`toggleTheme flips the look of a stored preference that matches a ${os} OS`, () => {
+      const service = setup({ prefersDark, storedTheme: os });
+
+      service.toggleTheme();
+
+      expect(service.theme()).toBe(override);
+      expect(service.isDark()).toBe(!prefersDark);
+    });
+  }
+
+  it('toggleTheme persists each new value to localStorage', () => {
     const service = setup();
-    service.toggleTheme(); // system → light
-    expect(localStorage.setItem).toHaveBeenCalledWith('italia-theme', 'light');
+
+    service.toggleTheme();
+    expect(localStorage.setItem).toHaveBeenLastCalledWith('italia-theme', 'dark');
+
+    service.toggleTheme();
+    expect(localStorage.setItem).toHaveBeenLastCalledWith('italia-theme', 'system');
   });
 
   it('toggleTheme adds theme-transitioning class and removes it after 150ms', () => {

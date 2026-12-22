@@ -16,6 +16,7 @@ import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/mat
 import { NavigationEnd, Router, RouterOutlet, TitleStrategy } from '@angular/router';
 import { filter } from 'rxjs';
 
+import { ChatActionsService } from '../../services/chat-actions.service';
 import { ToastService } from '../../services/toast.service';
 import { NavBarComponent } from '../navigation/nav-bar';
 import { NavRailComponent } from '../navigation/nav-rail';
@@ -52,6 +53,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private readonly titleStrategy = inject(TitleStrategy);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toastService = inject(ToastService);
+  private readonly chatActions = inject(ChatActionsService);
   private readonly windowSizeClass = inject(WindowSizeClassService).current;
   private readonly mainContent = viewChild<ElementRef<HTMLElement>>('mainContent');
 
@@ -78,6 +80,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     // The snack bar is an overlay and would outlive the session, still offering its undo.
     this.toastService.dismiss();
+    // The draft lives in a root service, where the next account to use this tab would find it.
+    this.chatActions.draft.set('');
   }
 
   protected skipToContent(event: Event): void {
