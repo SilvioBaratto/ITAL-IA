@@ -5,7 +5,13 @@ import { SwipeToCloseDirective } from './swipe-to-close.directive';
 
 @Component({
   imports: [SwipeToCloseDirective],
-  template: `<div appSwipeToClose (swipedDown)="countClose()"></div>`,
+  template: `
+    <section>
+      <div appSwipeToClose (swipedDown)="countClose()">
+        <ul></ul>
+      </div>
+    </section>
+  `,
 })
 class SheetHost {
   closeCount = 0;
@@ -17,6 +23,8 @@ class SheetHost {
 
 describe('SwipeToCloseDirective', () => {
   let sheet: HTMLElement;
+  let wrapper: HTMLElement;
+  let list: HTMLElement;
   let sheetHost: SheetHost;
 
   beforeEach(() => {
@@ -24,20 +32,27 @@ describe('SwipeToCloseDirective', () => {
     const fixture = TestBed.createComponent(SheetHost);
     fixture.detectChanges();
     sheetHost = fixture.componentInstance;
+    wrapper = fixture.nativeElement.querySelector('section');
     sheet = fixture.nativeElement.querySelector('div');
+    list = fixture.nativeElement.querySelector('ul');
   });
 
-  function touch(type: string, clientY?: number, clientX = 0): Event {
+  function touch(type: string, clientY?: number, clientX = 0, target = sheet): Event {
     const touches = clientY === undefined ? [] : [{ clientX, clientY }];
-    const event = Object.assign(new Event(type, { cancelable: true }), { touches });
-    sheet.dispatchEvent(event);
+    const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches });
+    target.dispatchEvent(event);
     return event;
   }
 
-  function drag(fromY: number, toY: number): void {
-    touch('touchstart', fromY);
-    touch('touchmove', toY);
-    touch('touchend');
+  function drag(fromY: number, toY: number, target = sheet): void {
+    touch('touchstart', fromY, 0, target);
+    touch('touchmove', toY, 0, target);
+    touch('touchend', undefined, 0, target);
+  }
+
+  // jsdom lays nothing out, so an element only counts as scrolled if told so.
+  function scrollDown(element: HTMLElement): void {
+    Object.defineProperty(element, 'scrollTop', { value: 40 });
   }
 
   it('emits after a 100px drag down', () => {
@@ -58,13 +73,37 @@ describe('SwipeToCloseDirective', () => {
     expect(sheetHost.closeCount).toBe(0);
   });
 
-  it('ignores a drag that begins while the content is scrolled down', () => {
-    Object.defineProperty(sheet, 'scrollTop', { value: 40 });
+  it('ignores a drag that begins while the host is scrolled down', () => {
+    scrollDown(sheet);
 
     drag(0, 100);
 
     expect(sheetHost.closeCount).toBe(0);
     expect(sheet.style.transform).toBe('');
+  });
+
+  it('ignores a drag while an ancestor of the host is scrolled down', () => {
+    scrollDown(wrapper);
+
+    drag(0, 100);
+
+    expect(sheetHost.closeCount).toBe(0);
+    expect(sheet.style.transform).toBe('');
+  });
+
+  it('ignores a drag on a child of the host that is scrolled down', () => {
+    scrollDown(list);
+
+    drag(0, 100, list);
+
+    expect(sheetHost.closeCount).toBe(0);
+    expect(sheet.style.transform).toBe('');
+  });
+
+  it('emits for a drag that begins on unscrolled content inside the host', () => {
+    drag(0, 100, list);
+
+    expect(sheetHost.closeCount).toBe(1);
   });
 
   it('follows the finger until it lifts', () => {

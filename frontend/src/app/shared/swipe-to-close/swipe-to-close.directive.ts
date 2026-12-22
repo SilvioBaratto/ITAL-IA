@@ -2,11 +2,20 @@ import { Directive, ElementRef, inject, output } from '@angular/core';
 
 const CLOSE_DISTANCE_PX = 80;
 
+// The scroller that the finger would move can be inside the host, such as a list, or around it,
+// such as the bottom sheet container.
+function isInScrolledContent(touched: EventTarget | null): boolean {
+  for (let element = touched as Element | null; element; element = element.parentElement) {
+    if (element.scrollTop > 0) return true;
+  }
+  return false;
+}
+
 /**
  * Lets a sheet be dismissed by dragging it down, the host following the finger.
  *
- * Put it on the element that scrolls: only the host's own scroll position is checked, so on a
- * wrapper a swipe through scrolled content would close the sheet instead of scrolling it.
+ * A swipe through content that is scrolled down scrolls it instead. This holds for a scroller
+ * inside or around the host, so the host need not be the element that scrolls.
  */
 @Directive({
   selector: '[appSwipeToClose]',
@@ -19,8 +28,8 @@ const CLOSE_DISTANCE_PX = 80;
 })
 export class SwipeToCloseDirective {
   /**
-   * Fires on release of a drag that went more than 80px down and began with the host scrolled to
-   * the top.
+   * Fires on release of a drag that went more than 80px down and began with nothing scrolled down,
+   * from the touched element up to the document.
    */
   readonly swipedDown = output<void>();
 
@@ -30,7 +39,7 @@ export class SwipeToCloseDirective {
 
   protected startDrag(event: TouchEvent): void {
     this.abandonDrag();
-    if (this.element.scrollTop > 0) return;
+    if (isInScrolledContent(event.target)) return;
     const { clientX, clientY } = event.touches[0];
     this.origin = { x: clientX, y: clientY };
   }
