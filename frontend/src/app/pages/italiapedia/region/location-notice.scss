@@ -1,5 +1,7 @@
 $icon-size: 1rem;
 $text-width: 12rem;
+$offer-outline: color-mix(in srgb, var(--mat-sys-tertiary) 30%, transparent);
+$offer-wash: color-mix(in srgb, var(--mat-sys-tertiary) 10%, transparent);
 
 // The page spaces its parts, and this one has none when there is nothing to say.
 :host {
@@ -18,9 +20,9 @@ svg {
   align-items: center;
   gap: 8px 12px;
   padding: 8px 8px 8px 16px;
-  border: 1px solid color-mix(in srgb, var(--mat-sys-tertiary) 30%, transparent);
+  border: 1px solid $offer-outline;
   border-radius: var(--mat-sys-corner-medium);
-  background: color-mix(in srgb, var(--mat-sys-tertiary) 10%, transparent);
+  background: $offer-wash;
   font: var(--mat-sys-body-medium);
 
   > svg {

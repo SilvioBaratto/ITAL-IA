@@ -12,6 +12,9 @@ import { OnVisibleDirective } from '../../../shared/utils/on-visible.directive';
 import { CategorySection } from './category-sections';
 import { LoadErrorComponent } from './load-error';
 
+/** The height of the placeholder that stands for a place card on its way. */
+export const CARD_SKELETON_HEIGHT = '10rem';
+
 /** The places of one category: a preview of them, or all of them a page at a time. */
 @Component({
   selector: 'app-category-section',
@@ -36,6 +39,7 @@ import { LoadErrorComponent } from './load-error';
 export class CategorySectionComponent {
   protected readonly icons = icons;
   protected readonly spinnerDiameter = BUTTON_SPINNER_DIAMETER;
+  protected readonly cardSkeletonHeight = CARD_SKELETON_HEIGHT;
   protected readonly skeletonCards = Array.from({ length: TUTTI_PREVIEW_SIZE }, (_, card) => card);
 
   readonly section = input.required<CategorySection>();

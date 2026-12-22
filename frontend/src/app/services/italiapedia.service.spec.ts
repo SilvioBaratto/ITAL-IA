@@ -12,6 +12,7 @@ const PLACES_ENDPOINT = `${environment.apiUrl}poi`;
 const COMUNI_ENDPOINT = `${environment.apiUrl}comuni`;
 const FRIULI_ID = 'friuli-venezia-giulia';
 const VENETO_ID = 'veneto';
+const UDINE_ID = 'comune-udine';
 const STATS: PoiStatItem[] = [{ category: 'RESTAURANT', count: 3 }];
 const SERVER_ERROR = { status: 500, statusText: 'Server Error' };
 
@@ -87,7 +88,7 @@ describe('ItaliapediaService', () => {
       service.fetchStats(FRIULI_ID);
       const replaced = pendingRequest();
 
-      service.fetchStats(FRIULI_ID, 'comune-udine');
+      service.fetchStats(FRIULI_ID, UDINE_ID);
 
       expect(replaced.cancelled).toBe(true);
       pendingRequest().flush(STATS);
@@ -99,7 +100,7 @@ describe('ItaliapediaService', () => {
       service.fetchStats(FRIULI_ID);
       pendingRequest().flush(STATS);
 
-      service.fetchStats(FRIULI_ID, 'comune-udine');
+      service.fetchStats(FRIULI_ID, UDINE_ID);
 
       expect(service.stats()).toEqual(STATS);
       pendingRequest().flush([]);
@@ -117,80 +118,134 @@ describe('ItaliapediaService', () => {
   });
 
   describe('comune list', () => {
-    // The service keeps what it loaded, so each test asks for a region of its own.
     it('says that a list failed, reports why, and asks again when told to', () => {
-      service.fetchComuni('marche');
+      service.fetchComuni(FRIULI_ID);
       comuniRequest().flush(null, SERVER_ERROR);
 
-      expect(service.comuniFailures().has('marche')).toBe(true);
+      expect(service.comuniFailures().has(FRIULI_ID)).toBe(true);
       expect(reportedErrors).toEqual(reportedServerError);
-      service.fetchComuni('marche');
+      service.fetchComuni(FRIULI_ID);
 
-      expect(service.comuniFailures().has('marche')).toBe(false);
+      expect(service.comuniFailures().has(FRIULI_ID)).toBe(false);
       comuniRequest().flush({ data: [], total: 0 });
     });
 
     it('asks for a list only once while it is on its way, and not again once it has it', () => {
-      service.fetchComuni('umbria');
-      service.fetchComuni('umbria');
+      service.fetchComuni(FRIULI_ID);
+      service.fetchComuni(FRIULI_ID);
 
       comuniRequest().flush({ data: [], total: 0 });
-      service.fetchComuni('umbria');
+      service.fetchComuni(FRIULI_ID);
 
       httpMock.expectNone(requestTo(COMUNI_ENDPOINT));
+    });
+
+    it('asks for the whole list, and gives its coordinates as numbers', () => {
+      service.fetchComuni(FRIULI_ID);
+      const request = comuniRequest();
+
+      expect(request.request.params.toString()).toBe(`regionId=${FRIULI_ID}&limit=1000`);
+      request.flush({ data: [{ id: UDINE_ID, latitude: '46.07', longitude: 13.23 }], total: 1 });
+      expect(service.comuniForRegion(FRIULI_ID)).toMatchObject([
+        { id: UDINE_ID, latitude: 46.07, longitude: 13.23 },
+      ]);
     });
   });
 
   describe('category pages', () => {
-    // The service keeps every page it loaded, so each test uses a region of its own.
-    const previewState = (regionId: string) =>
-      service.categoryStore().get(buildCategoryKey(regionId, null, 'RESTAURANT', 'preview'));
-    const listState = (regionId: string) =>
-      service.categoryStore().get(buildCategoryKey(regionId, null, 'RESTAURANT', 'paginated'));
+    const previewState = () =>
+      service.categoryStore().get(buildCategoryKey(FRIULI_ID, null, 'RESTAURANT', 'preview'));
+    const listState = () =>
+      service.categoryStore().get(buildCategoryKey(FRIULI_ID, null, 'RESTAURANT', 'paginated'));
+    const loadPreview = () => service.loadCategoryPreview(FRIULI_ID, null, 'RESTAURANT');
+    const loadPage = (offset: number) =>
+      service.loadCategoryPage(FRIULI_ID, null, 'RESTAURANT', offset);
+
+    it('asks for a short preview of the best documented places, and for full pages', () => {
+      loadPreview();
+      const preview = placesRequest();
+      service.loadCategoryPage(FRIULI_ID, UDINE_ID, 'RESTAURANT', 0);
+      const page = placesRequest();
+
+      expect(preview.request.params.toString()).toBe(
+        `regionId=${FRIULI_ID}&category=RESTAURANT&limit=6&offset=0&order=curated`,
+      );
+      expect(page.request.params.toString()).toBe(
+        `regionId=${FRIULI_ID}&category=RESTAURANT&limit=50&offset=0&order=default&comuneId=${UDINE_ID}`,
+      );
+      preview.flush({ data: [], total: 0 });
+      page.flush({ data: [], total: 0 });
+    });
 
     it('marks a preview that failed, reports why, and asks for it again', () => {
-      service.loadCategoryPreview('lazio', null, 'RESTAURANT');
+      loadPreview();
       placesRequest().flush(null, SERVER_ERROR);
 
-      expect(previewState('lazio')).toMatchObject({ failed: true, loading: false });
+      expect(previewState()).toMatchObject({ failed: true, loading: false });
       expect(reportedErrors).toEqual(reportedServerError);
-      service.loadCategoryPreview('lazio', null, 'RESTAURANT');
+      loadPreview();
 
       placesRequest().flush({ data: [PLACE], total: 1 });
-      expect(previewState('lazio')).toMatchObject({ failed: false, items: [PLACE] });
+      expect(previewState()).toMatchObject({ failed: false, items: [PLACE] });
     });
 
     it('asks for a preview only once while it is on its way, and not again once it has it', () => {
-      service.loadCategoryPreview('puglia', null, 'RESTAURANT');
-      service.loadCategoryPreview('puglia', null, 'RESTAURANT');
+      loadPreview();
+      loadPreview();
 
       placesRequest().flush({ data: [PLACE], total: 1 });
-      service.loadCategoryPreview('puglia', null, 'RESTAURANT');
+      loadPreview();
 
       httpMock.expectNone(requestTo(PLACES_ENDPOINT));
     });
 
+    it('asks for a later page only when places are missing from its offset on', () => {
+      loadPage(0);
+      loadPage(0);
+      placesRequest().flush({ data: [PLACE, PLACE], total: 3 });
+      loadPage(1);
+      httpMock.expectNone(requestTo(PLACES_ENDPOINT));
+
+      loadPage(2);
+      placesRequest().flush({ data: [PLACE], total: 3 });
+      loadPage(3);
+
+      httpMock.expectNone(requestTo(PLACES_ENDPOINT));
+      expect(listState()!.items).toHaveLength(3);
+    });
+
+    it('starts a list again from its first page, still knowing how long it is', () => {
+      loadPage(0);
+      placesRequest().flush({ data: [PLACE], total: 3 });
+
+      loadPage(0);
+
+      expect(listState()).toMatchObject({ loading: true, items: [], total: 3 });
+      placesRequest().flush({ data: [PLACE], total: 3 });
+      expect(listState()!.items).toHaveLength(1);
+    });
+
     it('keeps the places of earlier pages when a later one fails, and loads it on request', () => {
-      service.loadCategoryPage('molise', null, 'RESTAURANT', 0);
+      loadPage(0);
       placesRequest().flush({ data: [PLACE], total: 2 });
-      service.loadCategoryPage('molise', null, 'RESTAURANT', 1);
+      loadPage(1);
       placesRequest().flush(null, SERVER_ERROR);
 
-      expect(listState('molise')).toMatchObject({ failed: true, items: [PLACE], total: 2 });
+      expect(listState()).toMatchObject({ failed: true, items: [PLACE], total: 2 });
       expect(reportedErrors).toEqual(reportedServerError);
-      service.loadCategoryPage('molise', null, 'RESTAURANT', 1);
+      loadPage(1);
 
-      expect(listState('molise')).toMatchObject({ failed: false, loading: true });
+      expect(listState()).toMatchObject({ failed: false, loading: true });
       placesRequest().flush({ data: [PLACE], total: 2 });
-      expect(listState('molise')!.items).toHaveLength(2);
+      expect(listState()!.items).toHaveLength(2);
     });
 
     it('marks a first page that failed', () => {
-      service.loadCategoryPage('sicilia', null, 'RESTAURANT', 0);
+      loadPage(0);
 
       placesRequest().flush(null, SERVER_ERROR);
 
-      expect(listState('sicilia')).toMatchObject({ failed: true, loading: false, items: [] });
+      expect(listState()).toMatchObject({ failed: true, loading: false, items: [] });
     });
   });
 });

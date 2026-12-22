@@ -7,6 +7,10 @@ import { icons } from '../../../shared/icons';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton';
 import { LoadErrorComponent } from './load-error';
 
+// The placeholders take the size of the two number pills to come.
+const PILL_SKELETON_WIDTHS = ['6rem', '7rem'];
+const PILL_SKELETON_HEIGHT = '2rem';
+
 /** The card that introduces a region: its name, its numbers and the way to the chat about it. */
 @Component({
   selector: 'app-region-header',
@@ -17,6 +21,8 @@ import { LoadErrorComponent } from './load-error';
 })
 export class RegionHeaderComponent {
   protected readonly icons = icons;
+  protected readonly skeletonWidths = PILL_SKELETON_WIDTHS;
+  protected readonly skeletonHeight = PILL_SKELETON_HEIGHT;
 
   readonly name = input.required<string>();
   readonly placeCount = input.required<number>();

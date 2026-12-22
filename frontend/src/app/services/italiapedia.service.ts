@@ -8,7 +8,10 @@ import { Comune, PaginatedComuneResponse } from '../models/comune.model';
 /// Page size used by the single-category "flat list + auto-load" mode.
 const SINGLE_CATEGORY_PAGE_SIZE = 50;
 
-/// Page size used by the Tutti "6 per category" preview.
+// The comune field offers the whole list, so it is asked for in one request.
+const COMUNI_PAGE_SIZE = 1000;
+
+/** How many places of each category are shown while all categories are. */
 export const TUTTI_PREVIEW_SIZE = 6;
 
 export type CategoryViewMode = 'preview' | 'paginated';
@@ -32,6 +35,56 @@ export function buildCategoryKey(
   mode: CategoryViewMode,
 ): string {
   return `${regionId}:${comuneId ?? ''}:${category}:${mode}`;
+}
+
+// How many places each mode asks for at a time, and in which order of the API.
+const PAGE_OF_MODE = {
+  preview: { limit: TUTTI_PREVIEW_SIZE, order: 'curated' },
+  paginated: { limit: SINGLE_CATEGORY_PAGE_SIZE, order: 'default' },
+} as const;
+
+/** Which places of a category are asked for. */
+interface PlacesQuery {
+  regionId: string;
+  comuneId: string | null;
+  category: PoiCategory;
+  mode: CategoryViewMode;
+  offset: number;
+}
+
+type LoadedPlaces = Pick<CategoryPageState, 'items' | 'total'>;
+
+function placesParams({ regionId, comuneId, category, mode, offset }: PlacesQuery) {
+  const { limit, order } = PAGE_OF_MODE[mode];
+  const params: Record<string, string> = {
+    regionId,
+    category,
+    limit: String(limit),
+    offset: String(offset),
+    order,
+  };
+  if (comuneId) params['comuneId'] = comuneId;
+  return params;
+}
+
+// The first page may be asked for again; a later one only while places are missing from it on.
+function isPageWanted(state: CategoryPageState | undefined, offset: number): boolean {
+  if (!state) return true;
+  if (state.loading) return false;
+  if (offset === 0) return true;
+  return state.items.length < state.total && offset >= state.items.length;
+}
+
+const asNumber = (value: number | string) =>
+  typeof value === 'string' ? parseFloat(value) : value;
+
+// The API sends Prisma's decimal fields as strings, and the app measures distances with them.
+function withNumericCoordinates(comune: Comune): Comune {
+  return {
+    ...comune,
+    latitude: asNumber(comune.latitude),
+    longitude: asNumber(comune.longitude),
+  };
 }
 
 @Injectable({
@@ -197,31 +250,24 @@ export class ItaliapediaService {
 
     this.http
       .get<PaginatedComuneResponse>(this.comuniEndpoint, {
-        params: { regionId, limit: '1000' },
+        params: { regionId, limit: String(COMUNI_PAGE_SIZE) },
       })
       .subscribe({
-        next: (response) => {
-          // Prisma Decimal fields come back as strings in JSON — coerce
-          // once here so the rest of the app can treat them as numbers.
-          const normalized: Comune[] = response.data.map((c) => ({
-            ...c,
-            latitude: typeof c.latitude === 'string' ? parseFloat(c.latitude) : c.latitude,
-            longitude: typeof c.longitude === 'string' ? parseFloat(c.longitude) : c.longitude,
-          }));
-          this.pendingComuni.delete(regionId);
-          this.comuniCache.set(regionId, normalized);
-          this.comuniByRegionSignal.update((m) => {
-            const next = new Map(m);
-            next.set(regionId, normalized);
-            return next;
-          });
-        },
-        error: (error: unknown) => {
-          this.pendingComuni.delete(regionId);
-          this.setComuniFailed(regionId, true);
-          this.errorHandler.handleError(error);
-        },
+        next: ({ data }) => this.storeComuni(regionId, data.map(withNumericCoordinates)),
+        error: (error: unknown) => this.failComuni(regionId, error),
       });
+  }
+
+  private storeComuni(regionId: string, comuni: Comune[]): void {
+    this.pendingComuni.delete(regionId);
+    this.comuniCache.set(regionId, comuni);
+    this.comuniByRegionSignal.update((byRegion) => new Map(byRegion).set(regionId, comuni));
+  }
+
+  private failComuni(regionId: string, error: unknown): void {
+    this.pendingComuni.delete(regionId);
+    this.setComuniFailed(regionId, true);
+    this.errorHandler.handleError(error);
   }
 
   private setComuniFailed(regionId: string, failed: boolean): void {
@@ -269,117 +315,72 @@ export class ItaliapediaService {
    * does nothing while they are on their way or once they are there; after a failure, which is
    * reported to the `ErrorHandler`, it asks again. Safe to call from inside an `effect`.
    */
-  loadCategoryPreview(
-    regionId: string,
-    comuneId: string | null,
-    category: PoiCategory,
-  ): void {
-    const key = buildCategoryKey(regionId, comuneId, category, 'preview');
-    // Untracked: an effect that called this would otherwise re-run on the store's every write.
-    const current = untracked(() => this.categoryStoreSignal().get(key));
+  loadCategoryPreview(regionId: string, comuneId: string | null, category: PoiCategory): void {
+    const query: PlacesQuery = { regionId, comuneId, category, mode: 'preview', offset: 0 };
+    const current = this.stateOf(query);
     if (current && !current.failed) return;
-
-    this.updateCategoryState(key, {
-      items: [],
-      total: 0,
-      loading: true,
-      failed: false,
-      mode: 'preview',
-    });
-
-    const params: Record<string, string> = {
-      regionId,
-      category,
-      limit: String(TUTTI_PREVIEW_SIZE),
-      offset: '0',
-      order: 'curated',
-    };
-    if (comuneId) params['comuneId'] = comuneId;
-
-    this.http.get<PaginatedPoiResponse>(this.endpoint, { params }).subscribe({
-      next: (response) => {
-        this.updateCategoryState(key, {
-          items: response.data,
-          total: response.total,
-          loading: false,
-          failed: false,
-          mode: 'preview',
-        });
-      },
-      error: (error: unknown) => {
-        this.updateCategoryState(key, {
-          items: [],
-          total: 0,
-          loading: false,
-          failed: true,
-          mode: 'preview',
-        });
-        this.errorHandler.handleError(error);
-      },
-    });
+    this.loadPlaces(query);
   }
 
-  /// Fetches one paginated page (default order) and APPENDS the result to
-  /// the existing accumulated list. Used in single-category mode. Offset 0
-  /// resets the list; any other offset appends.
-  ///
-  /// As with `loadCategoryPreview`, the store read is wrapped in
-  /// `untracked` so this method stays safe to call from inside an effect.
+  /**
+   * Loads one page of a category, in the API's default order, under its `paginated` key: offset 0
+   * starts the list again, any other adds to it. It does nothing while a page is on its way, nor
+   * for a later offset whose places are already there or do not exist. A failure keeps what was
+   * loaded, and is reported to the `ErrorHandler`. Safe to call from inside an `effect`.
+   *
+   * @param offset - how many places come before the page
+   */
   loadCategoryPage(
     regionId: string,
     comuneId: string | null,
     category: PoiCategory,
     offset: number,
   ): void {
-    const key = buildCategoryKey(regionId, comuneId, category, 'paginated');
-    const current = untracked(() => this.categoryStoreSignal().get(key));
+    const query: PlacesQuery = { regionId, comuneId, category, mode: 'paginated', offset };
+    // A sticky intersection observer fires rapidly, and would ask for the same page twice.
+    if (!isPageWanted(this.stateOf(query), offset)) return;
+    this.loadPlaces(query);
+  }
 
-    // Guard: if we're already loading, or we've already loaded everything
-    // past this offset, skip. Otherwise a sticky intersection observer
-    // fires rapidly and double-requests.
-    if (current?.loading) return;
-    if (current && offset > 0 && current.items.length >= current.total) return;
-    if (current && offset > 0 && offset < current.items.length) return;
-
-    this.updateCategoryState(key, {
-      items: offset === 0 ? [] : (current?.items ?? []),
-      total: current?.total ?? 0,
-      loading: true,
-      failed: false,
-      mode: 'paginated',
+  private loadPlaces(query: PlacesQuery): void {
+    this.writeLoading(query);
+    this.http.get<PaginatedPoiResponse>(this.endpoint, { params: placesParams(query) }).subscribe({
+      next: (response) => this.writeLoaded(query, response),
+      error: (error: unknown) => this.writeFailed(query, error),
     });
+  }
 
-    const params: Record<string, string> = {
-      regionId,
-      category,
-      limit: String(SINGLE_CATEGORY_PAGE_SIZE),
-      offset: String(offset),
-      order: 'default',
-    };
-    if (comuneId) params['comuneId'] = comuneId;
+  private writeLoading(query: PlacesQuery): void {
+    const { items, total } = this.placesOf(query);
+    const kept = { items: query.offset === 0 ? [] : items, total };
+    this.writeState(query, { ...kept, loading: true, failed: false });
+  }
 
-    this.http.get<PaginatedPoiResponse>(this.endpoint, { params }).subscribe({
-      next: (response) => {
-        const base = offset === 0 ? [] : (this.categoryStoreSignal().get(key)?.items ?? []);
-        this.updateCategoryState(key, {
-          items: [...base, ...response.data],
-          total: response.total,
-          loading: false,
-          failed: false,
-          mode: 'paginated',
-        });
-      },
-      error: (error: unknown) => {
-        this.updateCategoryState(key, {
-          items: this.categoryStoreSignal().get(key)?.items ?? [],
-          total: this.categoryStoreSignal().get(key)?.total ?? 0,
-          loading: false,
-          failed: true,
-          mode: 'paginated',
-        });
-        this.errorHandler.handleError(error);
-      },
-    });
+  private writeLoaded(query: PlacesQuery, { data, total }: PaginatedPoiResponse): void {
+    const earlier = query.offset === 0 ? [] : this.placesOf(query).items;
+    this.writeState(query, { items: [...earlier, ...data], total, loading: false, failed: false });
+  }
+
+  private writeFailed(query: PlacesQuery, error: unknown): void {
+    this.writeState(query, { ...this.placesOf(query), loading: false, failed: true });
+    this.errorHandler.handleError(error);
+  }
+
+  private writeState(query: PlacesQuery, state: Omit<CategoryPageState, 'mode'>): void {
+    const { regionId, comuneId, category, mode } = query;
+    const key = buildCategoryKey(regionId, comuneId, category, mode);
+    this.categoryStoreSignal.update((store) => new Map(store).set(key, { ...state, mode }));
+  }
+
+  // Untracked: an effect that loads places would otherwise re-run on the store's every write.
+  private stateOf({ regionId, comuneId, category, mode }: PlacesQuery) {
+    const key = buildCategoryKey(regionId, comuneId, category, mode);
+    return untracked(() => this.categoryStoreSignal().get(key));
+  }
+
+  private placesOf(query: PlacesQuery): LoadedPlaces {
+    const state = this.stateOf(query);
+    return { items: state?.items ?? [], total: state?.total ?? 0 };
   }
 
   /// Drops every `paginated` entry in the store. Called when the active
@@ -391,14 +392,6 @@ export class ItaliapediaService {
       for (const [k, v] of m) {
         if (v.mode !== 'paginated') next.set(k, v);
       }
-      return next;
-    });
-  }
-
-  private updateCategoryState(key: string, state: CategoryPageState): void {
-    this.categoryStoreSignal.update((m) => {
-      const next = new Map(m);
-      next.set(key, state);
       return next;
     });
   }

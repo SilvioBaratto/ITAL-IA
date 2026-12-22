@@ -8,6 +8,14 @@ $comune-width-wide: 15rem;
 $gutter: 16px;
 $gutter-wide: 32px;
 $message-height: 12rem;
+$field-height: 48px;
+$field-padding: 12px;
+// Above the cards that scroll under the filters.
+$filters-layer: 2;
+$filters-blur: 12px;
+$filters-divider: color-mix(in srgb, var(--mat-sys-outline-variant) 40%, transparent);
+// Translucent, so that the blurred page shows through.
+$filters-backdrop: color-mix(in srgb, var(--mat-sys-surface) 85%, transparent);
 
 // The shell clips what overflows it, so the page has to scroll itself.
 :host {
@@ -35,22 +43,22 @@ $message-height: 12rem;
 .filters {
   @include mat.form-field-overrides(
     (
-      container-height: 48px,
-      container-vertical-padding: 12px,
+      container-height: $field-height,
+      container-vertical-padding: $field-padding,
     )
   );
 
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: $filters-layer;
   display: flex;
   align-items: center;
   gap: 12px;
   margin-inline: (-$gutter);
   padding: 12px $gutter;
-  border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 40%, transparent);
-  background: color-mix(in srgb, var(--mat-sys-surface) 85%, transparent);
-  backdrop-filter: blur(12px);
+  border-bottom: 1px solid $filters-divider;
+  background: $filters-backdrop;
+  backdrop-filter: blur($filters-blur);
 
   @include bp.up(medium) {
     margin-inline: (-$gutter-wide);

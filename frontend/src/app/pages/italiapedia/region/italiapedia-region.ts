@@ -28,7 +28,7 @@ import { SkeletonComponent } from '../../../shared/skeleton/skeleton';
 import { isPoiCategory } from '../../../shared/utils/category-badge';
 import { HorizontalScrollDirective } from '../../../shared/utils/horizontal-scroll.directive';
 import { CategoryChipsComponent } from './category-chips';
-import { CategorySectionComponent } from './category-section';
+import { CARD_SKELETON_HEIGHT, CategorySectionComponent } from './category-section';
 import {
   ALL_FILTER,
   categoryChips,
@@ -39,10 +39,12 @@ import {
 } from './category-sections';
 import { LoadErrorComponent } from './load-error';
 import { LocationNoticeComponent } from './location-notice';
-import { RegionComuneFilter } from './region-comune-filter';
+import { COMUNE_PARAM, RegionComuneFilter } from './region-comune-filter';
 import { RegionHeaderComponent } from './region-header';
 
 const SKELETON_CARD_COUNT = 6;
+const LANDING_PATH = '/italiapedia';
+const CATEGORY_PARAM = 'category';
 
 const filterNamed = (name: string | null): CategoryFilter =>
   name && isPoiCategory(name) ? name : ALL_FILTER;
@@ -83,10 +85,11 @@ export class ItaliapediaRegionComponent implements OnInit {
 
   private readonly regionId = this.comuneFilter.regionId;
   protected readonly skeletonCards = Array.from({ length: SKELETON_CARD_COUNT }, (_, card) => card);
+  protected readonly cardSkeletonHeight = CARD_SKELETON_HEIGHT;
   protected readonly allFilter = ALL_FILTER;
 
   protected readonly activeFilter = signal(
-    filterNamed(this.route.snapshot.queryParamMap.get('category')),
+    filterNamed(this.route.snapshot.queryParamMap.get(CATEGORY_PARAM)),
   );
 
   protected readonly region = computed(
@@ -94,7 +97,7 @@ export class ItaliapediaRegionComponent implements OnInit {
   );
 
   protected readonly breadcrumbs = computed<BreadcrumbItem[]>(() => [
-    { label: 'Italiapedia', route: '/italiapedia' },
+    { label: 'Italiapedia', route: LANDING_PATH },
     { label: this.region()?.name ?? 'Regione' },
   ]);
 
@@ -167,7 +170,7 @@ export class ItaliapediaRegionComponent implements OnInit {
   ngOnInit(): void {
     const region = this.region();
     if (!region) {
-      void this.router.navigate(['/italiapedia']);
+      void this.router.navigate([LANDING_PATH]);
       return;
     }
     this.titleService.setTitle(`${region.name} — Italiapedia`);
@@ -176,8 +179,7 @@ export class ItaliapediaRegionComponent implements OnInit {
   }
 
   protected loadNumbers(): void {
-    const comuneId = this.comuneFilter.selected()?.id ?? null;
-    this.italiapediaService.fetchStats(this.regionId, comuneId);
+    this.italiapediaService.fetchStats(this.regionId, this.selectedComuneId());
   }
 
   protected setFilter(filter: CategoryFilter): void {
@@ -197,8 +199,8 @@ export class ItaliapediaRegionComponent implements OnInit {
   }
 
   protected retryCategory({ category, paged, places }: CategorySection): void {
-    const comuneId = this.comuneFilter.selected()?.id ?? null;
     if (!paged) {
+      const comuneId = this.selectedComuneId();
       this.italiapediaService.loadCategoryPreview(this.regionId, comuneId, category);
     } else if (!this.pageState(category, 'paginated')?.loading) {
       this.loadPage(category, places.length);
@@ -211,27 +213,30 @@ export class ItaliapediaRegionComponent implements OnInit {
   }
 
   protected openRegionOf(comune: Comune): void {
-    void this.router.navigate(['/italiapedia', comune.regionId], {
-      queryParams: { comune: comune.name.toLowerCase() },
+    void this.router.navigate([LANDING_PATH, comune.regionId], {
+      queryParams: { [COMUNE_PARAM]: comune.name.toLowerCase() },
     });
   }
 
+  private selectedComuneId(): string | null {
+    return this.comuneFilter.selected()?.id ?? null;
+  }
+
   private pageState(category: PoiCategory, mode: CategoryViewMode) {
-    const comuneId = this.comuneFilter.selected()?.id ?? null;
-    const key = buildCategoryKey(this.regionId, comuneId, category, mode);
+    const key = buildCategoryKey(this.regionId, this.selectedComuneId(), category, mode);
     return this.italiapediaService.categoryStore().get(key);
   }
 
   private loadPage(category: PoiCategory, offset: number): void {
-    const comuneId = this.comuneFilter.selected()?.id ?? null;
+    const comuneId = this.selectedComuneId();
     this.italiapediaService.loadCategoryPage(this.regionId, comuneId, category, offset);
   }
 
   private loadShownPlaces(): void {
     const chosen = this.activeFilter();
-    const comuneId = this.comuneFilter.selected()?.id ?? null;
+    const comuneId = this.selectedComuneId();
     if (chosen !== ALL_FILTER) {
-      // Untracked, here and below: the service reads the store it then writes.
+      // Untracked, here and below: what a load reads on its way must not re-run this effect.
       untracked(() => this.italiapediaService.loadCategoryPage(this.regionId, comuneId, chosen, 0));
       return;
     }
@@ -250,8 +255,8 @@ export class ItaliapediaRegionComponent implements OnInit {
       void this.router.navigate([], {
         relativeTo: this.route,
         queryParams: {
-          category: chosen === ALL_FILTER ? null : chosen,
-          comune: comune?.name.toLowerCase() ?? null,
+          [CATEGORY_PARAM]: chosen === ALL_FILTER ? null : chosen,
+          [COMUNE_PARAM]: comune?.name.toLowerCase() ?? null,
         },
         queryParamsHandling: 'merge',
         replaceUrl: true,

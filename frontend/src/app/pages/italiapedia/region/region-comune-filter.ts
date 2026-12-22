@@ -11,13 +11,17 @@ import {
 import { ActivatedRoute } from '@angular/router';
 
 import { Comune } from '../../../models/comune.model';
-import { GeolocationService } from '../../../services/geolocation.service';
+import { GeolocationService, GeoPermissionState } from '../../../services/geolocation.service';
 import { ItaliapediaService } from '../../../services/italiapedia.service';
 import { distanceKm } from '../../../shared/utils/distance';
 import { readDismissedSuggestions, storeDismissedSuggestions } from './dismissed-suggestions';
 
 // A desktop located by its Wi-Fi can be this far off, so a match further away is not trusted.
 const MAX_DISTANCE_KM = 15;
+const LOCATION_GRANTED: GeoPermissionState = 'granted';
+
+/** The query parameter that names the comune a region page is filtered on. */
+export const COMUNE_PARAM = 'comune';
 
 const sameName = (comune: Comune, name: string) => comune.name.toLowerCase() === name.toLowerCase();
 
@@ -35,7 +39,7 @@ export class RegionComuneFilter implements OnDestroy {
 
   readonly regionId = this.route.snapshot.paramMap.get('regionId') ?? '';
   // Named by the address; kept until the comuni have loaded and it can be looked up.
-  private wantedName = this.route.snapshot.queryParamMap.get('comune');
+  private wantedName = this.route.snapshot.queryParamMap.get(COMUNE_PARAM);
   private readonly deepLinked = !!this.wantedName;
   private autoApplied = false;
   private readonly report = (error: unknown) => this.errorHandler.handleError(error);
@@ -143,7 +147,7 @@ export class RegionComuneFilter implements OnDestroy {
 
   // Browsers do not prompt once permission is granted, so this never interrupts the user.
   private locateSilently(): void {
-    if (this.geoService.permissionState() !== 'granted') return;
+    if (this.geoService.permissionState() !== LOCATION_GRANTED) return;
     untracked(() => void this.geoService.locateIfGranted());
   }
 

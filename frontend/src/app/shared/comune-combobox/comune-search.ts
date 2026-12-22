@@ -5,11 +5,11 @@ const DEFAULT_MATCH_LIMIT = 20;
 /** How well a name matches what was typed: the higher, the better. */
 const MATCH = { atStart: 3, atWordStart: 2, inside: 1, none: 0 } as const;
 
+// The combining marks that decomposing a letter leaves after it.
+const ACCENT_MARKS = /[\u0300-\u036f]/g;
+
 function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+  return text.toLowerCase().normalize('NFD').replace(ACCENT_MARKS, '');
 }
 
 function matchScore(query: string, name: string): number {

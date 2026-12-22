@@ -52,7 +52,7 @@
         <div class="pending" role="status">
           <span class="sr-only">Caricamento dei luoghi</span>
           @for (card of skeletonCards; track card) {
-            <app-skeleton height="10rem" radius="var(--mat-sys-corner-large)" />
+            <app-skeleton [height]="cardSkeletonHeight" radius="var(--mat-sys-corner-large)" />
           }
         </div>
       } @else if (nothingFound()) {

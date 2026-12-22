@@ -73,7 +73,8 @@ export class ComuneComboboxComponent {
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private readonly panelTrigger = viewChild.required(MatAutocompleteTrigger);
 
-  // Raised by a press on an option, which may pick it, and lowered when the field is focused again.
+  // Tells a pick made with the pointer from one made with the keyboard: a press on an option
+  // raises it, and the next focus of the field lowers it.
   protected pointedAt = false;
 
   // Text while the user is searching, the comune itself once one is shown.

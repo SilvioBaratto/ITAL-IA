@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { ActivatedRouteSnapshot, provideRouter, Router } from '@angular/router';
+import { ActivatedRouteSnapshot, provideRouter, Router, Routes } from '@angular/router';
 
 import { ChatActionsService } from '../../services/chat-actions.service';
 import { ToastService } from '../../services/toast.service';
@@ -47,10 +47,28 @@ describe('LayoutComponent', () => {
   });
 });
 
+// A title that follows the query, so that an announcement made for it would be seen.
+const titleOfQuery = (route: ActivatedRouteSnapshot) => route.queryParams['category'] ?? 'Regione';
+
+const NAVIGATION_ROUTES: Routes = [
+  {
+    path: 'italiapedia/:regionId',
+    title: titleOfQuery,
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+    children: [],
+  },
+  { path: 'saved', title: 'Salvati', children: [] },
+];
+
+// A control that can hold the focus, the announcement, and the main content the shell moves to.
+const FOCUS_TEMPLATE = `
+  <button type="button">chip</button>
+  <p>{{ routeAnnouncement() }}</p>
+  <main #mainContent tabindex="-1"></main>
+`;
+
 describe('LayoutComponent on a navigation', () => {
   const REGION = '/italiapedia/veneto';
-  // A title that follows the query, so that an announcement made for it would be seen.
-  const title = (route: ActivatedRouteSnapshot) => route.queryParams['category'] ?? 'Regione';
   let shell: ComponentFixture<LayoutComponent>;
 
   const element = (selector: string) =>
@@ -66,28 +84,10 @@ describe('LayoutComponent on a navigation', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        provideRouter([
-          {
-            path: 'italiapedia/:regionId',
-            title,
-            runGuardsAndResolvers: 'paramsOrQueryParamsChange',
-            children: [],
-          },
-          { path: 'saved', title: 'Salvati', children: [] },
-        ]),
-      ],
+      providers: [provideZonelessChangeDetection(), provideRouter(NAVIGATION_ROUTES)],
     });
     TestBed.overrideComponent(LayoutComponent, {
-      set: {
-        template: `
-          <button type="button">chip</button>
-          <p>{{ routeAnnouncement() }}</p>
-          <main #mainContent tabindex="-1"></main>
-        `,
-        imports: [],
-      },
+      set: { template: FOCUS_TEMPLATE, imports: [] },
     });
     // The shell is created by the first navigation, which has ended before it can listen.
     await TestBed.inject(Router).navigateByUrl(REGION);

@@ -6,6 +6,7 @@ import {
 } from '../../../services/italiapedia.service';
 import { getCategoryBadgeConfig } from '../../../shared/utils/category-badge';
 
+/** The filter that keeps every category. */
 export const ALL_FILTER = 'ALL';
 
 /** One category, or all of them. */

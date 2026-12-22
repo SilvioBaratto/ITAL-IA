@@ -1072,22 +1072,22 @@ test('a location far from the comune it is matched to is not used', async ({ pag
   await expect(locationBanner(page)).toHaveCount(0);
 });
 
-test('a comune of another region is offered as a way there', async ({ page }) => {
+/** Answers as if Veneto had content and one comune, so that it can be visited. */
+async function openUpVeneto(page: Page): Promise<void> {
   const venice = { ...UDINE, id: 'comune-venezia', name: 'Venezia', province: 'VE' };
-  const withVeneto = REGIONS.map((region) =>
+  const regions = REGIONS.map((region) =>
     region.id === 'veneto' ? { ...region, hasKB: true } : region,
   );
+  await answerWith(page, REGIONS_URL, regions)();
+  await answerWith(page, /\/api\/v1\/comuni\?.*regionId=veneto/, {
+    data: [{ ...venice, regionId: 'veneto' }],
+    total: 1,
+  })();
+}
+
+test('a comune of another region is offered as a way there', async ({ page }) => {
   await shareLocation(page);
-  await open(page, {
-    path: REGION_PATH,
-    intercept: async () => {
-      await answerWith(page, REGIONS_URL, withVeneto)();
-      await answerWith(page, /\/api\/v1\/comuni\?.*regionId=veneto/, {
-        data: [{ ...venice, regionId: 'veneto' }],
-        total: 1,
-      })();
-    },
-  });
+  await open(page, { path: REGION_PATH, intercept: () => openUpVeneto(page) });
   // Visiting the first region is what loads the comuni that the second one points to.
   await expect(locationChip(page)).toBeVisible();
   await landingCrumb(page).click();

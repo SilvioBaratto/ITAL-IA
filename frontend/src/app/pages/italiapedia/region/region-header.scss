@@ -4,6 +4,8 @@
 $title-tracking: -0.025em;
 $summary-width: 65ch;
 $icon-size: 1rem;
+$card-outline: color-mix(in srgb, var(--mat-sys-outline-variant) 60%, transparent);
+$card-tint: color-mix(in srgb, var(--mat-sys-primary) 5%, var(--mat-sys-surface));
 
 :host {
   display: block;
@@ -12,18 +14,14 @@ $icon-size: 1rem;
 mat-card {
   @include mat.card-overrides(
     (
-      outlined-outline-color: color-mix(in srgb, var(--mat-sys-outline-variant) 60%, transparent),
+      outlined-outline-color: $card-outline,
     )
   );
 
   align-items: flex-start;
   gap: 16px;
   padding: 24px;
-  background: linear-gradient(
-    to bottom right,
-    color-mix(in srgb, var(--mat-sys-primary) 5%, var(--mat-sys-surface)),
-    var(--mat-sys-surface)
-  );
+  background: linear-gradient(to bottom right, $card-tint, var(--mat-sys-surface));
 
   @include bp.up(medium) {
     padding: 32px;

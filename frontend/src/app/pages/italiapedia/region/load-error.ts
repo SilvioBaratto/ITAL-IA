@@ -20,25 +20,7 @@ import { icons } from '../../../shared/icons';
       Riprova
     </button>
   `,
-  styles: `
-    :host {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px 16px;
-    }
-
-    p {
-      color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-body-medium);
-    }
-
-    svg {
-      width: 1rem;
-      height: 1rem;
-      margin-inline-end: 8px;
-    }
-  `,
+  styleUrl: './load-error.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoadErrorComponent {

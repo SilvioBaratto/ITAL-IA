@@ -7,8 +7,13 @@
 
   @if (loading()) {
     <div class="numbers">
-      <app-skeleton width="6rem" height="2rem" radius="var(--mat-sys-corner-full)" />
-      <app-skeleton width="7rem" height="2rem" radius="var(--mat-sys-corner-full)" />
+      @for (width of skeletonWidths; track width) {
+        <app-skeleton
+          [width]="width"
+          [height]="skeletonHeight"
+          radius="var(--mat-sys-corner-full)"
+        />
+      }
     </div>
   } @else if (failed()) {
     <app-load-error
