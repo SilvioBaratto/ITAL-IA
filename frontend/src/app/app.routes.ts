@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './guards/auth.guard';
+import { REBUILD_ON_PARAM_CHANGE } from './shared/utils/rebuild-on-param-change';
 
 export const routes: Routes = [
   {
@@ -43,6 +44,8 @@ export const routes: Routes = [
         path: 'italiapedia/:regionId',
         loadComponent: () => import('./pages/italiapedia/region/italiapedia-region').then((m) => m.ItaliapediaRegionComponent),
         title: 'Italiapedia — Regione',
+        // The page reads its region once, so another region needs a page of its own.
+        data: { [REBUILD_ON_PARAM_CHANGE]: true },
       },
       {
         path: 'italiapedia/:regionId/:poiId',

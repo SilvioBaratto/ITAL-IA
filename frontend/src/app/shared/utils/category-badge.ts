@@ -32,3 +32,8 @@ const CATEGORY_BADGE_CONFIG: Record<PoiCategory, CategoryBadgeConfig> = {
 export function getCategoryBadgeConfig(category: PoiCategory): CategoryBadgeConfig {
   return CATEGORY_BADGE_CONFIG[category];
 }
+
+/** Whether a string, such as one taken from the address bar, names a category. */
+export function isPoiCategory(value: string): value is PoiCategory {
+  return Object.hasOwn(CATEGORY_BADGE_CONFIG, value);
+}

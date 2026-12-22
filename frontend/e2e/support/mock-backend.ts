@@ -39,7 +39,8 @@ interface ApiCall {
 type ApiRoute = [method: string, path: RegExp, reply: (call: ApiCall) => Reply];
 
 const SESSION_SECONDS = 3600;
-const POI_PAGE_SIZE = 8;
+/** The most places one request gets, whatever it asks for, so that paging shows with few of them. */
+export const POI_PAGE_SIZE = 8;
 const RELATED_POI_COUNT = 3;
 
 const json = (payload: unknown, status = 200): Reply => ({
@@ -62,15 +63,21 @@ function pageOf<Item>(items: Item[], query: URLSearchParams, largestPage = Infin
   return { data: items.slice(offset, offset + limit), total: items.length, limit, offset };
 }
 
+/** The places of one comune, or all of them when the request names none. */
+function placesOfComune(query: URLSearchParams) {
+  const comuneId = query.get('comuneId');
+  return POI_CATALOGUE.filter((poi) => !comuneId || poi.comuneId === comuneId);
+}
+
 function poiPage(query: URLSearchParams) {
   const category = query.get('category');
-  const matches = POI_CATALOGUE.filter((poi) => !category || poi.category === category);
+  const matches = placesOfComune(query).filter((poi) => !category || poi.category === category);
   return pageOf(matches, query, POI_PAGE_SIZE);
 }
 
-function poiStats(): PoiStatItem[] {
+function poiStats(query: URLSearchParams): PoiStatItem[] {
   const counts = new Map<PoiCategory, number>();
-  for (const { category } of POI_CATALOGUE) {
+  for (const { category } of placesOfComune(query)) {
     counts.set(category, (counts.get(category) ?? 0) + 1);
   }
   return Array.from(counts, ([category, count]) => ({ category, count }));
@@ -106,7 +113,7 @@ const API_ROUTES: ApiRoute[] = [
   ['POST', /^saved-items$/, ({ body }) => json(createdSavedItem(body() as SaveItemRequest), 201)],
   ['DELETE', /^saved-items\/[^/]+$/, noContent],
   ['GET', /^poi$/, ({ query }) => json(poiPage(query))],
-  ['GET', /^poi\/stats$/, () => json(poiStats())],
+  ['GET', /^poi\/stats$/, ({ query }) => json(poiStats(query))],
   [
     'GET',
     /^poi\/([^/]+)\/related$/,

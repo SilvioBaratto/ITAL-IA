@@ -1,0 +1,63 @@
+@use 'breakpoints' as bp;
+
+$uppercase-tracking: 0.05em;
+$icon-size: 1rem;
+
+:host {
+  display: block;
+}
+
+:host(:not(:first-of-type)) {
+  padding-top: 24px;
+  border-top: 1px solid var(--app-border-muted);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+
+  h2 {
+    min-width: 0;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-title-medium);
+    font-family: var(--mat-sys-title-large-font);
+    font-weight: 600;
+    letter-spacing: $uppercase-tracking;
+    text-transform: uppercase;
+  }
+
+  svg {
+    width: $icon-size;
+    height: $icon-size;
+    margin-inline-start: 8px;
+  }
+}
+
+.places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+
+  @include bp.up(medium) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include bp.up(expanded) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.below {
+  display: flex;
+  justify-content: center;
+  padding-block: 24px;
+}
+
+.end {
+  color: var(--app-text-subtle);
+  font: var(--mat-sys-body-small);
+  text-align: center;
+}

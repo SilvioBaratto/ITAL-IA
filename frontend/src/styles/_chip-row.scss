@@ -1,0 +1,42 @@
+@use '@angular/material' as mat;
+
+$chip-height: 40px;
+// Room for a chip's 48px target and focus ring, which a scrolling row would otherwise clip.
+$overflow: 6px;
+
+/// The chosen chip filled solid, so that it stands out from the others at a glance.
+@mixin chosen($container, $content) {
+  @include mat.chips-overrides(
+    (
+      elevated-selected-container-color: $container,
+      selected-label-text-color: $content,
+      with-icon-selected-icon-color: $content,
+      selected-hover-state-layer-color: $content,
+      selected-focus-state-layer-color: $content,
+    )
+  );
+}
+
+/// A row of filter chips that scrolls sideways instead of wrapping. It takes the element around a
+/// `mat-chip-listbox`.
+@mixin row {
+  margin: (-$overflow);
+  padding: $overflow;
+  overflow-x: auto;
+
+  mat-chip-listbox {
+    @include mat.chips-overrides(
+      (
+        container-height: $chip-height,
+        elevated-container-color: var(--mat-sys-surface-container),
+        label-text-size: var(--mat-sys-label-medium-size),
+      )
+    );
+    @include chosen(var(--mat-sys-primary), var(--mat-sys-on-primary));
+  }
+
+  // The list of chips is Material's own element, which has no setting for a single row.
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    flex-wrap: nowrap;
+  }
+}

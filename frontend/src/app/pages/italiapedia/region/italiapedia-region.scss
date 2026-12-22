@@ -1,0 +1,129 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+@use '../../../shared/region-card/region-row';
+
+$column-width: 56rem;
+$comune-width: 11rem;
+$comune-width-wide: 15rem;
+$gutter: 16px;
+$gutter-wide: 32px;
+$message-height: 12rem;
+
+// The shell clips what overflows it, so the page has to scroll itself.
+:host {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+// `content-box`, so that the column's width does not include the page's padding.
+.region-page {
+  box-sizing: content-box;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: $column-width;
+  margin-inline: auto;
+  padding: 24px $gutter;
+
+  @include bp.up(medium) {
+    padding: $gutter-wide;
+  }
+}
+
+.filters {
+  @include mat.form-field-overrides(
+    (
+      container-height: 48px,
+      container-vertical-padding: 12px,
+    )
+  );
+
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline: (-$gutter);
+  padding: 12px $gutter;
+  border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 40%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-surface) 85%, transparent);
+  backdrop-filter: blur(12px);
+
+  @include bp.up(medium) {
+    margin-inline: (-$gutter-wide);
+    padding-inline: $gutter-wide;
+  }
+
+  app-comune-combobox {
+    flex: none;
+    width: $comune-width;
+
+    @include bp.up(medium) {
+      width: $comune-width-wide;
+    }
+  }
+
+  app-category-chips {
+    flex: 1;
+  }
+}
+
+.categories {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+
+  @include bp.up(medium) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include bp.up(expanded) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: $message-height;
+  text-align: center;
+
+  p {
+    flex-basis: 100%;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-medium);
+    overflow-wrap: anywhere;
+  }
+}
+
+.related {
+  margin-top: 16px;
+}
+
+.related h2 {
+  margin-bottom: 16px;
+  font: var(--mat-sys-title-medium);
+  font-family: var(--mat-sys-title-large-font);
+  font-weight: 600;
+
+  @include bp.up(expanded) {
+    font-size: var(--mat-sys-title-large-size);
+  }
+}
+
+.region-row {
+  @include region-row.row;
+}

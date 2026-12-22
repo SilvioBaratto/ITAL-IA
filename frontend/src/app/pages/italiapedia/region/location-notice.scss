@@ -1,0 +1,66 @@
+$icon-size: 1rem;
+$text-width: 12rem;
+
+// The page spaces its parts, and this one has none when there is nothing to say.
+:host {
+  display: contents;
+}
+
+svg {
+  flex: none;
+  width: $icon-size;
+  height: $icon-size;
+}
+
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid color-mix(in srgb, var(--mat-sys-tertiary) 30%, transparent);
+  border-radius: var(--mat-sys-corner-medium);
+  background: color-mix(in srgb, var(--mat-sys-tertiary) 10%, transparent);
+  font: var(--mat-sys-body-medium);
+
+  > svg {
+    color: var(--mat-sys-tertiary);
+  }
+
+  p {
+    flex: 1 1 $text-width;
+    min-width: 0;
+    color: var(--mat-sys-on-surface-variant);
+    overflow-wrap: anywhere;
+  }
+
+  strong {
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+mat-chip {
+  max-width: 100%;
+}
+
+// A long comune name is cut short. The chip has no setting for that, and Material lets the label
+// overflow with `html .mat-mdc-standard-chip`, which this has to outrank.
+::ng-deep html app-location-notice .mat-mdc-standard-chip {
+  .mdc-evolution-chip__cell--primary,
+  .mdc-evolution-chip__action--primary,
+  .mat-mdc-chip-action-label {
+    min-width: 0;
+  }
+
+  .mat-mdc-chip-action-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.chip-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mat-sys-tertiary);
+}

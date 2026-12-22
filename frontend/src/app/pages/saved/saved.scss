@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use 'breakpoints' as bp;
+@use 'chip-row';
 @use './saved-actions' as actions;
 
 $column-width: 56rem;
@@ -7,9 +8,6 @@ $card-min-width: 14rem;
 $message-width: 20rem;
 $message-height: 18rem;
 $filtered-out-height: 12rem;
-$chip-height: 40px;
-// Room for a chip's 48px target and focus ring, which a scrolling row would otherwise clip.
-$chip-overflow: 6px;
 $inline-icon-size: 1rem;
 $meta-icon-size: 0.8125rem;
 $message-icon-size: 2rem;
@@ -63,42 +61,11 @@ svg {
   font-weight: 500;
 }
 
-/// The chosen chip filled solid, so that it stands out from the others at a glance.
-@mixin chosen-chip($container, $content) {
-  @include mat.chips-overrides(
-    (
-      elevated-selected-container-color: $container,
-      selected-label-text-color: $content,
-      with-icon-selected-icon-color: $content,
-      selected-hover-state-layer-color: $content,
-      selected-focus-state-layer-color: $content,
-    )
-  );
-}
-
 .saved-filters {
-  margin: calc(-1 * #{$chip-overflow});
-  padding: $chip-overflow;
-  overflow-x: auto;
-
-  mat-chip-listbox {
-    @include mat.chips-overrides(
-      (
-        container-height: $chip-height,
-        elevated-container-color: var(--mat-sys-surface-container),
-        label-text-size: var(--mat-sys-label-medium-size),
-      )
-    );
-    @include chosen-chip(var(--mat-sys-primary), var(--mat-sys-on-primary));
-  }
+  @include chip-row.row;
 
   mat-chip-listbox.saved-regions {
-    @include chosen-chip(var(--mat-sys-tertiary), var(--mat-sys-on-tertiary));
-  }
-
-  // The list of chips is Material's own element, which has no setting for a single row.
-  ::ng-deep .mdc-evolution-chip-set__chips {
-    flex-wrap: nowrap;
+    @include chip-row.chosen(var(--mat-sys-tertiary), var(--mat-sys-on-tertiary));
   }
 
   .saved-chip-icon {

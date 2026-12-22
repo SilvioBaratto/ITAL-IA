@@ -9,7 +9,7 @@ import { Comune, PaginatedComuneResponse } from '../models/comune.model';
 const SINGLE_CATEGORY_PAGE_SIZE = 50;
 
 /// Page size used by the Tutti "6 per category" preview.
-const TUTTI_PREVIEW_SIZE = 6;
+export const TUTTI_PREVIEW_SIZE = 6;
 
 export type CategoryViewMode = 'preview' | 'paginated';
 
@@ -17,6 +17,8 @@ export interface CategoryPageState {
   items: PointOfInterest[];
   total: number;
   loading: boolean;
+  /** Whether the latest request failed; `items` and `total` then hold what earlier ones loaded. */
+  failed: boolean;
   mode: CategoryViewMode;
 }
 
@@ -53,6 +55,7 @@ export class ItaliapediaService {
   private readonly statsLoadingSignal = signal(false);
   private readonly statsErrorSignal = signal(false);
   private statsRequest?: Subscription;
+  private statsRegionId = '';
   private readonly relatedPoisSignal = signal<PointOfInterest[]>([]);
 
   readonly pois = this.poisSignal.asReadonly();
@@ -104,13 +107,16 @@ export class ItaliapediaService {
   /**
    * Loads the number of places per category of a region, or of one of its comuni. `stats`,
    * `statsLoading` and `statsError` follow the latest call, which gives up one still unanswered.
-   * A failure is also reported to the `ErrorHandler`.
+   * A call for another region empties `stats` at once. A failure is also reported to the
+   * `ErrorHandler`.
    */
   fetchStats(regionId: string, comuneId?: string | null): void {
     const params: Record<string, string> = { regionId };
     if (comuneId) params['comuneId'] = comuneId;
 
     this.statsRequest?.unsubscribe();
+    if (regionId !== this.statsRegionId) this.statsSignal.set([]);
+    this.statsRegionId = regionId;
     this.statsLoadingSignal.set(true);
     this.statsErrorSignal.set(false);
 
@@ -163,6 +169,10 @@ export class ItaliapediaService {
   // ---------- Comuni (region-scoped list) ----------
   private readonly comuniCache = new Map<string, Comune[]>();
   private readonly comuniByRegionSignal = signal<Map<string, Comune[]>>(new Map());
+  private readonly pendingComuni = new Set<string>();
+  private readonly comuniFailuresSignal = signal<ReadonlySet<string>>(new Set());
+  /** The regions whose latest request for comuni failed. */
+  readonly comuniFailures = this.comuniFailuresSignal.asReadonly();
 
   /// All comuni currently loaded for the given region. Returns an empty
   /// array until `fetchComuni(regionId)` has resolved.
@@ -174,8 +184,16 @@ export class ItaliapediaService {
   /// when the comune list for a region is loaded asynchronously.
   readonly comuniStore = this.comuniByRegionSignal.asReadonly();
 
+  /**
+   * Loads the comuni of a region into `comuniStore`, once: it does nothing while they are on their
+   * way or once they are there. A failure is listed in `comuniFailures` until the next call, and
+   * reported to the `ErrorHandler`.
+   */
   fetchComuni(regionId: string): void {
-    if (this.comuniCache.has(regionId)) return;
+    if (this.comuniCache.has(regionId) || this.pendingComuni.has(regionId)) return;
+
+    this.pendingComuni.add(regionId);
+    this.setComuniFailed(regionId, false);
 
     this.http
       .get<PaginatedComuneResponse>(this.comuniEndpoint, {
@@ -190,6 +208,7 @@ export class ItaliapediaService {
             latitude: typeof c.latitude === 'string' ? parseFloat(c.latitude) : c.latitude,
             longitude: typeof c.longitude === 'string' ? parseFloat(c.longitude) : c.longitude,
           }));
+          this.pendingComuni.delete(regionId);
           this.comuniCache.set(regionId, normalized);
           this.comuniByRegionSignal.update((m) => {
             const next = new Map(m);
@@ -197,8 +216,21 @@ export class ItaliapediaService {
             return next;
           });
         },
-        error: () => { /* non-critical, fail silently */ },
+        error: (error: unknown) => {
+          this.pendingComuni.delete(regionId);
+          this.setComuniFailed(regionId, true);
+          this.errorHandler.handleError(error);
+        },
       });
+  }
+
+  private setComuniFailed(regionId: string, failed: boolean): void {
+    this.comuniFailuresSignal.update((failures) => {
+      const next = new Set(failures);
+      if (failed) next.add(regionId);
+      else next.delete(regionId);
+      return next;
+    });
   }
 
   // ---------- Selected comune (global filter state) ----------
@@ -232,28 +264,26 @@ export class ItaliapediaService {
   /// `computed()`.
   readonly categoryStore = this.categoryStoreSignal.asReadonly();
 
-  /// Fetches the first 6 POIs for a category, ordered by data richness
-  /// (image + description first). Stored under the `:preview` key. Called
-  /// once per category in Tutti mode.
-  ///
-  /// `untracked` wraps the signal read so this method is safe to call
-  /// from inside an Angular `effect()` — otherwise the effect would
-  /// register `categoryStoreSignal` as a dependency, see its own write
-  /// from the HTTP callback, and re-run until the browser dies.
+  /**
+   * Loads the first places of a category, the best documented first, under its `preview` key. It
+   * does nothing while they are on their way or once they are there; after a failure, which is
+   * reported to the `ErrorHandler`, it asks again. Safe to call from inside an `effect`.
+   */
   loadCategoryPreview(
     regionId: string,
     comuneId: string | null,
     category: PoiCategory,
   ): void {
     const key = buildCategoryKey(regionId, comuneId, category, 'preview');
+    // Untracked: an effect that called this would otherwise re-run on the store's every write.
     const current = untracked(() => this.categoryStoreSignal().get(key));
-    // Re-use if already fetched; no pagination for previews.
-    if (current && !current.loading) return;
+    if (current && !current.failed) return;
 
     this.updateCategoryState(key, {
-      items: current?.items ?? [],
-      total: current?.total ?? 0,
+      items: [],
+      total: 0,
       loading: true,
+      failed: false,
       mode: 'preview',
     });
 
@@ -272,16 +302,19 @@ export class ItaliapediaService {
           items: response.data,
           total: response.total,
           loading: false,
+          failed: false,
           mode: 'preview',
         });
       },
-      error: () => {
+      error: (error: unknown) => {
         this.updateCategoryState(key, {
           items: [],
           total: 0,
           loading: false,
+          failed: true,
           mode: 'preview',
         });
+        this.errorHandler.handleError(error);
       },
     });
   }
@@ -312,6 +345,7 @@ export class ItaliapediaService {
       items: offset === 0 ? [] : (current?.items ?? []),
       total: current?.total ?? 0,
       loading: true,
+      failed: false,
       mode: 'paginated',
     });
 
@@ -331,16 +365,19 @@ export class ItaliapediaService {
           items: [...base, ...response.data],
           total: response.total,
           loading: false,
+          failed: false,
           mode: 'paginated',
         });
       },
-      error: () => {
+      error: (error: unknown) => {
         this.updateCategoryState(key, {
           items: this.categoryStoreSignal().get(key)?.items ?? [],
           total: this.categoryStoreSignal().get(key)?.total ?? 0,
           loading: false,
+          failed: true,
           mode: 'paginated',
         });
+        this.errorHandler.handleError(error);
       },
     });
   }

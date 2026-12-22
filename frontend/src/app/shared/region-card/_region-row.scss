@@ -1,0 +1,18 @@
+// Room for a card's focus ring and hover lift, which a scrolling row would otherwise clip.
+$overflow: 4px;
+
+/// A row of region cards that scrolls sideways and stops at each card.
+@mixin row {
+  display: flex;
+  gap: 12px;
+  margin: (-$overflow) (-$overflow) 0;
+  padding: $overflow $overflow 8px;
+  overflow-x: auto;
+  scroll-padding-inline: $overflow;
+  scroll-snap-type: x mandatory;
+
+  > app-region-card {
+    flex: none;
+    scroll-snap-align: start;
+  }
+}

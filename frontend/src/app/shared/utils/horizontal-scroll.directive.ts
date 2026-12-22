@@ -105,7 +105,8 @@ export class HorizontalScrollDirective implements OnInit, OnDestroy {
   };
 
   private onClick = (e: MouseEvent): void => {
-    if (this.hasMoved) {
+    // A click made with the keyboard has no click count, and cannot be the end of a drag.
+    if (this.hasMoved && e.detail > 0) {
       e.preventDefault();
       e.stopPropagation();
     }

@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use 'breakpoints' as bp;
 @use '../../../shared/region-card/region-card-size' as card-size;
+@use '../../../shared/region-card/region-row';
 
 $column-width: 56rem;
 $pin-size: 1.25rem;
@@ -8,8 +9,6 @@ $button-icon-size: 1rem;
 $mono-font: ('JetBrains Mono', ui-monospace, monospace);
 $title-tracking: -0.025em;
 $uppercase-tracking: 0.05em;
-// Room for a card's focus ring and hover lift, which a scrolling row would otherwise clip.
-$row-overflow: 4px;
 
 // The shell clips what overflows it, so the page has to scroll itself.
 :host {
@@ -161,15 +160,8 @@ $row-overflow: 4px;
 }
 
 .region-row {
-  display: flex;
-  gap: 12px;
-  margin: (-$row-overflow) (-$row-overflow) 0;
-  padding: $row-overflow $row-overflow 8px;
-  overflow-x: auto;
-  scroll-padding-inline: $row-overflow;
-  scroll-snap-type: x mandatory;
+  @include region-row.row;
 
-  > app-region-card,
   > .card-slot {
     flex: none;
     scroll-snap-align: start;
