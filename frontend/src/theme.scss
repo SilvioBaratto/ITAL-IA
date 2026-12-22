@@ -145,12 +145,20 @@ html.dark {
   color-scheme: dark;
 }
 
-// The notice clears the phone's bottom navigation. Two classes, because Material's own margin on
-// the container would otherwise win by being loaded later.
+// The offset below is a margin inside the overlay pane, which stretches the pane down to the edge of
+// the screen: without this it swallows the clicks meant for the navigation and the composer.
+.cdk-overlay-pane:has(> .app-toast) {
+  pointer-events: none;
+}
+
+// The notice clears the phone's bottom navigation and whatever a page docks at its bottom, which
+// sets `--app-notice-clearance`. Two classes, because Material's own margin on the container would
+// otherwise win by being loaded later.
 .mat-mdc-snack-bar-container.app-toast {
-  margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+  pointer-events: auto;
+  margin-bottom: calc(5rem + var(--app-notice-clearance, 0px) + env(safe-area-inset-bottom));
 
   @include bp.up(medium) {
-    margin-bottom: 1.5rem;
+    margin-bottom: calc(1.5rem + var(--app-notice-clearance, 0px));
   }
 }

@@ -315,10 +315,10 @@
     }
   </div>
 
-  <!-- Region context indicator + Input bar (desktop only) -->
-  <div class="hidden md:block bg-surface/80 backdrop-blur-md">
-    <!-- Region context indicator -->
-    <div class="px-4 md:px-8">
+  <!-- Region context indicator + composer -->
+  <div class="bg-surface/80 backdrop-blur-md" appNoticeClearance>
+    <!-- Region context indicator. Phones show the region and location in their top bar. -->
+    <div class="px-4 md:px-8 max-[600px]:hidden">
       <div class="max-w-4xl mx-auto flex items-center gap-2 flex-wrap">
         <span
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-inset border border-border text-xs text-text-secondary">
@@ -356,10 +356,9 @@
       </div>
     </div>
 
-    <!-- Desktop input bar -->
     <div class="px-4 py-3 md:px-8">
       <div class="max-w-4xl mx-auto">
-        <app-chat-input #desktopChatInput [userInput]="userInput()" [isLoading]="isLoading()"
+        <app-chat-input #composer [userInput]="draft()" [isLoading]="isLoading()"
           (send)="onChatInputSend($event)" (inputChange)="onInputChange($event)" />
       </div>
     </div>

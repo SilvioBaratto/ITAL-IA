@@ -6,8 +6,6 @@ import {
   ElementRef,
   DestroyRef,
   ChangeDetectionStrategy,
-  OnInit,
-  OnDestroy,
   effect,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,24 +15,25 @@ import { RegionService } from '../../services/region.service';
 import { ExploreService } from '../../services/explore.service';
 import { SavedItemsService } from '../../services/saved-items.service';
 import { ToastService } from '../../services/toast.service';
-import { MobileChatBridgeService } from '../../services/mobile-chat-bridge.service';
+import { ChatActionsService } from '../../services/chat-actions.service';
 import { ThemeService } from '../../services/theme.service';
 import { ChatMessage, RichContent, UserLocation } from '../../models/chat.model';
 import { SavedItemCategory } from '../../models/saved-item.model';
 import { MarkdownPipe } from '../../shared/pipes/markdown.pipe';
 import { ChatInputComponent } from '../../shared/chat-input/chat-input';
+import { NoticeClearanceDirective } from '../../shared/toast/notice-clearance.directive';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { icons } from '../../shared/icons';
 
 @Component({
   selector: 'app-chatbot',
-  imports: [MarkdownPipe, ChatInputComponent, LucideDynamicIcon],
+  imports: [MarkdownPipe, ChatInputComponent, NoticeClearanceDirective, LucideDynamicIcon],
   templateUrl: './chatbot.html',
   styleUrl: './chatbot.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'flex:1; display:flex; flex-direction:column; min-height:0' },
 })
-export class ChatbotComponent implements OnInit, OnDestroy {
+export class ChatbotComponent {
   protected readonly icons = icons;
   private readonly chatService = inject(ChatService);
   readonly geoService = inject(GeolocationService);
@@ -43,14 +42,14 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly savedItemsService = inject(SavedItemsService);
   private readonly toastService = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly bridge = inject(MobileChatBridgeService);
+  private readonly chatActions = inject(ChatActionsService);
   readonly themeService = inject(ThemeService);
   private readonly scrollContainer = viewChild<ElementRef<HTMLElement>>('scrollContainer');
-  private readonly desktopChatInput = viewChild<ChatInputComponent>('desktopChatInput');
+  private readonly composer = viewChild<ChatInputComponent>('composer');
 
   messages = signal<ChatMessage[]>([]);
   isLoading = signal(false);
-  userInput = signal('');
+  readonly draft = this.chatActions.draft;
   lastCompletedSummary = signal('');
 
   readonly currentRegion = this.regionService.selectedRegion;
@@ -62,16 +61,14 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     this.regionService.selectedRegion();
     this.messages.set([]);
     this.isLoading.set(false);
-    this.bridge.isLoading.set(false);
     this.lastCompletedSummary.set('');
   });
 
-  /** Reset chat when sidebar requests a new chat. */
+  /** Reset chat when the navigation asks for a new one. */
   private readonly chatResetEffect = effect(() => {
-    this.bridge.resetRequested();
+    this.chatActions.newChatRequests();
     this.messages.set([]);
     this.isLoading.set(false);
-    this.bridge.isLoading.set(false);
     this.lastCompletedSummary.set('');
   });
 
@@ -79,61 +76,19 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   readonly exploreLoading = this.exploreService.loading;
   readonly exploreError = this.exploreService.error;
 
-  ngOnInit() {
-    this.bridge.register({
-      send: (text) => this.onMobileSend(text),
-      inputChange: (text) => this.userInput.set(text),
-    });
-    this.bridge.showInput.set(true);
-
-    const pending = this.bridge.pendingPrompt();
-    if (pending) {
-      this.bridge.pendingPrompt.set('');
-      setTimeout(() => this.quickPrompt(pending), 0);
-    }
-  }
-
-  ngOnDestroy() {
-    this.bridge.unregister();
-    this.bridge.showInput.set(false);
-  }
-
-  onNewChat() {
-    this.messages.set([]);
-    this.isLoading.set(false);
-    this.bridge.isLoading.set(false);
-    this.lastCompletedSummary.set('');
-  }
-
   quickPrompt(fullPrompt: string, lang = 'it') {
-    this.userInput.set(fullPrompt);
-    this.syncMobileInput(fullPrompt);
+    this.draft.set(fullPrompt);
     this.pendingLang = lang;
     this.sendMessage(fullPrompt);
-    setTimeout(() => {
-      const desktopInput = this.desktopChatInput();
-      if (desktopInput) {
-        desktopInput.focus();
-      } else {
-        this.scrollContainer()?.nativeElement.focus();
-      }
-    }, 0);
+    setTimeout(() => this.composer()?.focus(), 0);
   }
 
-  /** Called from desktop ChatInputComponent */
   onChatInputSend(text: string) {
     this.sendMessage(text);
   }
 
-  /** Called from desktop ChatInputComponent */
   onInputChange(text: string) {
-    this.userInput.set(text);
-    this.syncMobileInput(text);
-  }
-
-  /** Called from mobile bottom bar via bridge service */
-  private onMobileSend(text: string) {
-    this.sendMessage(text);
+    this.draft.set(text);
   }
 
   private sendMessage(question: string) {
@@ -152,11 +107,9 @@ export class ChatbotComponent implements OnInit, OnDestroy {
       ...msgs,
       { id: crypto.randomUUID(), role: 'user', content: question, lang },
     ]);
-    this.userInput.set('');
-    this.syncMobileInput('');
+    this.draft.set('');
     this.lastCompletedSummary.set('');
     this.isLoading.set(true);
-    this.bridge.isLoading.set(true);
 
     this.scrollToBottom();
 
@@ -235,7 +188,6 @@ export class ChatbotComponent implements OnInit, OnDestroy {
             ),
           );
           this.isLoading.set(false);
-          this.bridge.isLoading.set(false);
           this.scrollToBottom();
         },
         complete: () => {
@@ -263,7 +215,6 @@ export class ChatbotComponent implements OnInit, OnDestroy {
           }
 
           this.isLoading.set(false);
-          this.bridge.isLoading.set(false);
           this.scrollToBottom();
         },
       });
@@ -434,12 +385,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     return shuffled.slice(0, 3).map((p) => p.fullPrompt);
   }
 
-  private syncMobileInput(text: string) {
-    this.bridge.userInput.set(text);
-  }
-
   private scrollToBottom() {
-    this.bridge.suppressNavAutoHide();
     setTimeout(() => {
       const el = this.scrollContainer()?.nativeElement;
       if (el) el.scrollTop = el.scrollHeight;

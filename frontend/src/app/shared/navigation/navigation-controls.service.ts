@@ -1,0 +1,95 @@
+import { computed, inject, Injectable } from '@angular/core';
+import { Router } from '@angular/router';
+
+import { AuthService } from '../../services/auth.service';
+import { ChatActionsService } from '../../services/chat-actions.service';
+import { GeolocationService } from '../../services/geolocation.service';
+import { RegionService } from '../../services/region.service';
+import { ThemeService } from '../../services/theme.service';
+import { RegionPickerService } from '../region-picker/region-picker.service';
+
+/** How the location button reads at this moment. */
+export interface LocationControl {
+  /** The visible text where there is room for it, and the accessible name where there is not. */
+  label: string;
+  hasPosition: boolean;
+  loading: boolean;
+}
+
+/** The actions and labels that the top bar, the rail and the sidebar have in common. */
+@Injectable({ providedIn: 'root' })
+export class NavigationControlsService {
+  private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly chatActions = inject(ChatActionsService);
+  private readonly geolocation = inject(GeolocationService);
+  private readonly regionService = inject(RegionService);
+  private readonly regionPicker = inject(RegionPickerService);
+  private readonly themeService = inject(ThemeService);
+
+  readonly regionName = computed(() => this.regionService.selectedRegion().name);
+  /** Accessible name of the region button; it starts with the text that the button shows. */
+  readonly regionButtonLabel = computed(() => `${this.regionName()}, cambia regione`);
+
+  readonly isDark = computed(() => this.themeService.isDark());
+  readonly themeLabel = computed(() =>
+    this.isDark() ? 'Passa al tema chiaro' : 'Passa al tema scuro',
+  );
+
+  /** `null` when the browser has no location to offer, or the user has refused it. */
+  readonly location = computed<LocationControl | null>(() => {
+    if (!this.geolocation.isAvailable() || this.geolocation.isDenied()) return null;
+    return {
+      label: this.geolocation.displayLocation() ?? 'Usa la mia posizione',
+      hasPosition: this.geolocation.hasPosition(),
+      loading: this.geolocation.loading(),
+    };
+  });
+
+  /** One or two letters standing for the signed-in user, or `?` when there is nothing to use. */
+  readonly userInitials = computed(() => {
+    const user = this.authService.currentUser();
+    const metadata = user?.user_metadata as Record<string, unknown> | undefined;
+    const name = (metadata?.['full_name'] ?? metadata?.['name']) as string | undefined;
+    const words = (name || user?.email || '').split(/[\s@.]+/).filter(Boolean);
+    return (
+      words
+        .slice(0, 2)
+        .map((word) => word[0])
+        .join('')
+        .toUpperCase() || '?'
+    );
+  });
+
+  /** Opens the chat with an empty conversation, from any page. */
+  newChat(): void {
+    this.chatActions.requestNewChat();
+    this.router.navigate(['/']);
+  }
+
+  /** Shows the region picker. */
+  chooseRegion(): void {
+    this.regionPicker.open();
+  }
+
+  /** Moves to the next colour scheme preference. */
+  toggleTheme(): void {
+    this.themeService.toggleTheme();
+  }
+
+  /** Asks the browser for the current position. Never rejects. */
+  async locate(): Promise<void> {
+    try {
+      await this.geolocation.getCurrentPosition();
+    } catch {
+      // The refusal is recorded on the geolocation service, which hides the control.
+    }
+  }
+
+  /** Ends the session and leaves for the login page. */
+  async signOut(): Promise<void> {
+    // Awaited: the guest guard sends a still signed-in visitor straight back to the chat.
+    await this.authService.logout();
+    this.router.navigate(['/login'], { replaceUrl: true });
+  }
+}

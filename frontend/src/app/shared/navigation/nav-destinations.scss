@@ -1,0 +1,57 @@
+$destination-height: 64px;
+$indicator-width: 56px;
+$indicator-height: 32px;
+$icon-size: 1.5rem;
+
+:host {
+  display: flex;
+}
+
+.destination {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: $destination-height;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+  text-decoration: none;
+
+  // Inside the item: the bar's items touch the edge of the screen.
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.destination-indicator {
+  display: grid;
+  place-items: center;
+  width: $indicator-width;
+  height: $indicator-height;
+  border-radius: var(--mat-sys-corner-full);
+
+  svg {
+    width: $icon-size;
+    height: $icon-size;
+  }
+}
+
+.destination:hover .destination-indicator {
+  background: var(--mat-sys-surface-container-highest);
+}
+
+.destination.is-active {
+  color: var(--mat-sys-primary);
+
+  .destination-indicator {
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+
+  .destination-label {
+    font-weight: 600;
+  }
+}

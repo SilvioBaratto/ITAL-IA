@@ -1,134 +1,99 @@
-import { Component, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy, inject, ElementRef, viewChild, DestroyRef } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, NavigationEnd, RouterOutlet, RouterLink } from '@angular/router';
-import { Title } from '@angular/platform-browser';
+import { CdkScrollable } from '@angular/cdk/scrolling';
+import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/material/sidenav';
+import { NavigationEnd, Router, RouterOutlet, TitleStrategy } from '@angular/router';
 import { filter } from 'rxjs';
-import { SidebarComponent } from '../sidebar/sidebar';
-import { BottomTabBarComponent } from '../bottom-tab-bar/bottom-tab-bar';
-import { ThemeService } from '../../services/theme.service';
-import { AuthService } from '../../services/auth.service';
-import { LucideDynamicIcon } from '@lucide/angular';
-import { icons } from '../icons';
-import { GeolocationService } from '../../services/geolocation.service';
-import { MobileChatBridgeService } from '../../services/mobile-chat-bridge.service';
-import { ToastService } from '../../services/toast.service';
 
+import { ToastService } from '../../services/toast.service';
+import { NavBarComponent } from '../navigation/nav-bar';
+import { NavRailComponent } from '../navigation/nav-rail';
+import { TopBarComponent } from '../navigation/top-bar';
+import { SidebarComponent } from '../sidebar/sidebar';
+import { WindowSizeClassService } from './window-size-class.service';
+
+/** The form the navigation takes: bottom bar on phones, then rail, then sidebar. */
+type NavigationForm = 'bar' | 'rail' | 'sidebar';
+
+// On the first load `NavigationEnd` has usually fired before the shell could subscribe to it.
+const FIRST_ANNOUNCEMENT_DELAY_MS = 150;
+
+/** The signed-in shell: the navigation that suits the window around the current page. */
 @Component({
   selector: 'app-layout',
-  imports: [RouterOutlet, RouterLink, SidebarComponent, BottomTabBarComponent, LucideDynamicIcon],
+  imports: [
+    CdkScrollable,
+    MatSidenav,
+    MatSidenavContainer,
+    MatSidenavContent,
+    RouterOutlet,
+    NavBarComponent,
+    NavRailComponent,
+    SidebarComponent,
+    TopBarComponent,
+  ],
   templateUrl: './layout.html',
-  styleUrl: './layout.css',
+  styleUrl: './layout.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LayoutComponent implements OnInit, OnDestroy {
-  protected readonly icons = icons;
   private readonly router = inject(Router);
-  private readonly titleService = inject(Title);
+  private readonly titleStrategy = inject(TitleStrategy);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toastService = inject(ToastService);
+  private readonly windowSizeClass = inject(WindowSizeClassService).current;
   private readonly mainContent = viewChild<ElementRef<HTMLElement>>('mainContent');
 
-  readonly themeService = inject(ThemeService);
-  readonly geoService = inject(GeolocationService);
-  private readonly authService = inject(AuthService);
-  private readonly bridge = inject(MobileChatBridgeService);
-  private readonly toastService = inject(ToastService);
+  protected readonly routeAnnouncement = signal('');
+  protected readonly currentPageTitle = signal('');
 
-  routeAnnouncement = signal('');
-  currentPageTitle = signal('');
-
-  /** 1–2 letter initials for the mobile profile avatar button. */
-  readonly userInitials = computed(() => {
-    const u = this.authService.currentUser();
-    const meta = u?.user_metadata as Record<string, unknown> | undefined;
-    const name = (meta?.['full_name'] ?? meta?.['name']) as string | undefined;
-    const src = (name || u?.email || '').trim();
-    if (!src) return '?';
-    const parts = src.split(/[\s@.]+/).filter(Boolean);
-    const first = parts[0]?.[0] ?? '';
-    const second = parts.length > 1 ? (parts[1]?.[0] ?? '') : '';
-    return (first + second).toUpperCase() || '?';
+  protected readonly navigation = computed<NavigationForm>(() => {
+    const sizeClass = this.windowSizeClass();
+    if (sizeClass === 'compact') return 'bar';
+    return sizeClass === 'medium' ? 'rail' : 'sidebar';
   });
 
-  isSidebarOpen = signal(false);
-  isMobile = signal(false);
-
-  showOverlay = computed(() => this.isSidebarOpen() && this.isMobile());
-
-  private resizeObserver?: ResizeObserver;
-
-  ngOnInit() {
-    this.checkScreenSize();
-    this.initializeResizeObserver();
-    this.initializeFocusManagement();
-  }
-
-  ngOnDestroy() {
-    this.resizeObserver?.disconnect();
-    // The snack bar is an overlay and would outlive the session, still offering its undo.
-    this.toastService.dismiss();
-  }
-
-  toggleSidebar() {
-    this.isSidebarOpen.update((v) => !v);
-  }
-
-  closeSidebar() {
-    this.isSidebarOpen.set(false);
-  }
-
-  /** Start a fresh chat from any page (shared mobile top bar). */
-  newChat(): void {
-    this.bridge.resetRequested.update((v) => v + 1);
-    this.router.navigate(['/']);
-  }
-
-  async requestLocation(): Promise<void> {
-    try {
-      await this.geoService.getCurrentPosition();
-    } catch {
-      // permission/denied state is tracked on the service
-    }
-  }
-
-  private checkScreenSize() {
-    if (typeof window !== 'undefined') {
-      const mobile = window.innerWidth < 768;
-      this.isMobile.set(mobile);
-      if (mobile) this.isSidebarOpen.set(false);
-    }
-  }
-
-  private initializeFocusManagement() {
+  ngOnInit(): void {
     this.router.events
       .pipe(
-        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        filter((event) => event instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => this.handleRouteChange());
 
-    // Handle initial load — NavigationEnd may have already fired before ngOnInit
-    setTimeout(() => this.handleRouteChange(), 150);
+    setTimeout(() => this.handleRouteChange(), FIRST_ANNOUNCEMENT_DELAY_MS);
   }
 
-  private handleRouteChange() {
-    const title = this.titleService.getTitle();
-    this.routeAnnouncement.set(`Navigated to ${title}`);
+  ngOnDestroy(): void {
+    // The snack bar is an overlay and would outlive the session, still offering its undo.
+    this.toastService.dismiss();
+  }
+
+  protected skipToContent(event: Event): void {
+    event.preventDefault();
+    this.focusMainContent();
+  }
+
+  private handleRouteChange(): void {
+    // Built from the router state: the document title is only written after `NavigationEnd`.
+    const title = this.titleStrategy.buildTitle(this.router.routerState.snapshot) ?? '';
+    this.routeAnnouncement.set(`Pagina: ${title}`);
     this.currentPageTitle.set(title);
-    this.mainContent()?.nativeElement.focus();
+    this.focusMainContent();
   }
 
-  private initializeResizeObserver() {
-    if (typeof window === 'undefined' || !('ResizeObserver' in window)) return;
-
-    this.resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const mobile = entry.contentRect.width < 768;
-        this.isMobile.set(mobile);
-        if (mobile && this.isSidebarOpen()) {
-          this.isSidebarOpen.set(false);
-        }
-      }
-    });
-    this.resizeObserver.observe(document.body);
+  private focusMainContent(): void {
+    this.mainContent()?.nativeElement.focus();
   }
 }

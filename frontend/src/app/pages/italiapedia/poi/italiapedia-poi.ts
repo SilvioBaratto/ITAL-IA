@@ -12,7 +12,7 @@ import { Title } from '@angular/platform-browser';
 import { ItaliapediaService } from '../../../services/italiapedia.service';
 import { RegionService } from '../../../services/region.service';
 import { SavedItemsService } from '../../../services/saved-items.service';
-import { MobileChatBridgeService } from '../../../services/mobile-chat-bridge.service';
+import { ChatActionsService } from '../../../services/chat-actions.service';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { PoiCardComponent } from '../../../shared/poi-card/poi-card';
 import { getCategoryBadgeConfig } from '../../../shared/utils/category-badge';
@@ -43,7 +43,7 @@ export class ItaliapediaPoiComponent implements OnInit, OnDestroy {
   private readonly italiapediaService = inject(ItaliapediaService);
   private readonly regionService = inject(RegionService);
   private readonly savedItemsService = inject(SavedItemsService);
-  private readonly mobileChatBridge = inject(MobileChatBridgeService);
+  private readonly chatActions = inject(ChatActionsService);
 
   readonly loading = this.italiapediaService.loading;
   readonly error = this.italiapediaService.error;
@@ -149,7 +149,7 @@ export class ItaliapediaPoiComponent implements OnInit, OnDestroy {
   openInChat(): void {
     const prompt = this.chatPrompt();
     if (!prompt) return;
-    this.mobileChatBridge.notifyInputChange(prompt);
+    this.chatActions.draft.set(prompt);
     this.router.navigate(['/']);
   }
 

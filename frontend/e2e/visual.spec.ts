@@ -23,7 +23,8 @@ const showing = (locate: (page: Page) => Locator) => async (page: Page) => {
   await expect(locate(page)).toBeVisible();
 };
 
-// Today the phone and desktop layouts each render a composer, and only one is visible.
+// By element rather than by name, so that the spec also runs on the app it was first taken from,
+// which hid a second composer.
 const composer = (page: Page) => page.locator('textarea:visible');
 
 // Waits for what a screenshot would otherwise catch half-loaded or still moving.

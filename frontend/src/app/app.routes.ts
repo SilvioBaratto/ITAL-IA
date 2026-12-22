@@ -6,18 +6,18 @@ export const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./auth/login/login').then((m) => m.LoginComponent),
     canActivate: [guestGuard],
-    title: 'Login',
+    title: 'Accesso',
   },
   {
     path: 'auth/forgot-password',
     loadComponent: () => import('./auth/forgot-password/forgot-password').then((m) => m.ForgotPasswordComponent),
     canActivate: [guestGuard],
-    title: 'Forgot Password',
+    title: 'Password dimenticata',
   },
   {
     path: 'auth/update-password',
     loadComponent: () => import('./auth/update-password/update-password').then((m) => m.UpdatePasswordComponent),
-    title: 'Update Password',
+    title: 'Nuova password',
   },
   {
     path: '',
@@ -27,7 +27,7 @@ export const routes: Routes = [
       {
         path: '',
         loadComponent: () => import('./pages/chatbot/chatbot').then((m) => m.ChatbotComponent),
-        title: 'Chatbot',
+        title: 'Chat',
       },
       {
         path: 'saved',
@@ -47,7 +47,7 @@ export const routes: Routes = [
       {
         path: 'italiapedia/:regionId/:poiId',
         loadComponent: () => import('./pages/italiapedia/poi/italiapedia-poi').then((m) => m.ItaliapediaPoiComponent),
-        title: 'Italiapedia — Punto di Interesse',
+        title: 'Italiapedia — Punto di interesse',
       },
       {
         path: 'profile',
