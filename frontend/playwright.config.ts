@@ -9,6 +9,7 @@ export default defineConfig({
   reporter: 'html',
   timeout: 60_000,
   globalSetup: './e2e/global-setup.ts',
+  webServer: { command: 'npm start', url: 'http://localhost:4200', reuseExistingServer: true },
   use: {
     baseURL: 'http://localhost:4200',
     trace: 'on-first-retry',
