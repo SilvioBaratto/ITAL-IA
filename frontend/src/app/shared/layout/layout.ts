@@ -11,6 +11,7 @@ import { LucideDynamicIcon } from '@lucide/angular';
 import { icons } from '../icons';
 import { GeolocationService } from '../../services/geolocation.service';
 import { MobileChatBridgeService } from '../../services/mobile-chat-bridge.service';
+import { ToastService } from '../../services/toast.service';
 
 @Component({
   selector: 'app-layout',
@@ -30,6 +31,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   readonly geoService = inject(GeolocationService);
   private readonly authService = inject(AuthService);
   private readonly bridge = inject(MobileChatBridgeService);
+  private readonly toastService = inject(ToastService);
 
   routeAnnouncement = signal('');
   currentPageTitle = signal('');
@@ -62,6 +64,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.resizeObserver?.disconnect();
+    // The snack bar is an overlay and would outlive the session, still offering its undo.
+    this.toastService.dismiss();
   }
 
   toggleSidebar() {
