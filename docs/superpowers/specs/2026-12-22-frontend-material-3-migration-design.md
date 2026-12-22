@@ -23,7 +23,8 @@ every window width, is accessible, runs on current packages and no longer uses T
 - No changes under `api/`. No new features. No data model changes.
 - No server-side rendering and no i18n framework: Italian strings are written in place.
 - The three overlapping category enums stay as they are.
-- Answer language and follow-up suggestions come from the backend and are not touched.
+- Answer language comes from the backend and is not touched. Follow-up suggestions are computed in the
+  frontend and keep working as today.
 
 ## Anti-goals
 
@@ -58,7 +59,7 @@ These make the work a failure even if it builds and passes tests:
 
 | Question | Decision |
 |---|---|
-| Brand colour fails small-text contrast | Use the existing hover shade `#b04e31` as primary; the original `#c45d3e` stays on the wordmark |
+| Brand colour fails small-text contrast | Use the existing hover shade `#b04e31` as primary; the original `#c45d3e` stays on the logo (splash screen and browser theme colour). In-app wordmarks keep the text colour they have today |
 | Navigation by width | Phone: bottom bar. 600–839px: slim rail. 840px and up: today's sidebar |
 | Interface language | Italian everywhere |
 | Zoom blocking | **Keep it.** `index.html`'s viewport meta and gesture script stay as they are. Known accessibility gap (WCAG 1.4.4), accepted |
@@ -66,8 +67,8 @@ These make the work a failure even if it builds and passes tests:
 ## Theme
 
 `mat.theme` sets palettes (seeded from `#b04e31` and `#2d4a7a`), typography and density 0.
-`mat.theme-overrides` then pins the roles below to today's values with `light-dark()`. Roles not listed
-keep their generated values.
+`mat.theme-overrides` then pins the roles below with `light-dark()`. Values are today's; where one
+differs, it is for contrast. Roles not listed keep their generated values.
 
 | Role | Light | Dark |
 |---|---|---|
@@ -94,7 +95,7 @@ App tokens for what Material has no role for:
 
 | Token | Light | Dark |
 |---|---|---|
-| `--app-brand` (wordmark, splash, `theme-color`) | `#c45d3e` | `#d4735a` |
+| `--app-brand` (splash, `theme-color`) | `#c45d3e` | `#d4735a` |
 | `--app-text-subtle` (the third text level) | `#736558` | `#a69a8e` |
 | `--app-success` | `#166534` | `#22c55e` |
 | `--app-warning` | `#a14a08` | `#f59e0b` |
@@ -108,10 +109,10 @@ Category badges use a 10% mix of their token over the surface.
   `color-scheme: light`, `html.dark` has `color-scheme: dark`. The pre-paint script in `index.html` stays.
 - Fonts: `brand-family` Bricolage Grotesque, `plain-family` DM Sans, JetBrains Mono for code. Same font
   host as today.
-- Type scale keeps today's sizes through token overrides: reading 17px, secondary 15px, small 13px,
-  titles 32px and 36px. Nothing is smaller than 11px (today's 10px labels grow).
-- Shape keeps today's radii rather than Material's defaults: buttons 8px, cards and dialogs 16px,
-  chips fully rounded.
+- Type scale keeps today's sizes through token overrides: 13, 15 (secondary), 17 (reading), 20, 24, 32,
+  36 and 44px. Nothing is smaller than 11px (today's 10px labels grow).
+- Shape stays close to today's rather than Material's defaults: buttons 8px (today 6 to 12px), cards
+  and dialogs 16px, chips fully rounded.
 - Focus ring stays a 2px primary outline.
 
 ## Layout and navigation
@@ -147,16 +148,16 @@ Breakpoints are Material 3's (600 / 840 / 1200 / 1600), defined once in TypeScri
 
 | Today | Becomes |
 |---|---|
-| Region dropdown and region bottom sheet (two implementations) | One `RegionPicker` (search plus grouped list), in `MatBottomSheet` below 600px and `MatDialog` above. Regions without content stay visible and disabled |
+| Region dropdown and region bottom sheet (two implementations) | One `RegionPicker` (search plus grouped list), in `MatBottomSheet` below 600px and `MatDialog` above. Regions without content stay selectable, labelled "In arrivo", and the chat keeps its "knowledge base in preparation" notice |
 | Comune combobox | `MatAutocomplete` in a form field, keeping the accent-insensitive scoring |
-| Hand-built toasts (stack of 3) | `MatSnackBar` with a custom content component. One at a time. With "Annulla" it stays until used or closed; without, 5 s. `ToastService` keeps its API |
+| Hand-built toasts (stack of 3, 5 s) | `MatSnackBar` with a custom content component, one at a time. After a bookmark toggle it closes after 5 s, since the bookmark itself undoes it. After removing from the Saved list it stays until used or closed, since "Annulla" is the only way back |
 | Saved-item detail (modal or sheet at 768px) | `MatDialog` from 600px, `MatBottomSheet` below. Swipe-down stays, as one small directive shared with the region sheet |
 | Saved cards (a button containing buttons) | Outlined `MatCard`: one button covers the content, actions sit beside it |
 | Filter pills | `MatChipListbox` |
 | Cards (region, place, profile, chat images and maps) | `MatCard` |
-| Forms (login, password) | Reactive forms with `MatFormField`, `MatError`, button progress spinner |
+| Password forms (login is only the Google button) | Reactive forms with `MatFormField`, `MatError`, button progress spinner |
 | Inline "delete account" confirmation | `MatDialog` with `role="alertdialog"`, Cancel first |
-| Two chat inputs (phone bar and chat page) | One composer in the chat page. `MobileChatBridgeService` is deleted |
+| Two chat inputs (phone bar and chat page) | One composer in the chat page. `MobileChatBridgeService` shrinks to a small service for its two other jobs: "new chat" from the navigation, and the question pre-filled by a place page (today visible only on phones; it will show at every width, without sending) |
 | Repeated shimmer blocks | One skeleton component, still shimmering, still respecting reduced motion |
 | Utility classes | Component SCSS on tokens, plus a small global base reset replacing Tailwind's |
 | Lucide icons | Unchanged; `matButtonIcon` inside Material buttons |
@@ -174,8 +175,8 @@ Breakpoints are Material 3's (600 / 840 / 1200 / 1600), defined once in TypeScri
 - Comune search gets a visible or programmatic label.
 - Infinite scroll on the Italiapedia region page also gets a "Carica altri" button.
 - Visible button text starts the accessible name.
-- Scrollbars: today they are hidden everywhere. Vertical content panes show a thin scrollbar on mouse
-  devices; touch devices and horizontal chip rows stay as today.
+- Scrollbars: today vertical panes hide them. These show a thin scrollbar on mouse devices. Touch
+  devices, chip rows (bar on hover) and chat tables (thin bar) stay as today.
 
 ## Italian copy
 
@@ -186,7 +187,7 @@ route announcer, breadcrumb label, fallback errors, screen-reader strings, page 
 
 ## Dead code removed along the way
 
-`shared/inline-edit`, unused imports and injections in chatbot and saved, two unused `trackBy` methods,
+`shared/inline-edit`, unused imports and injections in chatbot and saved, three unused `trackBy` methods,
 unused `icon` fields in category and explore models.
 
 ## Packages
