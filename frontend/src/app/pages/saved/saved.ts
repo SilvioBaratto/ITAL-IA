@@ -93,8 +93,6 @@ export class SavedPageComponent {
   protected readonly regionFilter = signal<string>(ALL);
 
   private closeOpenDetail: (() => void) | null = null;
-  // The service has already put the list back as it was; what is left is to report the failure.
-  private readonly reportError = (error: unknown): void => this.errorHandler.handleError(error);
 
   protected readonly availableCategories = computed(() => [
     ...new Set(this.savedItemsService.savedItems().map((item) => item.category)),
@@ -176,7 +174,7 @@ export class SavedPageComponent {
     const category = this.categoryFilter();
     this.savedItemsService
       .loadMore(region === ALL ? undefined : region, category === ALL ? undefined : category)
-      .subscribe({ error: this.reportError });
+      .subscribe({ error: this.failureReporter('Impossibile caricare altri elementi') });
   }
 
   protected removeItem(item: SavedItem): void {
@@ -191,15 +189,25 @@ export class SavedPageComponent {
       imageUrl: item.imageUrl ?? undefined,
     };
 
-    this.savedItemsService
-      .unsave(item.name, item.region, item.category)
-      .subscribe({ error: this.reportError });
+    const undo = (): void => {
+      this.savedItemsService.save(request).subscribe({
+        error: this.failureReporter(`Impossibile ripristinare "${item.name}"`, undo),
+      });
+    };
 
-    this.toastService.show(
-      `"${item.name}" rimosso dai salvati`,
-      () => this.savedItemsService.save(request).subscribe({ error: this.reportError }),
-      'until-closed',
-    );
+    // Before the request, so that the notice can never replace the report of its own failure.
+    this.toastService.show(`"${item.name}" rimosso dai salvati`, undo, 'until-closed');
+    this.savedItemsService.unsave(item.name, item.region, item.category).subscribe({
+      error: this.failureReporter(`Impossibile rimuovere "${item.name}" dai salvati`, undo),
+    });
+  }
+
+  // The service has already undone its change to the list, which alone would not say why.
+  private failureReporter(message: string, voidedUndo?: () => void): (error: unknown) => void {
+    return (error) => {
+      this.errorHandler.handleError(error);
+      this.toastService.showFailure(message, voidedUndo);
+    };
   }
 
   // A listbox lets the chosen chip be pressed off, leaving the list filtered by a chip that no

@@ -137,4 +137,68 @@ describe('ToastService', () => {
     await noNoticeLeft();
     expect(undo).not.toHaveBeenCalled();
   });
+
+  describe('showFailure()', () => {
+    // Material wraps the bar in a label of its own, buttons included.
+    const message = async () =>
+      (await onlyNotice())
+        .querySelector('app-toast-snackbar .mat-mdc-snack-bar-label')
+        ?.textContent?.trim();
+
+    it('stays until closed', () => {
+      service.showFailure('Impossibile salvare');
+
+      expect(open.mock.calls[0][1]?.duration).toBe(0);
+    });
+
+    it('takes over the notice that the failure has made untrue', async () => {
+      const undoA = vi.fn();
+      service.show('A rimosso', undoA, 'until-closed');
+
+      service.showFailure('Impossibile rimuovere A', undoA);
+
+      expect(await message()).toBe('Impossibile rimuovere A');
+      expect(findButton(await onlyNotice(), 'Annulla')).toBeUndefined();
+    });
+
+    it('keeps the "Annulla" of a newer notice', async () => {
+      const undoA = vi.fn();
+      const undoB = vi.fn();
+      service.show('A rimosso', undoA, 'until-closed');
+      service.show('B rimosso', undoB, 'until-closed');
+      await onlyNotice();
+
+      service.showFailure('Impossibile rimuovere A', undoA);
+
+      expect(await message()).toBe('Impossibile rimuovere A. B rimosso.');
+      await clickButton('Annulla');
+      expect(undoB).toHaveBeenCalledOnce();
+      expect(undoA).not.toHaveBeenCalled();
+    });
+
+    it('still offers it after a second failure, without piling up messages', async () => {
+      const undo = vi.fn();
+      service.show('B rimosso', undo, 'until-closed');
+      await onlyNotice();
+
+      service.showFailure('Primo errore');
+      await onlyNotice();
+      service.showFailure('Secondo errore');
+
+      expect(await message()).toBe('Secondo errore. B rimosso.');
+      await clickButton('Annulla');
+      expect(undo).toHaveBeenCalledOnce();
+    });
+
+    it('does not bring back an "Annulla" the user has closed', async () => {
+      service.show('A rimosso', vi.fn(), 'until-closed');
+      await clickButton('Chiudi notifica');
+      await noNoticeLeft();
+
+      service.showFailure('Impossibile caricare');
+
+      expect(await message()).toBe('Impossibile caricare');
+      expect(findButton(await onlyNotice(), 'Annulla')).toBeUndefined();
+    });
+  });
 });

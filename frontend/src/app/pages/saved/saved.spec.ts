@@ -1,10 +1,10 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { ErrorHandler, provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { SavedItem } from '../../models/saved-item.model';
 import { SavedItemsService } from '../../services/saved-items.service';
@@ -31,9 +31,15 @@ const openedDetail = () => document.querySelector('app-saved-detail');
 
 describe('SavedPageComponent', () => {
   const unsave = vi.fn();
+  const save = vi.fn();
+  const loadMore = vi.fn();
+  const show = vi.fn();
+  const showFailure = vi.fn();
+  const handleError = vi.fn();
   let fixture: ComponentFixture<SavedPageComponent>;
 
   beforeEach(async () => {
+    for (const mock of [save, loadMore, show, showFailure, handleError]) mock.mockReset();
     unsave.mockReset().mockReturnValue(of(undefined));
     TestBed.configureTestingModule({
       providers: [
@@ -43,18 +49,21 @@ describe('SavedPageComponent', () => {
         provideHttpClientTesting(),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: WindowSizeClassService, useValue: { current: signal('expanded') } },
-        { provide: ToastService, useValue: { show: vi.fn() } },
+        { provide: ToastService, useValue: { show, showFailure } },
+        { provide: ErrorHandler, useValue: { handleError } },
         {
           provide: SavedItemsService,
           useValue: {
             loading: signal(false),
             loadingMore: signal(false),
             error: signal(false),
-            hasMore: signal(false),
+            hasMore: signal(true),
             hasSavedItems: signal(true),
             total: signal(1),
             savedItems: signal([OSTERIA]),
             unsave,
+            save,
+            loadMore,
           },
         },
       ],
@@ -94,5 +103,52 @@ describe('SavedPageComponent', () => {
       expect(unsave).toHaveBeenCalledWith(OSTERIA.name, OSTERIA.region, OSTERIA.category),
     );
     expect(unsave).toHaveBeenCalledTimes(1);
+  });
+
+  describe('when the server refuses', () => {
+    const failure = new Error('refused');
+    const refusal = () => throwError(() => failure);
+    const press = (label: string) =>
+      fixture.nativeElement.querySelector(`[aria-label="${label}"]`).click();
+    const removeOsteria = () => press(`Rimuovi ${OSTERIA.name} dai salvati`);
+    const offeredUndo = (): (() => void) => show.mock.calls[0][1];
+
+    it('reports a removal and takes its notice over', () => {
+      unsave.mockReturnValue(refusal());
+
+      removeOsteria();
+
+      expect(handleError).toHaveBeenCalledWith(failure);
+      expect(showFailure).toHaveBeenCalledWith(
+        `Impossibile rimuovere "${OSTERIA.name}" dai salvati`,
+        offeredUndo(),
+      );
+      // In the other order the removal notice would replace the failure.
+      expect(show.mock.invocationCallOrder[0]).toBeLessThan(
+        showFailure.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('reports a failed "Annulla"', () => {
+      save.mockReturnValue(refusal());
+      removeOsteria();
+
+      offeredUndo()();
+
+      expect(handleError).toHaveBeenCalledWith(failure);
+      expect(showFailure).toHaveBeenCalledWith(
+        `Impossibile ripristinare "${OSTERIA.name}"`,
+        offeredUndo(),
+      );
+    });
+
+    it('reports a next page that does not load', () => {
+      loadMore.mockReturnValue(refusal());
+
+      press('Carica altri elementi salvati');
+
+      expect(handleError).toHaveBeenCalledWith(failure);
+      expect(showFailure).toHaveBeenCalledWith('Impossibile caricare altri elementi', undefined);
+    });
   });
 });

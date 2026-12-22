@@ -89,7 +89,7 @@ export type SavedDetailResult = 'removed' | undefined;
               [attr.aria-label]="'Apri ' + item.name + ' su Maps'"
             >
               <svg matButtonIcon [lucideIcon]="icons.map" strokeWidth="2" aria-hidden="true"></svg>
-              Apri
+              Maps
             </a>
           }
           @if (item.website) {

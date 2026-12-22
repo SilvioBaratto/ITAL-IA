@@ -62,6 +62,11 @@ const regionFilter = (page: Page, name: string) =>
   regionFilters(page).getByRole('option', { name });
 const announcement = (page: Page) => content(page).getByRole('status').first();
 const notice = (page: Page) => page.locator('.app-toast');
+// The array form also waits for a replaced notice to have left.
+const noticeMessage = (page: Page) => page.locator('app-toast-snackbar .mat-mdc-snack-bar-label');
+async function expectNotice(page: Page, message: string): Promise<void> {
+  await expect(noticeMessage(page)).toHaveText([message]);
+}
 const undoButton = (page: Page) => page.getByRole('button', { name: 'Annulla' });
 const loadError = (page: Page) => content(page).getByRole('alert');
 const retryButton = (page: Page) => content(page).getByRole('button', { name: 'Riprova' });
@@ -189,6 +194,7 @@ test.describe('Saved places', () => {
     await expect(mapsLinkIn(osteria, OSTERIA)).toHaveAttribute('href', OSTERIA.mapsUrl!);
     await expect(mapsLinkIn(osteria, OSTERIA)).toHaveAttribute('target', '_blank');
     await expect(mapsLinkIn(osteria, OSTERIA)).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(mapsLinkIn(osteria, OSTERIA)).toHaveText('Maps');
   });
 
   test('the map link of a card opens a new tab and no detail', async ({ page }) => {
@@ -245,6 +251,7 @@ test.describe('Saved places', () => {
         OSTERIA.imageUrl!,
       );
       await expect(mapsLinkIn(detail(page), OSTERIA)).toHaveAttribute('href', OSTERIA.mapsUrl!);
+      await expect(mapsLinkIn(detail(page), OSTERIA)).toHaveText('Maps');
       await expect(websiteLink(page, OSTERIA)).toHaveAttribute('href', OSTERIA.website!);
       await expect(websiteLink(page, OSTERIA)).toHaveAttribute('target', '_blank');
       await expect(detail(page).locator('[lang="it"]').first()).toBeVisible();
@@ -392,6 +399,33 @@ test.describe('Saved places', () => {
     answer.release();
 
     await expect(card(page, OSTERIA)).toBeVisible();
+    await expectNotice(page, `Impossibile rimuovere "${OSTERIA.name}" dai salvati`);
+    await expect(undoButton(page)).toHaveCount(0);
+  });
+
+  test('a late refusal keeps the "Annulla" of a newer removal', async ({ page }) => {
+    const answer = heldAnswer();
+    await openSaved(page, {
+      intercept: () =>
+        page.route(SAVED_ITEM_URL, async (route) => {
+          if (!route.request().url().endsWith(OSTERIA.id)) return route.fallback();
+          await answer.released;
+          await route.fulfill(refusal);
+        }),
+    });
+    await removeIn(card(page, OSTERIA), OSTERIA).click();
+    await removeIn(card(page, MUSEUM), MUSEUM).click();
+    await expectNotice(page, `"${MUSEUM.name}" rimosso dai salvati`);
+
+    answer.release();
+
+    await expectNotice(
+      page,
+      `Impossibile rimuovere "${OSTERIA.name}" dai salvati. "${MUSEUM.name}" rimosso dai salvati.`,
+    );
+    await undoButton(page).click();
+    await expect(card(page, MUSEUM)).toBeVisible();
+    await expect(card(page, OSTERIA)).toBeVisible();
   });
 
   test('an undo the server refuses takes the place away again', async ({ page }) => {
@@ -411,6 +445,7 @@ test.describe('Saved places', () => {
     answer.release();
 
     await expect(card(page, OSTERIA)).toHaveCount(0);
+    await expectNotice(page, `Impossibile ripristinare "${OSTERIA.name}"`);
   });
 
   test('a category filter narrows the list and announces the count', async ({ page }) => {
@@ -592,6 +627,7 @@ test.describe('Saved places', () => {
     await expect(loadMoreButton(page)).toHaveCount(0);
     answer.release();
 
+    await expectNotice(page, 'Impossibile caricare altri elementi');
     await expect(card(page, OSTERIA)).toBeVisible();
     await loadMoreButton(page).click();
     await expect(card(page, MUSEUM)).toBeVisible();
