@@ -21,6 +21,19 @@ import { LucideDynamicIcon } from '@lucide/angular';
 import { icons } from '../../../shared/icons';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton';
 import { HorizontalScrollDirective } from '../../../shared/utils/horizontal-scroll.directive';
+import {
+  WindowSizeClass,
+  WindowSizeClassService,
+} from '../../../shared/layout/window-size-class.service';
+
+// Cards of a row in view without scrolling it, whole or in part.
+const CARDS_IN_VIEW: Record<WindowSizeClass, number> = {
+  compact: 2,
+  medium: 3,
+  expanded: 4,
+  large: 5,
+  extraLarge: 5,
+};
 
 // Enough placeholders to fill the screen as the four macro-areas would.
 const SKELETON_ROW_COUNT = 4;
@@ -81,6 +94,15 @@ export class ItaliapediaLandingComponent implements OnInit {
   private readonly geoService = inject(GeolocationService);
   private readonly titleService = inject(Title);
 
+  // Chosen once: NgOptimizedImage forbids a later change of priority, and the API reorders cards.
+  protected readonly priorityRegionIds: ReadonlySet<string> = new Set(
+    this.regionService
+      .regions()
+      .filter((region) => region.group === GROUP_ORDER[0])
+      .slice(0, CARDS_IN_VIEW[inject(WindowSizeClassService).current()])
+      .map((region) => region.id),
+  );
+
   constructor() {
     // Warm the user's location the moment we know permission is already
     // granted, so clicking through to a region card auto-filters to their
@@ -94,6 +116,8 @@ export class ItaliapediaLandingComponent implements OnInit {
   }
 
   protected readonly loading = this.italiapediaService.statsLoading;
+
+  protected readonly statsError = this.italiapediaService.statsError;
 
   protected readonly breadcrumbs: BreadcrumbItem[] = [{ label: 'Italiapedia' }];
 
@@ -127,5 +151,9 @@ export class ItaliapediaLandingComponent implements OnInit {
     if (featured) {
       this.italiapediaService.fetchStats(featured.id);
     }
+  }
+
+  protected retryStats(regionId: string): void {
+    this.italiapediaService.fetchStats(regionId);
   }
 }

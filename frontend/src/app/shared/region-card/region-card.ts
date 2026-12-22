@@ -31,6 +31,7 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
     @if (region().hasKB) {
       <a
         class="region-link"
+        draggable="false"
         [routerLink]="['/italiapedia', region().id]"
         [attr.aria-label]="linkName()"
       >
@@ -60,7 +61,14 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
 
     <ng-template #face>
       @if (hasPhoto()) {
-        <img [ngSrc]="imageUrl()" [alt]="region().name" fill (error)="showWithoutPhoto()" />
+        <img
+          [ngSrc]="imageUrl()"
+          [alt]="region().name"
+          [priority]="priority()"
+          fill
+          draggable="false"
+          (error)="showWithoutPhoto()"
+        />
         <div class="region-scrim"></div>
       }
       <div class="region-top">
@@ -86,6 +94,11 @@ export class RegionCardComponent {
   readonly region = input.required<Region>();
   /** Figures to add to the card and to the name of its link. */
   readonly stats = input<RegionCardStats>({});
+  /**
+   * Fetches the photo ahead of the others, for a card in view as its page opens. It cannot change
+   * once the photo is drawn.
+   */
+  readonly priority = input(false);
 
   protected readonly groupLabel = computed(() => GROUP_LABELS[this.region().group]);
   protected readonly imageUrl = computed(() => getRegionImageUrl(this.region().id));

@@ -4,8 +4,13 @@ import { mockBackend, type RecordedRequest } from './support/mock-backend';
 import { POI_CATALOGUE, POIS, REGIONS } from './support/mock-data';
 
 const DESKTOP = 1440;
+const EXPANDED = 1000;
+const MEDIUM = 700;
+const PHONE = 390;
 const NARROWEST = 360;
 const HEIGHT = 844;
+const DRAG_DISTANCE_PX = 300;
+const NUMBERS_FAILURE = 'Impossibile caricare i numeri di questa regione';
 const MIN_TARGET_PX = 48;
 // The detail page gives each similar place a slot of 11rem.
 const SIMILAR_SLOT_PX = 176;
@@ -43,6 +48,9 @@ const hero = (page: Page) => page.getByRole('region', { name: FRIULI });
 const heroHeading = (page: Page) => hero(page).getByRole('heading', { level: 2, name: FRIULI });
 const heroSkeletons = (page: Page) => hero(page).locator('app-skeleton');
 const heroCategories = (page: Page) => hero(page).getByText('categorie');
+const heroPlaces = (page: Page) => hero(page).getByText(/^\d+ luoghi$/);
+const numbersFailure = (page: Page) => hero(page).getByRole('alert');
+const retryNumbers = (page: Page) => hero(page).getByRole('button', { name: 'Riprova' });
 const exploreLink = (page: Page) => page.getByRole('link', { name: `Esplora ${FRIULI}` });
 const northRow = (page: Page) => page.getByRole('region', { name: 'Regioni del Nord' });
 const friuliCard = (page: Page) => northRow(page).getByRole('link', { name: FRIULI });
@@ -97,6 +105,52 @@ const sidewaysOverflow = (target: Locator) =>
 const scrolledSideways = (target: Locator) => () =>
   target.evaluate((element) => element.scrollLeft);
 
+/** Collects what Angular writes to the console under an error code, warnings included. */
+function angularMessages(page: Page): string[] {
+  const messages: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('NG0')) messages.push(message.text());
+  });
+  return messages;
+}
+
+/** Waits for the browser to report a photo as its largest paint, which is when Angular judges it. */
+const largestPaintOfAPhoto = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        new PerformanceObserver((list, observer) => {
+          const paints = list.getEntries() as (PerformanceEntry & { element?: Element })[];
+          if (!paints.some((paint) => paint.element?.tagName === 'IMG')) return;
+          observer.disconnect();
+          resolve();
+        }).observe({ type: 'largest-contentful-paint', buffered: true });
+      }),
+  );
+
+const namesOfPhotosInView = (row: Locator) =>
+  row.evaluate((element) => {
+    const { right } = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll('img'))
+      .filter((photo) => photo.getBoundingClientRect().left < right)
+      .map((photo) => photo.alt);
+  });
+
+const namesOfPhotosFetchedFirst = (page: Page) =>
+  landing(page)
+    .locator('img[fetchpriority="high"]')
+    .evaluateAll((photos) => photos.map((photo) => photo.getAttribute('alt')));
+
+/** Makes the first `failures` requests for the numbers fail; later ones reach the fake backend. */
+const failingNumbers = (page: Page, failures: number) => async () => {
+  let remaining = failures;
+  await page.route(STATS_URL, (route) => {
+    if (remaining === 0) return route.fallback();
+    remaining -= 1;
+    return route.fulfill({ status: SERVER_ERROR, headers: CORS });
+  });
+};
+
 test('the landing page has a heading before data arrives', async ({ page }) => {
   // Left unanswered, so that the numbers never arrive.
   await open(page, { intercept: () => page.route(STATS_URL, () => {}) });
@@ -115,14 +169,68 @@ test('the hero counts the places and categories of the featured region', async (
   await expect(heroSkeletons(page)).toHaveCount(0);
 });
 
-test('numbers that cannot be loaded leave the way into the region open', async ({ page }) => {
+test('numbers that cannot be loaded are not shown as zero, and the region still opens', async ({
+  page,
+}) => {
   await open(page, { intercept: answerWith(page, STATS_URL, {}, SERVER_ERROR) });
 
-  await expect(heroSkeletons(page)).toHaveCount(0);
+  await expect(numbersFailure(page)).toHaveText(NUMBERS_FAILURE);
+  await expect(heroPlaces(page)).toHaveCount(0);
   await expect(heroCategories(page)).toHaveCount(0);
+  await expect(heroSkeletons(page)).toHaveCount(0);
   await exploreLink(page).click();
 
   await expect(page).toHaveURL(REGION_PATH);
+});
+
+test('Riprova asks for the numbers again, as often as it takes', async ({ page }) => {
+  await open(page, { intercept: failingNumbers(page, 2) });
+  await expect(numbersFailure(page)).toBeVisible();
+
+  const failedAgain = page.waitForResponse(STATS_URL);
+  await retryNumbers(page).click();
+  await failedAgain;
+  await expect(numbersFailure(page)).toBeVisible();
+  await retryNumbers(page).click();
+
+  await expect(heroPlaces(page)).toHaveText(`${POI_CATALOGUE.length} luoghi`);
+  await expect(numbersFailure(page)).toHaveCount(0);
+  await expect(retryNumbers(page)).toHaveCount(0);
+});
+
+for (const width of [PHONE, MEDIUM, EXPANDED, DESKTOP]) {
+  test(`at ${width}px the photos in view, and only those, are fetched first`, async ({ page }) => {
+    const messages = angularMessages(page);
+    await open(page, { width });
+    await largestPaintOfAPhoto(page);
+
+    const inView = await namesOfPhotosInView(northRow(page));
+    expect(await namesOfPhotosFetchedFirst(page)).toEqual(inView);
+    expect(messages).toEqual([]);
+  });
+}
+
+test('the photos keep their priority when the regions come back in another order', async ({
+  page,
+}) => {
+  const messages = angularMessages(page);
+  const byName = [...REGIONS].sort((first, second) => first.name.localeCompare(second.name));
+  let answer = () => {};
+  const rendered = new Promise<void>((resolve) => (answer = resolve));
+  await open(page, {
+    width: PHONE,
+    intercept: () =>
+      page.route(REGIONS_URL, async (route) => {
+        await rendered;
+        await route.fulfill({ json: byName, headers: CORS });
+      }),
+  });
+  await largestPaintOfAPhoto(page);
+
+  answer();
+
+  await expect(photoIn(northRow(page)).first()).toHaveAttribute('alt', 'Emilia-Romagna');
+  expect(messages).toEqual([]);
 });
 
 test('the card of a region with content opens the region', async ({ page }) => {
@@ -175,7 +283,6 @@ test('a row of regions scrolls sideways with the wheel', async ({ page }) => {
 
 test('a row of regions scrolls sideways when dragged', async ({ page }) => {
   await open(page);
-  // The middle of the row is a card that is not a link: a link would start a drag of its own.
   const { x, y, width, height } = await box(northRow(page));
 
   await page.mouse.move(x + width / 2, y + height / 2);
@@ -184,6 +291,21 @@ test('a row of regions scrolls sideways when dragged', async ({ page }) => {
   await page.mouse.up();
 
   await expect.poll(scrolledSideways(northRow(page))).toBeGreaterThan(0);
+});
+
+test('a row dragged by the card of a region scrolls without opening it', async ({ page }) => {
+  await open(page);
+  await friuliCard(page).scrollIntoViewIfNeeded();
+  const start = await scrolledSideways(northRow(page))();
+  const { x, y, width, height } = await box(friuliCard(page));
+
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2 + DRAG_DISTANCE_PX, y + height / 2, { steps: DRAG_STEPS });
+  await page.mouse.up();
+
+  await expect.poll(scrolledSideways(northRow(page))).toBeLessThan(start - DRAG_DISTANCE_PX / 2);
+  await expect(page).toHaveURL(LANDING_PATH);
 });
 
 test('a row of regions is reached with Tab and scrolls with the arrow keys', async ({ page }) => {
@@ -254,7 +376,8 @@ test('the breadcrumb of a region leads back to the landing page', async ({ page 
 
   await expect(trail.getByText(FRIULI)).toHaveAttribute('aria-current', 'page');
   await expect(trail).not.toHaveAttribute('tabindex');
-  expect((await box(back)).height).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+  // Rounded: layout at a fractional offset reports 48px as 47.999998.
+  expect(Math.round((await box(back)).height)).toBeGreaterThanOrEqual(MIN_TARGET_PX);
   await back.click();
 
   await expect(page).toHaveURL(LANDING_PATH);

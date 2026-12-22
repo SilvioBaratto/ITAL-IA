@@ -19,6 +19,17 @@
         @if (loading()) {
           <app-skeleton width="6rem" />
           <app-skeleton width="5rem" />
+        } @else if (statsError()) {
+          <p role="alert">Impossibile caricare i numeri di questa regione</p>
+          <button matButton="outlined" type="button" (click)="retryStats(region.id)">
+            <svg
+              matButtonIcon
+              [lucideIcon]="icons.rotateCcw"
+              strokeWidth="2"
+              aria-hidden="true"
+            ></svg>
+            Riprova
+          </button>
         } @else {
           <span>{{ featuredPoiCount() }} luoghi</span>
           @if (featuredCategoryCount() > 0) {
@@ -63,7 +74,7 @@
           [attr.aria-label]="entry.ariaLabel"
         >
           @for (region of entry.regions; track region.id) {
-            <app-region-card [region]="region" />
+            <app-region-card [region]="region" [priority]="priorityRegionIds.has(region.id)" />
           }
         </div>
       </div>

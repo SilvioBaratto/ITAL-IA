@@ -1,5 +1,6 @@
-import { Injectable, inject, signal, computed, untracked } from '@angular/core';
+import { ErrorHandler, Injectable, inject, signal, computed, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { Subscription } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { PoiCategory, PointOfInterest, PaginatedPoiResponse, PoiStatItem } from '../models/poi.model';
 import { Comune, PaginatedComuneResponse } from '../models/comune.model';
@@ -36,6 +37,7 @@ export function buildCategoryKey(
 })
 export class ItaliapediaService {
   private readonly http = inject(HttpClient);
+  private readonly errorHandler = inject(ErrorHandler);
   private readonly endpoint = `${environment.apiUrl}poi`;
   private readonly comuniEndpoint = `${environment.apiUrl}comuni`;
 
@@ -49,6 +51,8 @@ export class ItaliapediaService {
   private readonly errorSignal = signal(false);
   private readonly statsSignal = signal<PoiStatItem[]>([]);
   private readonly statsLoadingSignal = signal(false);
+  private readonly statsErrorSignal = signal(false);
+  private statsRequest?: Subscription;
   private readonly relatedPoisSignal = signal<PointOfInterest[]>([]);
 
   readonly pois = this.poisSignal.asReadonly();
@@ -61,6 +65,8 @@ export class ItaliapediaService {
   /// the stats aggregate) can show its skeleton without coupling to the
   /// legacy flat POI fetch.
   readonly statsLoading = this.statsLoadingSignal.asReadonly();
+  /** Whether the latest `fetchStats` failed; `stats` then still holds what an earlier one loaded. */
+  readonly statsError = this.statsErrorSignal.asReadonly();
   readonly relatedPois = this.relatedPoisSignal.asReadonly();
 
   fetchPois(regionId: string, category?: PoiCategory): void {
@@ -95,22 +101,30 @@ export class ItaliapediaService {
     });
   }
 
+  /**
+   * Loads the number of places per category of a region, or of one of its comuni. `stats`,
+   * `statsLoading` and `statsError` follow the latest call, which gives up one still unanswered.
+   * A failure is also reported to the `ErrorHandler`.
+   */
   fetchStats(regionId: string, comuneId?: string | null): void {
     const params: Record<string, string> = { regionId };
     if (comuneId) params['comuneId'] = comuneId;
 
+    this.statsRequest?.unsubscribe();
     this.statsLoadingSignal.set(true);
+    this.statsErrorSignal.set(false);
 
-    this.http
+    this.statsRequest = this.http
       .get<PoiStatItem[]>(`${this.endpoint}/stats`, { params })
       .subscribe({
         next: (stats) => {
           this.statsSignal.set(stats);
           this.statsLoadingSignal.set(false);
         },
-        error: () => {
-          /* stats are non-critical, fail silently */
+        error: (error: unknown) => {
+          this.statsErrorSignal.set(true);
           this.statsLoadingSignal.set(false);
+          this.errorHandler.handleError(error);
         },
       });
   }

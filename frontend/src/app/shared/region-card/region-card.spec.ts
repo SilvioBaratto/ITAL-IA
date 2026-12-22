@@ -13,16 +13,44 @@ const FRIULI: Region = {
 };
 
 describe('RegionCardComponent', () => {
-  async function render(region: Region, stats: RegionCardStats = {}): Promise<HTMLElement> {
+  async function render(
+    region: Region,
+    stats: RegionCardStats = {},
+    inputs: { priority?: boolean } = {},
+  ): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection(), provideRouter([])],
     });
     const fixture = TestBed.createComponent(RegionCardComponent);
     fixture.componentRef.setInput('region', region);
     fixture.componentRef.setInput('stats', stats);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
     await fixture.whenStable();
     return fixture.nativeElement;
   }
+
+  it('leaves its photo to load when it comes near the screen', async () => {
+    const card = await render(FRIULI);
+
+    expect(card.querySelector('img')!.getAttribute('loading')).toBe('lazy');
+  });
+
+  it('fetches its photo first when it is given priority', async () => {
+    const card = await render(FRIULI, {}, { priority: true });
+
+    const photo = card.querySelector('img')!;
+    expect(photo.getAttribute('loading')).toBe('eager');
+    expect(photo.getAttribute('fetchpriority')).toBe('high');
+  });
+
+  it('lets neither its link nor its photo be dragged away', async () => {
+    const card = await render(FRIULI);
+
+    expect(card.querySelector('a')!.getAttribute('draggable')).toBe('false');
+    expect(card.querySelector('img')!.getAttribute('draggable')).toBe('false');
+  });
 
   it('says how many places a region has, in the link name and on the card', async () => {
     const card = await render(FRIULI, { poiCount: 14 });
