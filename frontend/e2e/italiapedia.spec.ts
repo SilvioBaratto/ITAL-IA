@@ -757,7 +757,9 @@ test('Tutti brings every category back', async ({ page }) => {
   await expect(page).toHaveURL(REGION_PATH);
 });
 
-test('a category is chosen with the arrow keys and Space', async ({ page }) => {
+test('a category is chosen with the arrow keys and Space, and keeps the focus', async ({
+  page,
+}) => {
   await openRegion(page);
   await categoryChip(page, 'Tutti').focus();
 
@@ -767,6 +769,10 @@ test('a category is chosen with the arrow keys and Space', async ({ page }) => {
 
   await expect(categoryChip(page, 'Ristorante')).toHaveAttribute('aria-selected', 'true');
   await expect(categorySection(page, 'Museo')).toHaveCount(0);
+  await expect(page).toHaveURL(`${REGION_PATH}?category=RESTAURANT`);
+  // The address changes a moment before the shell reacts to it.
+  await page.waitForTimeout(SETTLE_MS);
+  await expect(categoryChip(page, 'Ristorante')).toBeFocused();
 });
 
 test('Vedi tutti opens the whole category from the top of the page', async ({ page }) => {
@@ -803,6 +809,7 @@ test('a comune is picked with the keyboard', async ({ page }) => {
   const filtered = requestFor(page, '/poi/stats', `comuneId=${UDINE.id}`);
 
   await comuneField(page).fill('udi');
+  await expect(comuneOptions(page)).toHaveText([new RegExp(UDINE.name)]);
   await comuneField(page).press('ArrowDown');
   await comuneField(page).press('Enter');
 
@@ -812,6 +819,26 @@ test('a comune is picked with the keyboard', async ({ page }) => {
   await expect(page).toHaveURL(`${REGION_PATH}?comune=udine`);
   await expect(regionHeader(page).getByText(`${UDINE_PLACE_COUNT} luoghi`)).toBeVisible();
   await expect(places(categorySection(page, 'Museo'))).toHaveText(['Museo del Duomo']);
+  await expect(comuneField(page)).toBeFocused();
+});
+
+test('a press on a comune let go elsewhere does not cost the keyboard its focus', async ({
+  page,
+}) => {
+  await openRegion(page);
+  await comuneField(page).click();
+  await comuneOption(page, TRIESTE.name).hover();
+  await page.mouse.down();
+  await comuneOption(page, UDINE.name).hover();
+  await page.mouse.up();
+
+  await comuneField(page).fill('udi');
+  await expect(comuneOptions(page)).toHaveText([new RegExp(UDINE.name)]);
+  await comuneField(page).press('ArrowDown');
+  await comuneField(page).press('Enter');
+
+  await expect(page).toHaveURL(`${REGION_PATH}?comune=udine`);
+  await expect(comuneField(page)).toBeFocused();
 });
 
 test('the comune field offers every comune by name, and picks the one pointed at', async ({
@@ -828,6 +855,8 @@ test('the comune field offers every comune by name, and picks the one pointed at
   ]);
   await comuneOption(page, TRIESTE.name).click();
   await expect(comuneField(page)).toHaveValue(TRIESTE.name);
+  // Left, so that a phone's keyboard does not stay over the page.
+  await expect(comuneField(page)).not.toBeFocused();
 });
 
 test('text that matches no comune says so and filters nothing', async ({ page }) => {
@@ -846,6 +875,8 @@ test('Escape drops what was typed and keeps the chosen comune', async ({ page })
   await pickComune(page, UDINE.name);
 
   await comuneField(page).fill('tri');
+  // Material ignores keys until the list it has just opened has been rendered.
+  await expect(comuneOptions(page)).toHaveText([new RegExp(TRIESTE.name)]);
   await comuneField(page).press('Escape');
 
   await expect(comuneField(page)).toHaveValue(UDINE.name);

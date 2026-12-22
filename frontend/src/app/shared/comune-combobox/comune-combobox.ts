@@ -73,6 +73,9 @@ export class ComuneComboboxComponent {
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private readonly panelTrigger = viewChild.required(MatAutocompleteTrigger);
 
+  // Raised by a press on an option, which may pick it, and lowered when the field is focused again.
+  protected pointedAt = false;
+
   // Text while the user is searching, the comune itself once one is shown.
   protected readonly search = new FormControl<Comune | string>('', { nonNullable: true });
   private readonly shown = toSignal(this.search.valueChanges, { initialValue: this.search.value });
@@ -104,7 +107,9 @@ export class ComuneComboboxComponent {
     } else {
       this.selectedChange.emit(comune);
     }
-    // The trigger focuses the field again right after this; leaving it closes a phone's keyboard.
+    // Leaving the field closes a phone's keyboard; whoever picked with the keyboard stays on it.
+    if (!this.pointedAt) return;
+    // The trigger focuses the field again right after this, so the blur has to come after that.
     queueMicrotask(() => this.field()?.nativeElement.blur());
   }
 

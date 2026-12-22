@@ -13,7 +13,14 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/material/sidenav';
-import { NavigationEnd, Router, RouterOutlet, TitleStrategy } from '@angular/router';
+import {
+  Navigation,
+  NavigationEnd,
+  Router,
+  RouterOutlet,
+  TitleStrategy,
+  UrlTree,
+} from '@angular/router';
 import { filter } from 'rxjs';
 
 import { ChatActionsService } from '../../services/chat-actions.service';
@@ -29,6 +36,15 @@ type NavigationForm = 'bar' | 'rail' | 'sidebar';
 
 // On the first load `NavigationEnd` has usually fired before the shell could subscribe to it.
 const FIRST_ANNOUNCEMENT_DELAY_MS = 150;
+
+const pathOf = (url: UrlTree) => url.toString().split(/[?#]/)[0];
+
+// A new query or fragment is the same page in another state, where the reader stays put.
+function opensAnotherPage(navigation: Navigation | null): boolean {
+  const from = navigation?.previousNavigation?.finalUrl;
+  const to = navigation?.finalUrl;
+  return !from || !to || pathOf(from) !== pathOf(to);
+}
 
 /** The signed-in shell: the navigation that suits the window around the current page. */
 @Component({
@@ -70,6 +86,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     this.router.events
       .pipe(
         filter((event) => event instanceof NavigationEnd),
+        filter(() => opensAnotherPage(this.router.currentNavigation())),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => this.handleRouteChange());

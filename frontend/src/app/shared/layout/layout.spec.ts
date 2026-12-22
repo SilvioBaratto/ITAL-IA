@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { provideRouter } from '@angular/router';
+import { ActivatedRouteSnapshot, provideRouter, Router } from '@angular/router';
 
 import { ChatActionsService } from '../../services/chat-actions.service';
 import { ToastService } from '../../services/toast.service';
@@ -45,4 +45,78 @@ describe('LayoutComponent', () => {
 
     expect(chatActions.draft()).toBe('');
   });
+});
+
+describe('LayoutComponent on a navigation', () => {
+  const REGION = '/italiapedia/veneto';
+  // A title that follows the query, so that an announcement made for it would be seen.
+  const title = (route: ActivatedRouteSnapshot) => route.queryParams['category'] ?? 'Regione';
+  let shell: ComponentFixture<LayoutComponent>;
+
+  const element = (selector: string) =>
+    (shell.nativeElement as HTMLElement).querySelector<HTMLElement>(selector)!;
+  const page = () => element('main');
+  const control = () => element('button');
+  const announcement = () => element('p').textContent;
+
+  async function goTo(url: string): Promise<void> {
+    await TestBed.inject(Router).navigateByUrl(url);
+    await shell.whenStable();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([
+          {
+            path: 'italiapedia/:regionId',
+            title,
+            runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+            children: [],
+          },
+          { path: 'saved', title: 'Salvati', children: [] },
+        ]),
+      ],
+    });
+    TestBed.overrideComponent(LayoutComponent, {
+      set: {
+        template: `
+          <button type="button">chip</button>
+          <p>{{ routeAnnouncement() }}</p>
+          <main #mainContent tabindex="-1"></main>
+        `,
+        imports: [],
+      },
+    });
+    // The shell is created by the first navigation, which has ended before it can listen.
+    await TestBed.inject(Router).navigateByUrl(REGION);
+    shell = TestBed.createComponent(LayoutComponent);
+    await shell.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(page()));
+    control().focus();
+  });
+
+  it('announces the page of the first load and moves to it', () => {
+    expect(announcement()).toBe('Pagina: Regione');
+  });
+
+  it('leaves the focus and the announcement alone when only the query or fragment changes', async () => {
+    await goTo(`${REGION}?category=Museo`);
+    await goTo(`${REGION}?category=Museo#elenco`);
+    await goTo(REGION);
+    await goTo(`${REGION}?category=Parco`);
+
+    expect(document.activeElement).toBe(control());
+    expect(announcement()).toBe('Pagina: Regione');
+  });
+
+  for (const url of ['/saved', '/italiapedia/toscana?category=Museo']) {
+    it(`announces the page and moves to it on going to ${url}`, async () => {
+      await goTo(url);
+
+      expect(document.activeElement).toBe(page());
+      expect(announcement()).toBe(url === '/saved' ? 'Pagina: Salvati' : 'Pagina: Museo');
+    });
+  }
 });
