@@ -86,10 +86,13 @@ export class NavigationControlsService {
     }
   }
 
-  /** Ends the session and leaves for the login page. */
+  /** Ends the session and leaves for the login page, also when it rejects with the logout error. */
   async signOut(): Promise<void> {
     // Awaited: the guest guard sends a still signed-in visitor straight back to the chat.
-    await this.authService.logout();
-    this.router.navigate(['/login'], { replaceUrl: true });
+    try {
+      await this.authService.logout();
+    } finally {
+      this.router.navigate(['/login'], { replaceUrl: true });
+    }
   }
 }
