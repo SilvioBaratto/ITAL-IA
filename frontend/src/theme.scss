@@ -1,0 +1,145 @@
+@use 'sass:list';
+@use 'sass:map';
+@use 'sass:meta';
+@use '@angular/material' as mat;
+@use './styles/theme-colors' as palettes;
+
+// Cascade layers rank by first appearance, so the order has to be declared before any rule is
+// emitted. That is why the partials below are loaded with `load-css` instead of `@use`.
+@layer theme, base, components, utilities;
+
+@include meta.load-css('styles/app-tokens');
+@include meta.load-css('styles/base');
+
+$brand: light-dark(#b04e31, #d4735a);
+$on-brand: light-dark(#ffffff, #1a1614);
+$brand-container: light-dark(#fdf0ec, #2a1f1a);
+$on-brand-container: light-dark(#b04e31, #e08570);
+$page: light-dark(#faf8f5, #1a1614);
+$raised: light-dark(#ffffff, #242019);
+$inset: light-dark(#f5f0eb, #2e2822);
+
+// The roles the design pins; `mat.theme` keeps its generated value for every other one.
+$color-roles: (
+  primary: $brand,
+  secondary: $brand,
+  on-primary: $on-brand,
+  on-secondary: $on-brand,
+  primary-container: $brand-container,
+  secondary-container: $brand-container,
+  on-primary-container: $on-brand-container,
+  on-secondary-container: $on-brand-container,
+  tertiary: light-dark(#2d4a7a, #6b8fc0),
+  on-tertiary: light-dark(#ffffff, #1a1614),
+  tertiary-container: light-dark(#edf2f9, #1a2535),
+  on-tertiary-container: light-dark(#2d4a7a, #7da0d0),
+  error: light-dark(#dc2626, #f87171),
+  on-error: light-dark(#ffffff, #1a1614),
+  surface: $page,
+  background: $page,
+  surface-container-lowest: $raised,
+  surface-container-low: $raised,
+  surface-container: $raised,
+  surface-container-high: $raised,
+  surface-container-highest: $inset,
+  surface-variant: $inset,
+  on-surface: light-dark(#1a1614, #f0ebe3),
+  on-surface-variant: light-dark(#6b5e54, #b8aa9c),
+  outline: light-dark(#847668, #a69a8e),
+  outline-variant: light-dark(#e8e0d8, #3d3530),
+  inverse-surface: light-dark(#2e2822, #f0ebe3),
+  inverse-on-surface: light-dark(#f0ebe3, #1a1614),
+  inverse-primary: light-dark(#e08570, #9c432a),
+);
+
+// Size and line height of each type role.
+$type-scale: (
+  label-small: (0.6875rem, 1rem),
+  label-medium: (0.8125rem, 1.125rem),
+  label-large: (0.9375rem, 1.375rem),
+  body-small: (0.8125rem, 1.125rem),
+  body-medium: (0.9375rem, 1.375rem),
+  body-large: (1.0625rem, 1.625rem),
+  title-small: (0.9375rem, 1.375rem),
+  title-medium: (1.0625rem, 1.625rem),
+  title-large: (1.25rem, 2rem),
+  headline-small: (1.5rem, 2.125rem),
+  headline-medium: (2rem, 2.6875rem),
+  headline-large: (2.25rem, 2.75rem),
+  display-small: (2.75rem, 3.0625rem),
+);
+
+/// Turns a type scale into system token overrides.
+///
+/// @param {Map} $scale - type role to a pair of font size and line height
+/// @return {Map} the size, line height and `font` shorthand tokens of every role in the scale; the
+///   shorthand is its own token, so overriding the size alone would leave it unchanged
+@function type-overrides($scale) {
+  $result: ();
+
+  @each $role, $pair in $scale {
+    $size: list.nth($pair, 1);
+    $line: list.nth($pair, 2);
+    $result: map.merge(
+      $result,
+      (
+        '#{$role}-size': $size,
+        '#{$role}-line-height': $line,
+        '#{$role}':
+          #{'var(--mat-sys-#{$role}-weight) #{$size} / #{$line} var(--mat-sys-#{$role}-font)'},
+      )
+    );
+  }
+
+  @return $result;
+}
+
+html {
+  color-scheme: light;
+
+  // The families are Sass lists: one quoted string would reach CSS as a single family name.
+  @include mat.theme(
+    (
+      color: (
+        primary: palettes.$primary-palette,
+        tertiary: palettes.$tertiary-palette,
+      ),
+      typography: (
+        plain-family: ('DM Sans', system-ui, sans-serif),
+        brand-family: ('Bricolage Grotesque', system-ui, sans-serif),
+      ),
+      density: 0,
+    ),
+    map.merge($color-roles, type-overrides($type-scale))
+  );
+
+  @include mat.button-overrides(
+    (
+      filled-container-shape: 8px,
+      outlined-container-shape: 8px,
+      text-container-shape: 8px,
+      tonal-container-shape: 8px,
+      protected-container-shape: 8px,
+    )
+  );
+  @include mat.card-overrides(
+    (
+      elevated-container-shape: 16px,
+      outlined-container-shape: 16px,
+      filled-container-shape: 16px,
+    )
+  );
+  @include mat.dialog-overrides((container-shape: 16px));
+  @include mat.chips-overrides((container-shape-radius: 9999px));
+  @include mat.strong-focus-indicators(
+    (
+      border-color: var(--mat-sys-primary),
+      border-width: 2px,
+    )
+  );
+}
+
+// `ThemeService` and the pre-paint script in `index.html` switch this class.
+html.dark {
+  color-scheme: dark;
+}

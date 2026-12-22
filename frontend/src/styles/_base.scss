@@ -1,0 +1,191 @@
+@use 'sass:map';
+@use 'breakpoints' as bp;
+
+// Layered so that Tailwind's utilities still win on the screens that are built with them.
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--mat-sys-surface);
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-body-large);
+    // The shorthand's line height is a length, which every descendant would inherit unchanged. A
+    // ratio keeps the line box of smaller text, such as badges and tab labels, in proportion.
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  ul,
+  ol,
+  dl,
+  dd,
+  figure {
+    margin: 0;
+  }
+
+  img,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  // iOS zooms the page when a focused field is under 16px. `!important` in a layer also outranks
+  // component styles, which would otherwise win and bring the zoom back.
+  @media (width < map.get(bp.$widths, medium)) {
+    input,
+    select,
+    textarea {
+      font-size: max(16px, 1em) !important;
+    }
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  // Everything still scrolls; scroll panes and hover rows opt back into a bar further down.
+  *,
+  .scrollbar-hidden {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar,
+  .scrollbar-hidden::-webkit-scrollbar {
+    display: none;
+  }
+
+  // The `::-webkit-scrollbar` rules serve the Safari versions that lack `scrollbar-width`.
+  @media (pointer: fine) {
+    .scroll-pane,
+    .scrollbar-on-hover:hover {
+      scrollbar-width: thin;
+    }
+
+    .scroll-pane::-webkit-scrollbar,
+    .scrollbar-on-hover:hover::-webkit-scrollbar {
+      display: block;
+      width: 6px;
+      height: 6px;
+    }
+
+    .scroll-pane::-webkit-scrollbar-thumb,
+    .scrollbar-on-hover:hover::-webkit-scrollbar-thumb {
+      background: var(--mat-sys-outline-variant);
+      border-radius: 3px;
+    }
+
+    .scroll-pane::-webkit-scrollbar-track,
+    .scrollbar-on-hover:hover::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes fade-in-up {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+
+      to {
+        opacity: 1;
+        // Not `translateY(0)`: a leftover transform becomes the containing block of any
+        // `position: fixed` descendant, such as a modal.
+        transform: none;
+      }
+    }
+
+    @keyframes slide-in {
+      from {
+        opacity: 0;
+        transform: translateX(-4px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    // `backwards`, not `both`: a forwards fill would keep a transform on the element and trap its
+    // `position: fixed` descendants.
+    .animate-fade-in-up {
+      animation: fade-in-up 0.3s ease-out backwards;
+    }
+
+    .animate-slide-in {
+      animation: slide-in 0.2s ease-out both;
+    }
+
+    // The class is on `<html>` only while the colour scheme is being toggled.
+    html.theme-transitioning,
+    html.theme-transitioning *,
+    html.theme-transitioning *::before,
+    html.theme-transitioning *::after {
+      transition:
+        background-color 150ms ease,
+        color 150ms ease,
+        border-color 150ms ease !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
