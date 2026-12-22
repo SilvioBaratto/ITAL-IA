@@ -119,13 +119,21 @@ export class AuthService {
     return toAuthResult(error, 'Password aggiornata');
   }
 
+  /**
+   * Leaves the app for Google's sign-in, which returns to it afterwards.
+   *
+   * @throws the Supabase error when the sign-in cannot start
+   */
   async loginWithGoogle(): Promise<void> {
-    await this.supabase.auth.signInWithOAuth({
+    const { error } = await this.supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo: window.location.origin,
       },
     });
+    if (error) {
+      throw error;
+    }
   }
 
   getAccessToken(): string | null {

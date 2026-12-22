@@ -141,6 +141,13 @@ describe('AuthService', () => {
     expect(result).toEqual({ success: false, message: 'Email o password non corretti' });
   });
 
+  it('loginWithGoogle rejects with the error Supabase returns', async () => {
+    const { service, authSpy } = setup();
+    const error = { message: 'Provider is not enabled' };
+    authSpy.signInWithOAuth.mockReturnValue(Promise.resolve({ error }));
+    await expect(service.loginWithGoogle()).rejects.toBe(error);
+  });
+
   // ── signup ────────────────────────────────────────────────────────────────
 
   it('signup reports success in Italian', async () => {
@@ -161,8 +168,6 @@ describe('AuthService', () => {
     const result = await service.signup('a@b.com', 'pass');
     expect(result).toEqual({ success: false, message: 'Qualcosa è andato storto. Riprova' });
   });
-
-  // ── forgotPassword ────────────────────────────────────────────────────────
 
   it('forgotPassword reports the sent link in Italian', async () => {
     const { service } = setup();

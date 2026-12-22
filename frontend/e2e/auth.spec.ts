@@ -1,6 +1,15 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { loginViaApi, SUPABASE_STORAGE_KEY } from './helpers/auth';
 import { mockBackend } from './support/mock-backend';
+
+const googleButton = (page: Page) => page.getByRole('button', { name: 'Accedi con Google' });
+const emailField = (page: Page) => page.getByLabel('Email');
+const sendLinkButton = (page: Page) => page.getByRole('button', { name: 'Invia il link' });
+const newPasswordField = (page: Page) => page.getByLabel('Nuova password');
+const confirmPasswordField = (page: Page) => page.getByLabel('Conferma password');
+const updatePasswordButton = (page: Page) =>
+  page.getByRole('button', { name: 'Aggiorna la password' });
+const mismatchError = (page: Page) => page.getByText('Le password non coincidono');
 
 // ---------------------------------------------------------------------------
 // Test 17: Signup Flow
@@ -11,16 +20,25 @@ test.describe('Signup flow', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Sign-in screen
-// ---------------------------------------------------------------------------
 test.describe('Sign-in screen', () => {
   test('greets in Italian and offers Google sign-in', async ({ page }) => {
     await mockBackend(page, { signedIn: false });
     await page.goto('/login');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Bentornato' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Accedi con Google' })).toBeVisible();
+    await expect(googleButton(page)).toBeVisible();
+  });
+
+  test('pressing the button starts the Google sign-in', async ({ page, baseURL }) => {
+    await mockBackend(page, { signedIn: false });
+    await page.goto('/login');
+
+    const authorization = page.waitForRequest(/\/auth\/v1\/authorize/);
+    await googleButton(page).click();
+
+    const query = new URL((await authorization).url()).searchParams;
+    expect(query.get('provider')).toBe('google');
+    expect(query.get('redirect_to')).toBe(new URL(baseURL!).origin);
   });
 });
 
@@ -44,13 +62,12 @@ test.describe('Forgot password flow', () => {
       page.getByRole('heading', { level: 1, name: 'Reimposta la password' }),
     ).toBeVisible();
 
-    const email = page.getByLabel('Email');
-    await email.fill('nome');
-    await email.blur();
+    await emailField(page).fill('nome');
+    await emailField(page).blur();
     await expect(page.getByText('Indirizzo email non valido')).toBeVisible();
 
-    await email.fill('test@example.com');
-    await page.getByRole('button', { name: 'Invia il link' }).click();
+    await emailField(page).fill('test@example.com');
+    await sendLinkButton(page).click();
     await expect(page.getByRole('button', { name: 'Invio in corso…' })).toBeDisabled();
 
     releaseAnswer();
@@ -59,7 +76,7 @@ test.describe('Forgot password flow', () => {
         .getByRole('main')
         .getByText('Controlla la posta: ti abbiamo inviato un link per reimpostare la password'),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Invia il link' })).toBeHidden();
+    await expect(sendLinkButton(page)).toBeHidden();
     await expect(page.getByRole('link', { name: "Torna all'accesso" })).toBeVisible();
   });
 
@@ -70,8 +87,8 @@ test.describe('Forgot password flow', () => {
     );
 
     await page.goto('/auth/forgot-password');
-    await page.getByLabel('Email').fill('test@example.com');
-    await page.getByRole('button', { name: 'Invia il link' }).click();
+    await emailField(page).fill('test@example.com');
+    await sendLinkButton(page).click();
 
     await expect(page.getByRole('alert')).toHaveText(
       'Troppi tentativi. Riprova tra qualche minuto',
@@ -98,34 +115,34 @@ test.describe('Update password flow', () => {
     await page.goto('/auth/update-password');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Nuova password' })).toBeVisible();
-    await expect(page.getByLabel('Nuova password')).toBeVisible();
-    await expect(page.getByLabel('Conferma password')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Aggiorna la password' })).toBeVisible();
+    await expect(newPasswordField(page)).toBeVisible();
+    await expect(confirmPasswordField(page)).toBeVisible();
+    await expect(updatePasswordButton(page)).toBeVisible();
   });
 
   test('mismatched passwords say so in Italian', async ({ page }) => {
     await mockBackend(page);
     await page.goto('/auth/update-password');
 
-    await page.getByLabel('Nuova password').fill('Password123!');
-    await page.getByLabel('Conferma password').fill('DifferentPassword!');
-    await page.getByRole('button', { name: 'Aggiorna la password' }).click();
+    await newPasswordField(page).fill('Password123!');
+    await confirmPasswordField(page).fill('DifferentPassword!');
+    await updatePasswordButton(page).click();
 
-    await expect(page.getByText('Le password non coincidono')).toBeVisible();
+    await expect(mismatchError(page)).toBeVisible();
 
     // Correcting either field has to clear the error, not only the confirmation
-    await page.getByLabel('Nuova password').fill('DifferentPassword!');
-    await expect(page.getByText('Le password non coincidono')).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Aggiorna la password' })).toBeEnabled();
+    await newPasswordField(page).fill('DifferentPassword!');
+    await expect(mismatchError(page)).toBeHidden();
+    await expect(updatePasswordButton(page)).toBeEnabled();
   });
 
   test('shows success message and redirects to home after update', async ({ page }) => {
     await mockBackend(page);
     await page.goto('/auth/update-password');
 
-    await page.getByLabel('Nuova password').fill('Password123!');
-    await page.getByLabel('Conferma password').fill('Password123!');
-    await page.getByRole('button', { name: 'Aggiorna la password' }).click();
+    await newPasswordField(page).fill('Password123!');
+    await confirmPasswordField(page).fill('Password123!');
+    await updatePasswordButton(page).click();
 
     await expect(page.getByRole('main').getByText('Password aggiornata')).toBeVisible();
     await page.waitForURL('/');
@@ -171,7 +188,7 @@ test.describe('Logout and re-login flow', () => {
 
     // Login page renders
     await expect(page.getByText('ITAL-IA').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Accedi con Google' })).toBeVisible();
+    await expect(googleButton(page)).toBeVisible();
 
     // Re-login via API — verifies the session flow works end-to-end after logout
     await loginViaApi(page);
