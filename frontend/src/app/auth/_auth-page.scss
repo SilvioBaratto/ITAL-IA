@@ -70,15 +70,6 @@ $badge-tint: 10%;
   gap: 4px;
 }
 
-// The spinner is drawn in `on-primary`, which Material's grey disabled container all but hides.
-.auth-form .mat-mdc-button-progress-indicator-shown {
-  @include mat.button-overrides(
-    (
-      filled-disabled-container-color: var(--mat-sys-primary),
-    )
-  );
-}
-
 .auth-error {
   @include mat.typography-body-medium;
 

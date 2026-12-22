@@ -15,7 +15,11 @@ const TRANSLATIONS: Translation[] = [
     (minimumLength) => `La password deve avere almeno ${minimumLength} caratteri`,
   ],
   [/invalid email|unable to validate email/i, () => 'Indirizzo email non valido'],
-  [/session (missing|expired)|jwt expired/i, () => 'Sessione scaduta. Richiedi un nuovo link'],
+  [
+    // Only words may sit in between, so that "session" and "expired" from two clauses do not pair up.
+    /session[\w\s]*(missing|expired)|jwt expired/i,
+    () => 'Sessione scaduta. Richiedi un nuovo link',
+  ],
 ];
 
 const UNKNOWN_ERROR = 'Qualcosa è andato storto. Riprova';

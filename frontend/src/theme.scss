@@ -145,6 +145,19 @@ html.dark {
   color-scheme: dark;
 }
 
+// Read from the button's own token, so that a screen that recolours a filled button keeps its colour.
+$enabled-filled-container: var(--mat-button-filled-container-color, var(--mat-sys-primary));
+
+// A busy button is disabled, and Material's grey disabled container all but hides a spinner drawn
+// in `on-primary`.
+.mat-mdc-button-progress-indicator-shown {
+  @include mat.button-overrides(
+    (
+      filled-disabled-container-color: $enabled-filled-container,
+    )
+  );
+}
+
 // The offset below is a margin inside the overlay pane, which stretches the pane down to the edge of
 // the screen: without this it swallows the clicks meant for the navigation and the composer.
 .cdk-overlay-pane:has(> .app-toast) {
