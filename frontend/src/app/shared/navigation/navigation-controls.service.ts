@@ -8,6 +8,8 @@ import { RegionService } from '../../services/region.service';
 import { ThemeService } from '../../services/theme.service';
 import { RegionPickerService } from '../region-picker/region-picker.service';
 
+const MAX_INITIALS = 2;
+
 /** How the location button reads at this moment. */
 export interface LocationControl {
   /** The visible text where there is room for it, and the accessible name where there is not. */
@@ -54,7 +56,7 @@ export class NavigationControlsService {
     const words = (name || user?.email || '').split(/[\s@.]+/).filter(Boolean);
     return (
       words
-        .slice(0, 2)
+        .slice(0, MAX_INITIALS)
         .map((word) => word[0])
         .join('')
         .toUpperCase() || '?'
@@ -82,7 +84,8 @@ export class NavigationControlsService {
     try {
       await this.geolocation.getCurrentPosition();
     } catch {
-      // The refusal is recorded on the geolocation service, which hides the control.
+      // Ignored: the geolocation service already records what the control needs. A refusal or a
+      // missing API hides it; after a timeout or an unavailable position it stays for another try.
     }
   }
 

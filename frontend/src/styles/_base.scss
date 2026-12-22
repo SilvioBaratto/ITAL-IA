@@ -1,6 +1,8 @@
 @use 'sass:map';
 @use 'breakpoints' as bp;
 
+$spin-period: 1s;
+
 // Layered so that Tailwind's utilities still win on the screens that are built with them.
 @layer base {
   *,
@@ -168,7 +170,6 @@
       animation: slide-in 0.2s ease-out both;
     }
 
-    // For the icon of an action that is still running.
     @keyframes app-spin {
       to {
         transform: rotate(360deg);
@@ -176,7 +177,7 @@
     }
 
     .app-spin {
-      animation: app-spin 1s linear infinite;
+      animation: app-spin $spin-period linear infinite;
     }
 
     // The class is on `<html>` only while the colour scheme is being toggled.

@@ -2,6 +2,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mockBackend } from './support/mock-backend';
 import { CHAT_ANSWER, POIS, SAVED_ITEMS } from './support/mock-data';
 
+const MEDIUM_MIN_WIDTH = 600;
+const EXPANDED_MIN_WIDTH = 840;
+const LINES_PAST_THE_COMPOSER_LIMIT = 12;
 const PHONE = 390;
 const SMALL_PHONE = 360;
 const MEDIUM = 700;
@@ -62,10 +65,10 @@ const restsAbove = (upper: Locator, lower: Locator) => async () => {
 };
 
 for (const [width, shown] of [
-  [599, 'nav-bar'],
-  [600, 'nav-rail'],
-  [839, 'nav-rail'],
-  [840, 'sidebar'],
+  [MEDIUM_MIN_WIDTH - 1, 'nav-bar'],
+  [MEDIUM_MIN_WIDTH, 'nav-rail'],
+  [EXPANDED_MIN_WIDTH - 1, 'nav-rail'],
+  [EXPANDED_MIN_WIDTH, 'sidebar'],
 ] as const) {
   test(`only ${shown} at ${width}px`, async ({ page }) => {
     await openAt(page, width);
@@ -176,7 +179,7 @@ test('the region button opens a sheet on phones and a dialog from 600px', async 
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
 
-  for (const width of [600, 840]) {
+  for (const width of [MEDIUM_MIN_WIDTH, EXPANDED_MIN_WIDTH]) {
     await page.setViewportSize({ width, height: HEIGHT });
     await regionButton(page).click();
     await expect(dialog).toBeVisible();
@@ -319,7 +322,9 @@ test('the composer grows with its text up to its limit and shrinks back', async 
   await openAt(page, PHONE);
   await expect.poll(height(composer(page))).toBe(COMPOSER_LINE_HEIGHT);
 
-  await composer(page).fill(Array.from({ length: 12 }, (_, line) => `riga ${line}`).join('\n'));
+  await composer(page).fill(
+    Array.from({ length: LINES_PAST_THE_COMPOSER_LIMIT }, (_, line) => `riga ${line}`).join('\n'),
+  );
   await expect.poll(height(composer(page))).toBe(COMPOSER_MAX_HEIGHT);
 
   await sendButton(page).click();

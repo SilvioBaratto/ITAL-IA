@@ -4,6 +4,7 @@
 $line-height: 24px;
 $max-height: 168px;
 $pill-radius: 28px;
+$send-icon-size: 1.25rem;
 
 :host {
   display: block;
@@ -57,7 +58,7 @@ textarea {
 .composer-send {
   @include mat.icon-button-overrides(
     (
-      icon-size: 1.25rem,
+      icon-size: $send-icon-size,
       icon-color: var(--mat-sys-on-primary),
       disabled-icon-color: var(--mat-sys-on-primary),
       state-layer-color: var(--mat-sys-on-primary),

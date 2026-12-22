@@ -2,12 +2,13 @@
 
 $rail-gap: 12px;
 $avatar-size: 32px;
+$icon-size: 1.25rem;
 
 // A minimum, not a fixed height: a short window scrolls the rail instead of cutting it off.
 :host {
   @include mat.icon-button-overrides(
     (
-      icon-size: 1.25rem,
+      icon-size: $icon-size,
     )
   );
 

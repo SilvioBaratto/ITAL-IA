@@ -151,14 +151,20 @@ html.dark {
   pointer-events: none;
 }
 
+$notice-offset-above-navigation: 5rem;
+$notice-offset: 1.5rem;
+
 // The notice clears the phone's bottom navigation and whatever a page docks at its bottom, which
 // sets `--app-notice-clearance`. Two classes, because Material's own margin on the container would
 // otherwise win by being loaded later.
 .mat-mdc-snack-bar-container.app-toast {
   pointer-events: auto;
-  margin-bottom: calc(5rem + var(--app-notice-clearance, 0px) + env(safe-area-inset-bottom));
+  margin-bottom: calc(
+    #{$notice-offset-above-navigation} + var(--app-notice-clearance, 0px) +
+      env(safe-area-inset-bottom)
+  );
 
   @include bp.up(medium) {
-    margin-bottom: calc(1.5rem + var(--app-notice-clearance, 0px));
+    margin-bottom: calc(#{$notice-offset} + var(--app-notice-clearance, 0px));
   }
 }

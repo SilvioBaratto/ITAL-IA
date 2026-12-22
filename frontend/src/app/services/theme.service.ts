@@ -5,6 +5,10 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 
 const STORAGE_KEY = 'italia-theme';
 
+// Has to match the duration of the `html.theme-transitioning` rule in `styles/_base.scss`: removing
+// the class sooner would cut the colour fade short.
+const THEME_TRANSITION_MS = 150;
+
 function readStoredPreference(): ThemePreference {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -62,7 +66,7 @@ export class ThemeService {
     if (this.isBrowser) {
       const html = document.documentElement;
       html.classList.add('theme-transitioning');
-      setTimeout(() => html.classList.remove('theme-transitioning'), 150);
+      setTimeout(() => html.classList.remove('theme-transitioning'), THEME_TRANSITION_MS);
       localStorage.setItem(STORAGE_KEY, next);
     }
 

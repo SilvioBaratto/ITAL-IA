@@ -64,8 +64,8 @@ export class ChatbotComponent {
     this.lastCompletedSummary.set('');
   });
 
-  /** Reset chat when the navigation asks for a new one. */
   private readonly chatResetEffect = effect(() => {
+    // Read only so that every new request runs the effect again.
     this.chatActions.newChatRequests();
     this.messages.set([]);
     this.isLoading.set(false);
@@ -80,7 +80,7 @@ export class ChatbotComponent {
     this.draft.set(fullPrompt);
     this.pendingLang = lang;
     this.sendMessage(fullPrompt);
-    setTimeout(() => this.composer()?.focus(), 0);
+    setTimeout(() => this.composer()?.focus());
   }
 
   onChatInputSend(text: string) {

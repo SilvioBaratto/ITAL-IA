@@ -4,7 +4,7 @@ $bar-height: 56px;
 $target-size: 48px;
 $avatar-size: 32px;
 $icon-size: 1rem;
-$menu-icon-size: 1.25rem;
+$action-icon-size: 1.25rem;
 
 :host {
   display: block;
@@ -14,7 +14,7 @@ $menu-icon-size: 1.25rem;
 header {
   @include mat.icon-button-overrides(
     (
-      icon-size: 1.25rem,
+      icon-size: $action-icon-size,
     )
   );
 
@@ -82,8 +82,8 @@ header {
 
 .account-menu-item svg {
   flex: none;
-  width: $menu-icon-size;
-  height: $menu-icon-size;
+  width: $action-icon-size;
+  height: $action-icon-size;
   margin-right: 12px;
 }
 
