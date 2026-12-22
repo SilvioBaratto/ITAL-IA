@@ -28,7 +28,6 @@ export class ToastService {
     this.snackBar.openFromComponent<ToastSnackbarComponent, ToastData>(ToastSnackbarComponent, {
       data: { message, undoAction },
       duration: persistence === 'timed' ? TIMED_NOTICE_MS : NO_TIME_LIMIT,
-      announcementMessage: message,
       panelClass: 'app-toast',
     });
   }

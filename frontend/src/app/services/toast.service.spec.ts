@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -63,11 +64,24 @@ describe('ToastService', () => {
     expect(open.mock.calls[0][1]?.duration).toBe(0);
   });
 
-  it('announces the message and marks the bar for its placement', () => {
+  it('marks the bar for its placement', () => {
     service.show('Salvato nei preferiti');
 
-    expect(open.mock.calls[0][1]?.announcementMessage).toBe('Salvato nei preferiti');
     expect(open.mock.calls[0][1]?.panelClass).toBe('app-toast');
+  });
+
+  it("announces the message once, from the bar's own live region", async () => {
+    const announce = vi.spyOn(LiveAnnouncer.prototype, 'announce');
+
+    service.show('Salvato nei preferiti');
+    const notice = await onlyNotice();
+
+    await vi.waitFor(() =>
+      expect(notice.querySelector('[aria-live="polite"]')?.textContent).toContain(
+        'Salvato nei preferiti',
+      ),
+    );
+    expect(announce).not.toHaveBeenCalled();
   });
 
   it("runs only the visible notice's undo", async () => {
