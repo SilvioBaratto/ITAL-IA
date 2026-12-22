@@ -144,9 +144,11 @@ test.describe('Profile', () => {
     // Forced, because Playwright itself refuses to click a button marked as disabled.
     await busyDeleteButton(page).click({ force: true });
 
-    await expect(confirmation(page)).toHaveCount(0);
     releaseAnswer();
     await expect(page).toHaveURL('/login');
+    // Checked only now: a dialog outlives this redirect, while one still opening would not be
+    // counted yet.
+    await expect(confirmation(page)).toHaveCount(0);
     expect(deletions(requests)).toHaveLength(1);
   });
 

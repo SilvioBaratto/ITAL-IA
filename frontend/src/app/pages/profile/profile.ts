@@ -6,14 +6,13 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { MatButton } from '@angular/material/button';
 import { MatCard } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { AccountService } from '../../services/account.service';
 import { AuthService } from '../../services/auth.service';
 import { SavedItemsService } from '../../services/saved-items.service';
 import {
@@ -49,7 +48,7 @@ export class ProfilePageComponent {
   protected readonly controls = inject(NavigationControlsService);
   private readonly authService = inject(AuthService);
   private readonly savedItemsService = inject(SavedItemsService);
-  private readonly http = inject(HttpClient);
+  private readonly accountService = inject(AccountService);
   private readonly dialog = inject(MatDialog);
   private readonly errorHandler = inject(ErrorHandler);
 
@@ -76,6 +75,9 @@ export class ProfilePageComponent {
   protected readonly deleteError = signal('');
 
   protected confirmDelete(): void {
+    // The busy button is `disabledInteractive`, which on a `<button>` still delivers clicks.
+    if (this.isDeleting()) return;
+
     this.deleteError.set('');
     this.dialog
       .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
@@ -92,7 +94,7 @@ export class ProfilePageComponent {
     this.isDeleting.set(true);
 
     try {
-      await firstValueFrom(this.http.delete(`${environment.apiUrl}auth/account`));
+      await firstValueFrom(this.accountService.deleteAccount());
     } catch (error: unknown) {
       this.errorHandler.handleError(error);
       this.isDeleting.set(false);
