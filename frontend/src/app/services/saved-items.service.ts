@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { ErrorHandler, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subscription, tap, catchError, throwError, EMPTY } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -13,6 +13,7 @@ const DEFAULT_LIMIT = 20;
 export class SavedItemsService {
   private readonly http = inject(HttpClient);
   private readonly regionService = inject(RegionService);
+  private readonly errorHandler = inject(ErrorHandler);
   private readonly endpoint = `${environment.apiUrl}saved-items`;
 
   private readonly savedItemsMap = signal<Map<string, SavedItem>>(new Map());
@@ -32,20 +33,27 @@ export class SavedItemsService {
   readonly hasMore = computed(() => this.savedItemsMap().size < this.totalSignal());
 
   constructor() {
-    effect(() => {
-      const region = this.regionService.selectedRegion();
-      this.activeSubscription?.unsubscribe();
-      this.loadingSignal.set(true);
-      this.errorSignal.set(false);
-      this.totalSignal.set(0);
-      this.offsetSignal.set(0);
+    effect(() => this.reload());
+  }
 
-      this.activeSubscription = this.loadSavedItems(region.id).subscribe({
-        error: () => {
-          this.errorSignal.set(true);
-          this.loadingSignal.set(false);
-        },
-      });
+  /**
+   * Loads the first page of the selected region from scratch, abandoning a load still in flight.
+   * `loading` and `error` follow the request; a failure is also reported to the `ErrorHandler`.
+   */
+  reload(): void {
+    const region = this.regionService.selectedRegion();
+    this.activeSubscription?.unsubscribe();
+    this.loadingSignal.set(true);
+    this.errorSignal.set(false);
+    this.totalSignal.set(0);
+    this.offsetSignal.set(0);
+
+    this.activeSubscription = this.loadSavedItems(region.id).subscribe({
+      error: (error: unknown) => {
+        this.errorHandler.handleError(error);
+        this.errorSignal.set(true);
+        this.loadingSignal.set(false);
+      },
     });
   }
 

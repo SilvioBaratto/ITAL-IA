@@ -30,7 +30,8 @@ function isInScrolledContent(touched: EventTarget | null): boolean {
 export class SwipeToCloseDirective {
   /**
    * Fires on release of a drag that went more than 80px down and began with nothing scrolled down,
-   * from the touched element up to the document.
+   * from the touched element up to the document. The host stays where the finger left it, so the
+   * consumer is expected to close it; a new or cancelled touch puts it back.
    */
   readonly swipedDown = output<void>();
 
@@ -60,9 +61,15 @@ export class SwipeToCloseDirective {
   }
 
   protected finishDrag(): void {
-    const isFarEnough = this.distance > CLOSE_DISTANCE_PX;
-    this.abandonDrag();
-    if (isFarEnough) this.swipedDown.emit();
+    if (this.distance <= CLOSE_DISTANCE_PX) {
+      this.abandonDrag();
+      return;
+    }
+    // The position is kept for the exit animation to start from. Zeroing the distance alone keeps a
+    // second finger lifting from emitting again.
+    this.origin = null;
+    this.distance = 0;
+    this.swipedDown.emit();
   }
 
   protected abandonDrag(): void {

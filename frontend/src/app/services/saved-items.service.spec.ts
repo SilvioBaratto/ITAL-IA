@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { ErrorHandler, provideZonelessChangeDetection, signal } from '@angular/core';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { SavedItemsService } from './saved-items.service';
@@ -233,6 +233,41 @@ describe('SavedItemsService', () => {
     expect(service.loadingMore()).toBe(true);
     httpMock.expectOne((r) => r.url === ENDPOINT).flush(paginatedOf([]));
     expect(service.loadingMore()).toBe(false);
+  });
+
+  describe('reload()', () => {
+    function failInitialLoad(): void {
+      httpMock.expectOne((req) => req.url === ENDPOINT).error(new ErrorEvent('network error'));
+    }
+
+    it('clears the error and loads the selected region again', () => {
+      setup();
+      failInitialLoad();
+
+      service.reload();
+
+      expect(service.loading()).toBe(true);
+      expect(service.error()).toBe(false);
+      const request = httpMock.expectOne((req) => req.url === ENDPOINT);
+      expect(request.request.params.get('region')).toBe('friuli-venezia-giulia');
+      request.flush(paginatedOf([makeItem('1')]));
+      expect(service.loading()).toBe(false);
+      expect(service.error()).toBe(false);
+      expect(service.savedItems()).toHaveLength(1);
+    });
+
+    it('reports a second failure and shows the error again', () => {
+      setup();
+      failInitialLoad();
+      const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockReturnValue();
+
+      service.reload();
+      failInitialLoad();
+
+      expect(service.error()).toBe(true);
+      expect(service.loading()).toBe(false);
+      expect(report).toHaveBeenCalledTimes(1);
+    });
   });
 
   // ── Region change ─────────────────────────────────────────────────────────

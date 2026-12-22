@@ -1,0 +1,32 @@
+@use '@angular/material' as mat;
+
+$icon-size: 1rem;
+
+/// The buttons that act on a saved place, on its card and in its detail alike.
+@mixin buttons {
+  .saved-action {
+    @include mat.button-overrides(
+      (
+        tonal-container-color: var(--mat-sys-surface-container-highest),
+        tonal-label-text-color: var(--mat-sys-on-surface-variant),
+        tonal-state-layer-color: var(--mat-sys-on-surface-variant),
+      )
+    );
+
+    svg {
+      width: $icon-size;
+      height: $icon-size;
+      margin-inline-end: 6px;
+    }
+  }
+
+  .saved-action.is-maps {
+    @include mat.button-overrides(
+      (
+        tonal-container-color: var(--mat-sys-tertiary-container),
+        tonal-label-text-color: var(--mat-sys-on-tertiary-container),
+        tonal-state-layer-color: var(--mat-sys-on-tertiary-container),
+      )
+    );
+  }
+}

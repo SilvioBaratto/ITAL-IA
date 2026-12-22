@@ -115,6 +115,43 @@ describe('SwipeToCloseDirective', () => {
     expect(sheet.style.transform).toBe('');
   });
 
+  it('stays where the finger left it after a far enough release', () => {
+    drag(200, 300);
+
+    expect(sheet.style.transform).toBe('translateY(100px)');
+  });
+
+  it('leaves the bottom sheet surface down after a far enough release', () => {
+    wrapper.classList.add('mat-bottom-sheet-container');
+
+    drag(200, 300);
+
+    expect(wrapper.style.translate).toBe('0px 100px');
+  });
+
+  it('emits once for a release, even if another finger lifts afterwards', () => {
+    drag(0, 100);
+    touch('touchend');
+
+    expect(sheetHost.closeCount).toBe(1);
+  });
+
+  it('returns to place when a new drag starts after a far enough release', () => {
+    drag(0, 100);
+
+    touch('touchstart', 0);
+
+    expect(sheet.style.transform).toBe('');
+  });
+
+  it('returns to place when a touch is cancelled after a far enough release', () => {
+    drag(0, 100);
+
+    touch('touchcancel');
+
+    expect(sheet.style.transform).toBe('');
+  });
+
   it('keeps the browser from scrolling or refreshing during a downward drag', () => {
     touch('touchstart', 0);
 

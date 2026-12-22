@@ -77,6 +77,11 @@ export class RegionService {
     });
   }
 
+  /** The display name of a region, or the id itself for a region the list does not know. */
+  nameOf(id: string): string {
+    return this.regions().find((region) => region.id === id)?.name ?? id;
+  }
+
   selectRegion(id: string): void {
     const region = this.regions().find((r) => r.id === id);
     if (!region) return;

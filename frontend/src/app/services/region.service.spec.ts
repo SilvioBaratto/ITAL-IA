@@ -116,6 +116,16 @@ describe('RegionService', () => {
     expect(localStorage.setItem).not.toHaveBeenCalled();
   });
 
+  it('names a region by its id, and keeps an id it does not know', () => {
+    setup(null);
+    httpMock.expectOne(ENDPOINT).flush([
+      { id: 'toscana', name: 'Toscana', group: 'CENTRO', hasKB: false },
+    ]);
+
+    expect(service.nameOf('toscana')).toBe('Toscana');
+    expect(service.nameOf('atlantide')).toBe('atlantide');
+  });
+
   it('selectedRegionHasKB reflects the selected region', () => {
     setup(null);
     httpMock.expectOne(ENDPOINT).flush([

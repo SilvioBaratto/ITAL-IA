@@ -1,261 +1,185 @@
 import {
-  Component,
   ChangeDetectionStrategy,
+  Component,
   computed,
+  DestroyRef,
+  ErrorHandler,
   inject,
   signal,
-  viewChild,
-  ElementRef,
-  DestroyRef,
 } from '@angular/core';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MatButton } from '@angular/material/button';
+import { MatCard, MatCardActions } from '@angular/material/card';
+import {
+  MatChipLeadingIcon,
+  MatChipListbox,
+  MatChipListboxChange,
+  MatChipOption,
+} from '@angular/material/chips';
+import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
-import { BreadcrumbComponent, BreadcrumbItem } from '../../shared/breadcrumb/breadcrumb';
-import { SavedItemsService } from '../../services/saved-items.service';
-import { RegionService } from '../../services/region.service';
-import { ToastService } from '../../services/toast.service';
-import { ThemeService } from '../../services/theme.service';
-import { SavedItem, SavedItemCategory, SaveItemRequest } from '../../models/saved-item.model';
 import { LucideDynamicIcon } from '@lucide/angular';
+import { Observable } from 'rxjs';
+
+import { SavedItem, SavedItemCategory, SaveItemRequest } from '../../models/saved-item.model';
+import { RegionService } from '../../services/region.service';
+import { SavedItemsService } from '../../services/saved-items.service';
+import { ToastService } from '../../services/toast.service';
+import { BreadcrumbComponent, BreadcrumbItem } from '../../shared/breadcrumb/breadcrumb';
 import { icons } from '../../shared/icons';
+import { WindowSizeClassService } from '../../shared/layout/window-size-class.service';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton';
+import { SAVED_CATEGORIES, SavedCategoryBadgeComponent } from './saved-category';
+import { SavedDetailComponent, SavedDetailData, SavedDetailResult } from './saved-detail';
 
-interface CategoryDescriptor {
-  value: SavedItemCategory;
-  label: string;
-}
+/** The filter value that narrows nothing down. */
+const ALL = 'all';
 
-interface RegionDescriptor {
-  id: string;
-  name: string;
-}
+const SKELETON_CARD_COUNT = 6;
+const DETAIL_DIALOG_WIDTH = '560px';
+// The dialog's own limit of 80vw would narrow it in windows under 700px.
+const DETAIL_DIALOG_MAX_WIDTH = '92vw';
+const DETAIL_DIALOG_MAX_HEIGHT = '85dvh';
+// Both are styled by `saved-detail.scss`.
+const DETAIL_DIALOG_CLASS = 'saved-detail-dialog';
+const DETAIL_SHEET_CLASS = 'saved-detail-sheet';
 
-const CATEGORY_LABELS: Record<SavedItemCategory, string> = {
-  RESTAURANT: 'Ristorante',
-  MUSEUM: 'Museo',
-  EVENT: 'Evento',
-  PLACE: 'Luogo',
-  WINE: 'Vino',
-  EXPERIENCE: 'Esperienza',
-};
-
-const CATEGORY_BADGE_CLASSES: Record<SavedItemCategory, string> = {
-  RESTAURANT: 'bg-primary-light text-primary',
-  MUSEUM: 'bg-accent-light text-accent',
-  EVENT: 'bg-gold/10 text-gold',
-  PLACE: 'bg-success/10 text-success',
-  WINE: 'bg-info/10 text-info',
-  EXPERIENCE: 'bg-warning/10 text-warning',
-};
-
-/** Region filter value: a region id, or 'all' to show every saved region. */
-type RegionFilter = string | 'all';
-
+/** The places the user has bookmarked, filtered by region and category. */
 @Component({
   selector: 'app-saved-page',
-  imports: [RouterLink, BreadcrumbComponent, LucideDynamicIcon],
+  imports: [
+    RouterLink,
+    MatButton,
+    MatCard,
+    MatCardActions,
+    MatChipLeadingIcon,
+    MatChipListbox,
+    MatChipOption,
+    LucideDynamicIcon,
+    BreadcrumbComponent,
+    SavedCategoryBadgeComponent,
+    SkeletonComponent,
+  ],
   templateUrl: './saved.html',
-  styleUrl: './saved.css',
+  styleUrl: './saved.scss',
+  // The document is declared English, and the page is Italian. The shell clips what overflows it, so
+  // the page has to scroll itself.
+  host: { lang: 'it', class: 'scroll-pane' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // Own the scroll container (same pattern as italiapedia pages): without an
-  // explicit flex/min-height-0/overflow-y-auto host, content overflows the
-  // `h-dvh overflow-hidden` layout root on mobile and scroll is dead.
-  host: {
-    style: 'flex:1; min-height:0; display:block; overflow-y:auto',
-    '(document:keydown.escape)': 'closeDetail()',
-  },
 })
 export class SavedPageComponent {
-  protected readonly icons = icons;
   private readonly savedItemsService = inject(SavedItemsService);
   private readonly regionService = inject(RegionService);
   private readonly toastService = inject(ToastService);
-  private readonly destroyRef = inject(DestroyRef);
-  readonly themeService = inject(ThemeService);
+  private readonly errorHandler = inject(ErrorHandler);
+  private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly dialog = inject(MatDialog);
+  private readonly windowSizeClass = inject(WindowSizeClassService).current;
 
-  readonly loading = this.savedItemsService.loading;
-  readonly loadingMore = this.savedItemsService.loadingMore;
-  readonly error = this.savedItemsService.error;
-  readonly hasSavedItems = this.savedItemsService.hasSavedItems;
-  readonly hasMore = this.savedItemsService.hasMore;
-  readonly total = this.savedItemsService.total;
+  protected readonly icons = icons;
+  protected readonly categories = SAVED_CATEGORIES;
+  protected readonly allValue = ALL;
+  protected readonly skeletonCards = Array.from({ length: SKELETON_CARD_COUNT }, (_, card) => card);
+  protected readonly breadcrumbs: BreadcrumbItem[] = [{ label: 'Salvati' }];
 
-  readonly selectedCategory = signal<SavedItemCategory | null>(null);
-  /** Region scope: 'all' (default) or a specific region id. */
-  readonly regionFilter = signal<RegionFilter>('all');
+  protected readonly loading = this.savedItemsService.loading;
+  protected readonly loadingMore = this.savedItemsService.loadingMore;
+  protected readonly error = this.savedItemsService.error;
+  protected readonly hasSavedItems = this.savedItemsService.hasSavedItems;
+  protected readonly hasMore = this.savedItemsService.hasMore;
+  protected readonly total = this.savedItemsService.total;
 
-  /** Item shown in the detail dialog (centered modal on desktop, bottom sheet on mobile). */
-  readonly selectedItem = signal<SavedItem | null>(null);
-  /** Whether the detail dialog is open. */
-  readonly detailOpen = signal(false);
-  /** True while the dialog plays its exit animation before unmounting. */
-  readonly closing = signal(false);
-  private closeTimer?: ReturnType<typeof setTimeout>;
+  protected readonly categoryFilter = signal<SavedItemCategory | typeof ALL>(ALL);
+  protected readonly regionFilter = signal<string>(ALL);
 
-  private readonly detailHeading = viewChild<ElementRef<HTMLElement>>('detailHeading');
-  private readonly dialogEl = viewChild<ElementRef<HTMLElement>>('dialogEl');
+  private closeOpenDetail: (() => void) | null = null;
+  // The service has already put the list back as it was; what is left is to report the failure.
+  private readonly reportError = (error: unknown): void => this.errorHandler.handleError(error);
 
-  readonly skeletonItems = [0, 1, 2, 3, 4, 5] as const;
+  protected readonly availableCategories = computed(() => [
+    ...new Set(this.savedItemsService.savedItems().map((item) => item.category)),
+  ]);
 
-  readonly breadcrumbs: BreadcrumbItem[] = [{ label: 'Salvati' }];
-
-  readonly currentRegionName = computed(() => this.regionService.selectedRegion().name);
-
-  /** Distinct categories present across all saved items. */
-  readonly availableCategories = computed<CategoryDescriptor[]>(() => {
-    const seen = new Set<SavedItemCategory>();
-    for (const item of this.savedItemsService.savedItems()) {
-      seen.add(item.category);
-    }
-    return Array.from(seen).map((value) => ({ value, label: CATEGORY_LABELS[value] }));
-  });
-
-  /** Distinct regions present across all saved items, resolved to display names. */
-  readonly availableRegions = computed<RegionDescriptor[]>(() => {
-    const seen = new Set<string>();
-    for (const item of this.savedItemsService.savedItems()) {
-      seen.add(item.region);
-    }
-    return Array.from(seen)
+  protected readonly availableRegions = computed(() =>
+    [...new Set(this.savedItemsService.savedItems().map((item) => item.region))]
       .map((id) => ({ id, name: this.regionName(id) }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'it'));
-  });
+      .sort((first, second) => first.name.localeCompare(second.name, 'it')),
+  );
 
-  readonly filteredItems = computed(() => {
-    const items = this.savedItemsService.savedItems();
-    const category = this.selectedCategory();
+  protected readonly filteredItems = computed(() => {
+    const category = this.categoryFilter();
     const region = this.regionFilter();
-
-    return items.filter((item) => {
-      const matchesCategory = category === null || item.category === category;
-      const matchesRegion = region === 'all' || item.region === region;
-      return matchesCategory && matchesRegion;
-    });
+    return this.savedItemsService
+      .savedItems()
+      .filter(
+        (item) =>
+          (category === ALL || item.category === category) &&
+          (region === ALL || item.region === region),
+      );
   });
-
-  /** Collection stats for the header strip (based on the whole collection, not the filter). */
-  readonly statCategories = computed(() => this.availableCategories().length);
-  readonly statRegions = computed(() => this.availableRegions().length);
-
-  private previousBodyOverflow = '';
-  private touchStartY = 0;
-  private touchDeltaY = 0;
 
   constructor() {
-    this.destroyRef.onDestroy(() => {
-      if (this.closeTimer) clearTimeout(this.closeTimer);
-      this.unlockBodyScroll();
-    });
+    // The detail lives in an overlay, which would outlive the page on a redirect such as sign-out.
+    inject(DestroyRef).onDestroy(() => this.closeOpenDetail?.());
   }
 
-  /** Map a region id (slug) to its display name, falling back to the id. */
-  regionName(id: string): string {
-    return this.regionService.regions().find((r) => r.id === id)?.name ?? id;
+  protected regionName(id: string): string {
+    return this.regionService.nameOf(id);
   }
 
-  selectCategory(category: SavedItemCategory | null): void {
-    this.selectedCategory.set(category);
+  protected selectCategory(change: MatChipListboxChange): void {
+    this.categoryFilter.set(this.keepOneChosen(change, this.categoryFilter()));
   }
 
-  selectRegion(region: RegionFilter): void {
-    this.regionFilter.set(region);
+  protected selectRegion(change: MatChipListboxChange): void {
+    this.regionFilter.set(this.keepOneChosen(change, this.regionFilter()));
   }
 
-  /** Opens the detail dialog for the given item (modal on desktop, sheet on mobile). */
-  openDetail(item: SavedItem): void {
-    if (this.closeTimer) {
-      clearTimeout(this.closeTimer);
-      this.closeTimer = undefined;
-    }
-    this.closing.set(false);
-    this.selectedItem.set(item);
-    this.detailOpen.set(true);
-    this.lockBodyScroll();
-    setTimeout(() => this.detailHeading()?.nativeElement.focus(), 0);
+  protected resetFilters(): void {
+    this.categoryFilter.set(ALL);
+    this.regionFilter.set(ALL);
   }
 
-  closeDetail(): void {
-    if (!this.detailOpen() || this.closing()) return;
-    const reduce =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) {
-      this.finishClose();
+  protected openDetail(item: SavedItem): void {
+    // The card keeps focus until the detail has taken it, so a second key press still lands on it.
+    if (this.closeOpenDetail) return;
+    const options = { data: { item }, ariaLabel: item.name, autoFocus: 'first-heading' };
+
+    if (this.windowSizeClass() === 'compact') {
+      const sheet = this.bottomSheet.open<SavedDetailComponent, SavedDetailData, SavedDetailResult>(
+        SavedDetailComponent,
+        { ...options, panelClass: DETAIL_SHEET_CLASS },
+      );
+      this.trackDetail(item, () => sheet.dismiss(), sheet.afterDismissed());
       return;
     }
-    // Keep the dialog mounted and play its exit animation, then unmount.
-    this.closing.set(true);
-    this.closeTimer = setTimeout(() => this.finishClose(), 250);
-  }
 
-  private finishClose(): void {
-    if (this.closeTimer) {
-      clearTimeout(this.closeTimer);
-      this.closeTimer = undefined;
-    }
-    this.closing.set(false);
-    this.detailOpen.set(false);
-    this.selectedItem.set(null);
-    this.unlockBodyScroll();
-  }
-
-  onSheetTouchStart(event: TouchEvent): void {
-    this.touchStartY = event.touches[0].clientY;
-    this.touchDeltaY = 0;
-  }
-
-  onSheetTouchMove(event: TouchEvent): void {
-    this.touchDeltaY = event.touches[0].clientY - this.touchStartY;
-  }
-
-  onSheetTouchEnd(): void {
-    if (this.touchDeltaY > 80) {
-      this.closeDetail();
-    }
-  }
-
-  /** Focus trap — keep Tab / Shift+Tab inside the dialog. */
-  onDialogKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Tab') return;
-
-    const el = this.dialogEl()?.nativeElement;
-    if (!el) return;
-
-    const focusable = el.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+    const dialog = this.dialog.open<SavedDetailComponent, SavedDetailData, SavedDetailResult>(
+      SavedDetailComponent,
+      {
+        ...options,
+        width: DETAIL_DIALOG_WIDTH,
+        maxWidth: DETAIL_DIALOG_MAX_WIDTH,
+        maxHeight: DETAIL_DIALOG_MAX_HEIGHT,
+        panelClass: DETAIL_DIALOG_CLASS,
+      },
     );
-    if (focusable.length === 0) return;
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    this.trackDetail(item, () => dialog.close(), dialog.afterClosed());
   }
 
-  retryLoad(): void {
-    const region = this.regionService.selectedRegion();
-    this.savedItemsService.loadSavedItems(region.id).subscribe({
-      error: () => {
-        // error state is managed by the service
-      },
-    });
+  protected retryLoad(): void {
+    this.savedItemsService.reload();
   }
 
-  loadMore(): void {
-    const region = this.regionFilter() === 'all' ? undefined : this.regionFilter();
-    const category = this.selectedCategory() ?? undefined;
-    this.savedItemsService.loadMore(region, category).subscribe({
-      error: () => {
-        // loadingMore is reset in the service catchError
-      },
-    });
+  protected loadMore(): void {
+    const region = this.regionFilter();
+    const category = this.categoryFilter();
+    this.savedItemsService
+      .loadMore(region === ALL ? undefined : region, category === ALL ? undefined : category)
+      .subscribe({ error: this.reportError });
   }
 
-  removeItem(item: SavedItem): void {
+  protected removeItem(item: SavedItem): void {
     const request: SaveItemRequest = {
       name: item.name,
       category: item.category,
@@ -267,35 +191,34 @@ export class SavedPageComponent {
       imageUrl: item.imageUrl ?? undefined,
     };
 
-    if (this.selectedItem()?.id === item.id) {
-      this.closeDetail();
-    }
-
-    this.savedItemsService.unsave(item.name, item.region, item.category).subscribe();
+    this.savedItemsService
+      .unsave(item.name, item.region, item.category)
+      .subscribe({ error: this.reportError });
 
     this.toastService.show(
       `"${item.name}" rimosso dai salvati`,
-      () => {
-        this.savedItemsService.save(request).subscribe();
-      },
+      () => this.savedItemsService.save(request).subscribe({ error: this.reportError }),
       'until-closed',
     );
   }
 
-  getCategoryLabel(category: SavedItemCategory): string {
-    return CATEGORY_LABELS[category];
+  // A listbox lets the chosen chip be pressed off, leaving the list filtered by a chip that no
+  // longer looks chosen.
+  private keepOneChosen<Filter>(change: MatChipListboxChange, current: Filter): Filter {
+    if (change.value !== undefined) return change.value;
+    change.source.value = current;
+    return current;
   }
 
-  getCategoryBadgeClass(category: SavedItemCategory): string {
-    return CATEGORY_BADGE_CLASSES[category];
-  }
-
-  private lockBodyScroll(): void {
-    this.previousBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-  }
-
-  private unlockBodyScroll(): void {
-    document.body.style.overflow = this.previousBodyOverflow;
+  private trackDetail(
+    item: SavedItem,
+    close: () => void,
+    closed: Observable<SavedDetailResult>,
+  ): void {
+    this.closeOpenDetail = close;
+    closed.subscribe((result) => {
+      this.closeOpenDetail = null;
+      if (result === 'removed') this.removeItem(item);
+    });
   }
 }
