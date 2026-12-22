@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Router } from '@angular/router';
+import { Observable, firstValueFrom, toArray } from 'rxjs';
+import type { MockInstance } from 'vitest';
 import { ChatService } from './chat.service';
 import { AuthService } from './auth.service';
 import { StreamChunk } from '../models/chat.model';
@@ -29,21 +31,33 @@ function makeStreamResponse(lines: string[], status = 200): Response {
   return new Response(stream, { status });
 }
 
+function makeAuthSpy() {
+  return {
+    getAccessToken: vi.fn<AuthService['getAccessToken']>(),
+    refreshSession: vi.fn<AuthService['refreshSession']>(),
+    logout: vi.fn<AuthService['logout']>(),
+  };
+}
+
+function collectChunks(stream$: Observable<StreamChunk>): Promise<StreamChunk[]> {
+  return firstValueFrom(stream$.pipe(toArray()));
+}
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
 describe('ChatService', () => {
   let service: ChatService;
-  let fetchSpy: jasmine.Spy;
-  let authSpy: jasmine.SpyObj<AuthService>;
+  let fetchSpy: MockInstance<typeof fetch>;
+  let authSpy: ReturnType<typeof makeAuthSpy>;
   let router: Router;
 
   function setup(token: string | null = 'test-token'): void {
-    authSpy = jasmine.createSpyObj<AuthService>('AuthService', [
-      'getAccessToken',
-      'refreshSession',
-      'logout',
-    ]);
-    authSpy.getAccessToken.and.returnValue(token);
-    authSpy.refreshSession.and.returnValue(Promise.resolve(null));
-    authSpy.logout.and.returnValue(Promise.resolve());
+    authSpy = makeAuthSpy();
+    authSpy.getAccessToken.mockReturnValue(token);
+    authSpy.refreshSession.mockReturnValue(Promise.resolve(null));
+    authSpy.logout.mockReturnValue(Promise.resolve());
 
     TestBed.configureTestingModule({
       providers: [
@@ -55,254 +69,209 @@ describe('ChatService', () => {
 
     service = TestBed.inject(ChatService);
     router = TestBed.inject(Router);
-    fetchSpy = spyOn(window, 'fetch');
+    // Vitest spies call through by default: an unstubbed call must not reach the network.
+    fetchSpy = vi.spyOn(window, 'fetch').mockRejectedValue(new Error('fetch is not stubbed'));
   }
 
-  it('emits each chunk and completes on done=true', (done) => {
+  // Spies outlive their spec, and every spec file shares one global scope.
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('emits each chunk and completes on done=true', async () => {
     setup();
     const chunks: StreamChunk[] = [
       { type: 'partial', data: { text: 'Hello' }, done: false },
       { type: 'complete', data: { text: 'Hello world' }, done: true },
     ];
-    fetchSpy.and.returnValue(Promise.resolve(makeStreamResponse(sseLines(...chunks))));
+    fetchSpy.mockReturnValue(Promise.resolve(makeStreamResponse(sseLines(...chunks))));
 
-    const received: StreamChunk[] = [];
-    service.streamMessage('question', []).subscribe({
-      next: (c) => received.push(c),
-      complete: () => {
-        expect(received.length).toBe(2);
-        expect(received[0].data.text).toBe('Hello');
-        expect(received[1].data.text).toBe('Hello world');
-        done();
-      },
-      error: done.fail,
-    });
+    const received = await collectChunks(service.streamMessage('question', []));
+
+    expect(received.length).toBe(2);
+    expect(received[0].data.text).toBe('Hello');
+    expect(received[1].data.text).toBe('Hello world');
   });
 
-  it('sends Authorization header when a token is available', (done) => {
+  it('sends Authorization header when a token is available', async () => {
     setup('my-token');
-    fetchSpy.and.returnValue(
+    fetchSpy.mockReturnValue(
       Promise.resolve(makeStreamResponse(sseLines({ type: 'complete', data: {}, done: true }))),
     );
 
-    service.streamMessage('q', []).subscribe({
-      complete: () => {
-        const headers = fetchSpy.calls.mostRecent().args[1].headers as Record<string, string>;
-        expect(headers['Authorization']).toBe('Bearer my-token');
-        done();
-      },
-      error: done.fail,
-    });
+    await collectChunks(service.streamMessage('q', []));
+
+    const headers = fetchSpy.mock.lastCall![1]!.headers as Record<string, string>;
+    expect(headers['Authorization']).toBe('Bearer my-token');
   });
 
-  it('omits Authorization header when no token is available', (done) => {
+  it('omits Authorization header when no token is available', async () => {
     setup(null);
-    fetchSpy.and.returnValue(
+    fetchSpy.mockReturnValue(
       Promise.resolve(makeStreamResponse(sseLines({ type: 'complete', data: {}, done: true }))),
     );
 
-    service.streamMessage('q', []).subscribe({
-      complete: () => {
-        const headers = fetchSpy.calls.mostRecent().args[1].headers as Record<string, string>;
-        expect(headers['Authorization']).toBeUndefined();
-        done();
-      },
-      error: done.fail,
-    });
+    await collectChunks(service.streamMessage('q', []));
+
+    const headers = fetchSpy.mock.lastCall![1]!.headers as Record<string, string>;
+    expect(headers['Authorization']).toBeUndefined();
   });
 
-  it('sends Content-Type: application/json', (done) => {
+  it('sends Content-Type: application/json', async () => {
     setup();
-    fetchSpy.and.returnValue(
+    fetchSpy.mockReturnValue(
       Promise.resolve(makeStreamResponse(sseLines({ type: 'complete', data: {}, done: true }))),
     );
 
-    service.streamMessage('q', []).subscribe({
-      complete: () => {
-        const headers = fetchSpy.calls.mostRecent().args[1].headers as Record<string, string>;
-        expect(headers['Content-Type']).toBe('application/json');
-        done();
-      },
-      error: done.fail,
-    });
+    await collectChunks(service.streamMessage('q', []));
+
+    const headers = fetchSpy.mock.lastCall![1]!.headers as Record<string, string>;
+    expect(headers['Content-Type']).toBe('application/json');
   });
 
-  it('includes the region field in the request body when provided', (done) => {
+  it('includes the region field in the request body when provided', async () => {
     setup();
-    fetchSpy.and.returnValue(
+    fetchSpy.mockReturnValue(
       Promise.resolve(makeStreamResponse(sseLines({ type: 'complete', data: {}, done: true }))),
     );
 
-    service.streamMessage('q', [], 'toscana').subscribe({
-      complete: () => {
-        const body = JSON.parse(fetchSpy.calls.mostRecent().args[1].body as string);
-        expect(body.region).toBe('toscana');
-        done();
-      },
-      error: done.fail,
-    });
+    await collectChunks(service.streamMessage('q', [], 'toscana'));
+
+    const body = JSON.parse(fetchSpy.mock.lastCall![1]!.body as string);
+    expect(body.region).toBe('toscana');
   });
 
-  it('sends the question as user_question', (done) => {
+  it('sends the question as user_question', async () => {
     setup();
-    fetchSpy.and.returnValue(
+    fetchSpy.mockReturnValue(
       Promise.resolve(makeStreamResponse(sseLines({ type: 'complete', data: {}, done: true }))),
     );
 
-    service.streamMessage('What to visit?', ['prev']).subscribe({
-      complete: () => {
-        const body = JSON.parse(fetchSpy.calls.mostRecent().args[1].body as string);
-        expect(body.user_question).toBe('What to visit?');
-        expect(body.conversation_history.messages).toEqual(['prev']);
-        done();
-      },
-      error: done.fail,
-    });
+    await collectChunks(service.streamMessage('What to visit?', ['prev']));
+
+    const body = JSON.parse(fetchSpy.mock.lastCall![1]!.body as string);
+    expect(body.user_question).toBe('What to visit?');
+    expect(body.conversation_history.messages).toEqual(['prev']);
   });
 
-  it('posts to the correct stream endpoint', (done) => {
+  it('posts to the correct stream endpoint', async () => {
     setup();
-    fetchSpy.and.returnValue(
+    fetchSpy.mockReturnValue(
       Promise.resolve(makeStreamResponse(sseLines({ type: 'complete', data: {}, done: true }))),
     );
 
-    service.streamMessage('q', []).subscribe({
-      complete: () => {
-        expect(fetchSpy.calls.mostRecent().args[0]).toBe(STREAM_URL);
-        done();
-      },
-      error: done.fail,
-    });
+    await collectChunks(service.streamMessage('q', []));
+
+    expect(fetchSpy.mock.lastCall![0]).toBe(STREAM_URL);
   });
 
-  it('errors with HTTP status message on a non-2xx response', (done) => {
+  it('errors with HTTP status message on a non-2xx response', async () => {
     setup();
-    fetchSpy.and.returnValue(Promise.resolve(new Response(null, { status: 403 })));
+    fetchSpy.mockReturnValue(Promise.resolve(new Response(null, { status: 403 })));
 
-    service.streamMessage('q', []).subscribe({
-      error: (err: Error) => {
-        expect(err.message).toBe('HTTP 403');
-        done();
-      },
-    });
+    await expect(collectChunks(service.streamMessage('q', []))).rejects.toHaveProperty(
+      'message',
+      'HTTP 403',
+    );
   });
 
-  it('errors when response body is null', (done) => {
+  it('errors when response body is null', async () => {
     setup();
-    fetchSpy.and.returnValue(Promise.resolve(new Response(null, { status: 200 })));
+    fetchSpy.mockReturnValue(Promise.resolve(new Response(null, { status: 200 })));
 
-    service.streamMessage('q', []).subscribe({
-      error: (err: Error) => {
-        expect(err.message).toBe('No response body');
-        done();
-      },
-    });
+    await expect(collectChunks(service.streamMessage('q', []))).rejects.toHaveProperty(
+      'message',
+      'No response body',
+    );
   });
 
-  it('errors when a chunk has type="error"', (done) => {
+  it('errors when a chunk has type="error"', async () => {
     setup();
     const errorChunk: StreamChunk = { type: 'error', data: { text: 'Internal error' }, done: false };
-    fetchSpy.and.returnValue(Promise.resolve(makeStreamResponse(sseLines(errorChunk))));
+    fetchSpy.mockReturnValue(Promise.resolve(makeStreamResponse(sseLines(errorChunk))));
 
-    service.streamMessage('q', []).subscribe({
-      error: (err: Error) => {
-        expect(err.message).toBe('Internal error');
-        done();
-      },
-    });
+    await expect(collectChunks(service.streamMessage('q', []))).rejects.toHaveProperty(
+      'message',
+      'Internal error',
+    );
   });
 
-  it('skips malformed SSE lines and continues to valid chunks', (done) => {
+  it('skips malformed SSE lines and continues to valid chunks', async () => {
     setup();
     const lines = [
       'data: {broken-json\n',
       `data: ${JSON.stringify({ type: 'complete', data: { text: 'ok' }, done: true })}\n`,
     ];
-    fetchSpy.and.returnValue(Promise.resolve(makeStreamResponse(lines)));
+    fetchSpy.mockReturnValue(Promise.resolve(makeStreamResponse(lines)));
 
-    const received: StreamChunk[] = [];
-    service.streamMessage('q', []).subscribe({
-      next: (c) => received.push(c),
-      complete: () => {
-        expect(received.length).toBe(1);
-        expect(received[0].data.text).toBe('ok');
-        done();
-      },
-      error: done.fail,
-    });
+    const received = await collectChunks(service.streamMessage('q', []));
+
+    expect(received.length).toBe(1);
+    expect(received[0].data.text).toBe('ok');
   });
 
-  it('does not error after unsubscription (AbortError is suppressed)', (done) => {
+  it('does not error after unsubscription (AbortError is suppressed)', async () => {
     setup();
     const neverEnding = new ReadableStream({ start() {} });
-    fetchSpy.and.returnValue(Promise.resolve(new Response(neverEnding, { status: 200 })));
+    fetchSpy.mockReturnValue(Promise.resolve(new Response(neverEnding, { status: 200 })));
 
     let errored = false;
     const sub = service.streamMessage('q', []).subscribe({
       error: () => { errored = true; },
     });
 
-    setTimeout(() => {
-      sub.unsubscribe();
-      setTimeout(() => {
-        expect(errored).toBe(false);
-        done();
-      }, 50);
-    }, 10);
+    await wait(10);
+    sub.unsubscribe();
+    await wait(50);
+
+    expect(errored).toBe(false);
   });
 
   describe('401 token refresh retry', () => {
-    it('retries with new token after 401 and completes successfully', (done) => {
+    it('retries with new token after 401 and completes successfully', async () => {
       setup('expired-token');
       const newToken = 'fresh-token';
-      authSpy.refreshSession.and.returnValue(Promise.resolve(newToken));
+      authSpy.refreshSession.mockReturnValue(Promise.resolve(newToken));
 
       const successChunk: StreamChunk = { type: 'complete', data: { text: 'ok' }, done: true };
-      fetchSpy.and.returnValues(
-        Promise.resolve(new Response(null, { status: 401 })),
-        Promise.resolve(makeStreamResponse(sseLines(successChunk))),
+      fetchSpy
+        .mockReturnValueOnce(Promise.resolve(new Response(null, { status: 401 })))
+        .mockReturnValueOnce(Promise.resolve(makeStreamResponse(sseLines(successChunk))));
+
+      await collectChunks(service.streamMessage('q', []));
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      const retryHeaders = fetchSpy.mock.calls[1][1]!.headers as Record<string, string>;
+      expect(retryHeaders['Authorization']).toBe(`Bearer ${newToken}`);
+    });
+
+    it('logs out and redirects to /login when refresh returns null', async () => {
+      setup('expired-token');
+      authSpy.refreshSession.mockReturnValue(Promise.resolve(null));
+      fetchSpy.mockReturnValue(Promise.resolve(new Response(null, { status: 401 })));
+
+      const navigateSpy = vi.spyOn(router, 'navigate').mockReturnValue(Promise.resolve(true));
+
+      await expect(collectChunks(service.streamMessage('q', []))).rejects.toHaveProperty(
+        'message',
+        'Session expired. Please log in again.',
       );
 
-      service.streamMessage('q', []).subscribe({
-        complete: () => {
-          expect(fetchSpy).toHaveBeenCalledTimes(2);
-          const retryHeaders = fetchSpy.calls.argsFor(1)[1].headers as Record<string, string>;
-          expect(retryHeaders['Authorization']).toBe(`Bearer ${newToken}`);
-          done();
-        },
-        error: done.fail,
-      });
+      expect(authSpy.logout).toHaveBeenCalled();
+      expect(navigateSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
     });
 
-    it('logs out and redirects to /login when refresh returns null', (done) => {
-      setup('expired-token');
-      authSpy.refreshSession.and.returnValue(Promise.resolve(null));
-      fetchSpy.and.returnValue(Promise.resolve(new Response(null, { status: 401 })));
-
-      const navigateSpy = spyOn(router, 'navigate').and.returnValue(Promise.resolve(true));
-
-      service.streamMessage('q', []).subscribe({
-        error: (err: Error) => {
-          expect(authSpy.logout).toHaveBeenCalled();
-          expect(navigateSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
-          expect(err.message).toBe('Session expired. Please log in again.');
-          done();
-        },
-      });
-    });
-
-    it('does not retry on non-401 errors', (done) => {
+    it('does not retry on non-401 errors', async () => {
       setup();
-      fetchSpy.and.returnValue(Promise.resolve(new Response(null, { status: 403 })));
+      fetchSpy.mockReturnValue(Promise.resolve(new Response(null, { status: 403 })));
 
-      service.streamMessage('q', []).subscribe({
-        error: (err: Error) => {
-          expect(fetchSpy).toHaveBeenCalledTimes(1);
-          expect(authSpy.refreshSession).not.toHaveBeenCalled();
-          expect(err.message).toBe('HTTP 403');
-          done();
-        },
-      });
+      await expect(collectChunks(service.streamMessage('q', []))).rejects.toHaveProperty(
+        'message',
+        'HTTP 403',
+      );
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(authSpy.refreshSession).not.toHaveBeenCalled();
     });
   });
 });

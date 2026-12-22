@@ -19,21 +19,18 @@ function configure(token: string | null): {
   http: HttpClient;
   httpTesting: HttpTestingController;
 } {
-  const authServiceSpy = jasmine.createSpyObj<AuthService>('AuthService', [
-    'getAccessToken',
-    'refreshSession',
-    'logout',
-  ]);
-  authServiceSpy.getAccessToken.and.returnValue(token);
-  authServiceSpy.refreshSession.and.resolveTo(null as any);
-  authServiceSpy.logout.and.resolveTo(undefined as any);
+  const authServiceSpy = {
+    getAccessToken: vi.fn<AuthService['getAccessToken']>().mockReturnValue(token),
+    refreshSession: vi.fn<AuthService['refreshSession']>().mockResolvedValue(null),
+    logout: vi.fn<AuthService['logout']>().mockResolvedValue(undefined),
+  };
 
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(withInterceptors([authInterceptor])),
       provideHttpClientTesting(),
       { provide: AuthService, useValue: authServiceSpy },
-      { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
+      { provide: Router, useValue: { navigate: vi.fn() } },
     ],
   });
   return {
@@ -70,7 +67,7 @@ describe('authInterceptor — public GET paths omit Authorization header', () =>
       http.get(path).subscribe();
 
       const req = httpTesting.expectOne(path);
-      expect(req.request.headers.has('Authorization')).toBeFalse();
+      expect(req.request.headers.has('Authorization')).toBe(false);
       req.flush({});
       httpTesting.verify();
     });
@@ -127,7 +124,7 @@ describe('authInterceptor — unauthenticated requests', () => {
     http.get('/api/v1/saved-items').subscribe();
 
     const req = httpTesting.expectOne('/api/v1/saved-items');
-    expect(req.request.headers.has('Authorization')).toBeFalse();
+    expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush({});
     httpTesting.verify();
   });

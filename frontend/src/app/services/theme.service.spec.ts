@@ -11,19 +11,19 @@ describe('ThemeService', () => {
 
     const mockMQL = {
       matches: prefersDark,
-      addEventListener: jasmine
-        .createSpy('addEventListener')
-        .and.callFake((_: string, fn: (e: Partial<MediaQueryListEvent>) => void) => {
-          changeHandler = fn;
-        }),
-      removeEventListener: jasmine.createSpy('removeEventListener'),
+      addEventListener: vi.fn((_: string, fn: (e: Partial<MediaQueryListEvent>) => void) => {
+        changeHandler = fn;
+      }),
+      removeEventListener: vi.fn(),
     };
 
-    spyOn(window, 'matchMedia').and.returnValue(mockMQL as unknown as MediaQueryList);
-    spyOn(localStorage, 'getItem').and.callFake((key: string) =>
+    // jsdom has no matchMedia to spy on.
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(mockMQL as unknown as MediaQueryList));
+    // jsdom stores a property defined on a Storage instance as an item, so spy on the prototype.
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key: string) =>
       key === 'italia-theme' ? storedTheme : null,
     );
-    spyOn(localStorage, 'setItem');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
 
     TestBed.configureTestingModule({
       providers: [
@@ -35,7 +35,10 @@ describe('ThemeService', () => {
     return TestBed.inject(ThemeService);
   }
 
+  // Spies and stubs outlive their spec, and every spec file shares one global scope.
   afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     document.documentElement.classList.remove('dark', 'theme-transitioning');
   });
 
@@ -89,29 +92,29 @@ describe('ThemeService', () => {
   });
 
   it('toggleTheme adds theme-transitioning class and removes it after 150ms', () => {
-    jasmine.clock().install();
+    vi.useFakeTimers();
     try {
       const service = setup();
       service.toggleTheme();
-      expect(document.documentElement.classList.contains('theme-transitioning')).toBeTrue();
-      jasmine.clock().tick(150);
-      expect(document.documentElement.classList.contains('theme-transitioning')).toBeFalse();
+      expect(document.documentElement.classList.contains('theme-transitioning')).toBe(true);
+      vi.advanceTimersByTime(150);
+      expect(document.documentElement.classList.contains('theme-transitioning')).toBe(false);
     } finally {
-      jasmine.clock().uninstall();
+      vi.useRealTimers();
     }
   });
 
   it('effect adds dark class to documentElement when isDark is true', () => {
     setup({ storedTheme: 'dark' });
     TestBed.flushEffects();
-    expect(document.documentElement.classList.contains('dark')).toBeTrue();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 
   it('effect removes dark class from documentElement when isDark is false', () => {
     document.documentElement.classList.add('dark'); // pre-existing class
     setup({ storedTheme: 'light' });
     TestBed.flushEffects();
-    expect(document.documentElement.classList.contains('dark')).toBeFalse();
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
   it('OS media query change updates isDark when theme is system', () => {

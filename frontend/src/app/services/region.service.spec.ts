@@ -13,10 +13,11 @@ describe('RegionService', () => {
 
   /** Sets up localStorage spies BEFORE the service is created, then injects it. */
   function setup(storedRegionId: string | null = null): void {
-    spyOn(localStorage, 'getItem').and.callFake((key: string) =>
+    // jsdom stores a property defined on a Storage instance as an item, so spy on the prototype.
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key: string) =>
       key === 'italia-region' ? storedRegionId : null,
     );
-    spyOn(localStorage, 'setItem');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
 
     TestBed.configureTestingModule({
       providers: [
@@ -32,6 +33,8 @@ describe('RegionService', () => {
   }
 
   afterEach(() => {
+    // Spies outlive their spec, and every spec file shares one global scope.
+    vi.restoreAllMocks();
     httpMock?.verify();
   });
 

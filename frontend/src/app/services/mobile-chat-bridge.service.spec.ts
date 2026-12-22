@@ -29,18 +29,18 @@ describe('MobileChatBridgeService', () => {
 
   describe('register / unregister', () => {
     it('send() invokes the registered send callback', () => {
-      const sendSpy = jasmine.createSpy('send');
+      const sendSpy = vi.fn();
       service.register({ send: sendSpy, inputChange: () => {} });
       service.send('test message');
-      expect(sendSpy).toHaveBeenCalledOnceWith('test message');
+      expect(sendSpy).toHaveBeenCalledExactlyOnceWith('test message');
     });
 
     it('notifyInputChange() updates userInput signal and calls inputChange callback', () => {
-      const inputChangeSpy = jasmine.createSpy('inputChange');
+      const inputChangeSpy = vi.fn();
       service.register({ send: () => {}, inputChange: inputChangeSpy });
       service.notifyInputChange('friuli');
       expect(service.userInput()).toBe('friuli');
-      expect(inputChangeSpy).toHaveBeenCalledOnceWith('friuli');
+      expect(inputChangeSpy).toHaveBeenCalledExactlyOnceWith('friuli');
     });
 
     it('send() is a no-op before register()', () => {
@@ -53,7 +53,7 @@ describe('MobileChatBridgeService', () => {
     });
 
     it('send() is a no-op after unregister()', () => {
-      const sendSpy = jasmine.createSpy('send');
+      const sendSpy = vi.fn();
       service.register({ send: sendSpy, inputChange: () => {} });
       service.unregister();
       service.send('ignored');
@@ -61,7 +61,7 @@ describe('MobileChatBridgeService', () => {
     });
 
     it('notifyInputChange() callback is not called after unregister()', () => {
-      const inputChangeSpy = jasmine.createSpy('inputChange');
+      const inputChangeSpy = vi.fn();
       service.register({ send: () => {}, inputChange: inputChangeSpy });
       service.unregister();
       service.notifyInputChange('ignored');
@@ -69,13 +69,13 @@ describe('MobileChatBridgeService', () => {
     });
 
     it('re-registering replaces previous callbacks', () => {
-      const firstSpy = jasmine.createSpy('first');
-      const secondSpy = jasmine.createSpy('second');
+      const firstSpy = vi.fn();
+      const secondSpy = vi.fn();
       service.register({ send: firstSpy, inputChange: () => {} });
       service.register({ send: secondSpy, inputChange: () => {} });
       service.send('msg');
       expect(firstSpy).not.toHaveBeenCalled();
-      expect(secondSpy).toHaveBeenCalledOnceWith('msg');
+      expect(secondSpy).toHaveBeenCalledExactlyOnceWith('msg');
     });
   });
 });

@@ -22,38 +22,26 @@ function makeMockSupabase(opts: MockSupabaseSetup = {}) {
   let authStateCallback: ((event: string, session: Session | null) => void) | null = null;
 
   const auth = {
-    getSession: jasmine.createSpy('getSession').and.returnValue(
+    getSession: vi.fn().mockReturnValue(
       opts.getSessionRejects
         ? Promise.reject(new Error('Supabase error'))
         : Promise.resolve({ data: { session: opts.session ?? null }, error: null }),
     ),
-    onAuthStateChange: jasmine
-      .createSpy('onAuthStateChange')
-      .and.callFake((cb: (event: string, session: Session | null) => void) => {
+    onAuthStateChange: vi
+      .fn()
+      .mockImplementation((cb: (event: string, session: Session | null) => void) => {
         authStateCallback = cb;
-        return { data: { subscription: { unsubscribe: jasmine.createSpy('unsubscribe') } } };
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
       }),
-    signInWithPassword: jasmine
-      .createSpy('signInWithPassword')
-      .and.returnValue(Promise.resolve({ error: null })),
-    signUp: jasmine
-      .createSpy('signUp')
-      .and.returnValue(Promise.resolve({ error: null })),
-    signOut: jasmine
-      .createSpy('signOut')
-      .and.returnValue(Promise.resolve({ error: null })),
-    refreshSession: jasmine
-      .createSpy('refreshSession')
-      .and.returnValue(Promise.resolve({ data: { session: makeSession() }, error: null })),
-    resetPasswordForEmail: jasmine
-      .createSpy('resetPasswordForEmail')
-      .and.returnValue(Promise.resolve({ error: null })),
-    updateUser: jasmine
-      .createSpy('updateUser')
-      .and.returnValue(Promise.resolve({ error: null })),
-    signInWithOAuth: jasmine
-      .createSpy('signInWithOAuth')
-      .and.returnValue(Promise.resolve({ error: null })),
+    signInWithPassword: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    signUp: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    signOut: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    refreshSession: vi
+      .fn()
+      .mockReturnValue(Promise.resolve({ data: { session: makeSession() }, error: null })),
+    resetPasswordForEmail: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    updateUser: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    signInWithOAuth: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
   };
 
   const client = { auth };
@@ -139,14 +127,14 @@ describe('AuthService', () => {
 
   it('login returns { success: true } on success', async () => {
     const { service, authSpy } = setup();
-    authSpy.signInWithPassword.and.returnValue(Promise.resolve({ error: null }));
+    authSpy.signInWithPassword.mockReturnValue(Promise.resolve({ error: null }));
     const result = await service.login('a@b.com', 'pass');
     expect(result.success).toBe(true);
   });
 
   it('login returns { success: false, message } on error', async () => {
     const { service, authSpy } = setup();
-    authSpy.signInWithPassword.and.returnValue(
+    authSpy.signInWithPassword.mockReturnValue(
       Promise.resolve({ error: { message: 'Invalid credentials' } }),
     );
     const result = await service.login('a@b.com', 'wrong');
@@ -158,14 +146,14 @@ describe('AuthService', () => {
 
   it('signup returns { success: true } on success', async () => {
     const { service, authSpy } = setup();
-    authSpy.signUp.and.returnValue(Promise.resolve({ error: null }));
+    authSpy.signUp.mockReturnValue(Promise.resolve({ error: null }));
     const result = await service.signup('a@b.com', 'pass');
     expect(result.success).toBe(true);
   });
 
   it('signup returns { success: false, message } on error', async () => {
     const { service, authSpy } = setup();
-    authSpy.signUp.and.returnValue(
+    authSpy.signUp.mockReturnValue(
       Promise.resolve({ error: { message: 'Email taken' } }),
     );
     const result = await service.signup('a@b.com', 'pass');
@@ -178,7 +166,7 @@ describe('AuthService', () => {
   it('logout resets all signals regardless of signOut result', async () => {
     const { service, authSpy } = setup({ session: makeSession() });
     await service.waitUntilInitialized();
-    authSpy.signOut.and.returnValue(Promise.resolve({ error: { message: 'already signed out' } }));
+    authSpy.signOut.mockReturnValue(Promise.resolve({ error: { message: 'already signed out' } }));
     await service.logout();
     expect(service.isAuthenticated()).toBe(false);
     expect(service.currentUser()).toBeNull();
@@ -190,7 +178,7 @@ describe('AuthService', () => {
 
   it('refreshSession returns the new access token and updates the cache', async () => {
     const { service, authSpy } = setup();
-    authSpy.refreshSession.and.returnValue(
+    authSpy.refreshSession.mockReturnValue(
       Promise.resolve({ data: { session: makeSession('u1', 'fresh-token') }, error: null }),
     );
     const token = await service.refreshSession();
@@ -200,7 +188,7 @@ describe('AuthService', () => {
 
   it('refreshSession returns null on error', async () => {
     const { service, authSpy } = setup();
-    authSpy.refreshSession.and.returnValue(
+    authSpy.refreshSession.mockReturnValue(
       Promise.resolve({ data: { session: null }, error: { message: 'expired' } }),
     );
     expect(await service.refreshSession()).toBeNull();
@@ -214,7 +202,7 @@ describe('AuthService', () => {
     triggerAuthChange('PASSWORD_RECOVERY', makeSession());
     expect(service.isPasswordRecovery()).toBe(true);
 
-    authSpy.updateUser.and.returnValue(Promise.resolve({ error: null }));
+    authSpy.updateUser.mockReturnValue(Promise.resolve({ error: null }));
     const result = await service.updatePassword('newpass123');
     expect(result.success).toBe(true);
     expect(service.isPasswordRecovery()).toBe(false);
@@ -222,7 +210,7 @@ describe('AuthService', () => {
 
   it('updatePassword returns { success: false } on error', async () => {
     const { service, authSpy } = setup();
-    authSpy.updateUser.and.returnValue(
+    authSpy.updateUser.mockReturnValue(
       Promise.resolve({ error: { message: 'Too weak' } }),
     );
     const result = await service.updatePassword('123');
