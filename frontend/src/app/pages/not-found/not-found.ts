@@ -14,7 +14,7 @@ import { icons } from '../../shared/icons';
       <h1>Pagina non trovata</h1>
       <p class="not-found-text">La pagina che stai cercando non esiste o è stata spostata</p>
       <a matButton="filled" routerLink="/">
-        <svg matButtonIcon [lucideIcon]="icons.house" strokeWidth="2" aria-hidden="true"></svg>
+        <svg matButtonIcon [lucideIcon]="icons.house" aria-hidden="true"></svg>
         Torna alla home
       </a>
     </main>

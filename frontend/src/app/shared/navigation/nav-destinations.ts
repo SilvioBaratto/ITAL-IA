@@ -21,7 +21,7 @@ import { NAV_ITEMS } from '../nav-item';
         [routerLinkActiveOptions]="{ exact: item.exact }"
       >
         <span class="destination-indicator">
-          <svg [lucideIcon]="item.icon" strokeWidth="2" aria-hidden="true"></svg>
+          <svg [lucideIcon]="item.icon" aria-hidden="true"></svg>
         </span>
         <span class="destination-label">{{ item.label }}</span>
       </a>

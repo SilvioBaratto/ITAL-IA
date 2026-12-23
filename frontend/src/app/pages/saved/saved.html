@@ -29,16 +29,11 @@
     </div>
   } @else if (error()) {
     <div class="saved-message" role="alert">
-      <svg
-        class="saved-message-icon"
-        [lucideIcon]="icons.triangleAlert"
-        strokeWidth="2"
-        aria-hidden="true"
-      ></svg>
+      <svg class="saved-message-icon" [lucideIcon]="icons.triangleAlert" aria-hidden="true"></svg>
       <h2>Impossibile caricare i salvati</h2>
       <p>Verifica la connessione e riprova</p>
       <button matButton="filled" type="button" (click)="retryLoad()">
-        <svg matButtonIcon [lucideIcon]="icons.rotateCcw" strokeWidth="2" aria-hidden="true"></svg>
+        <svg matButtonIcon [lucideIcon]="icons.rotateCcw" aria-hidden="true"></svg>
         Riprova
       </button>
     </div>
@@ -51,18 +46,13 @@
         preferiti qui.
       </p>
       <a matButton="filled" routerLink="/">
-        <svg
-          matButtonIcon
-          [lucideIcon]="icons.messageCircle"
-          strokeWidth="2"
-          aria-hidden="true"
-        ></svg>
+        <svg matButtonIcon [lucideIcon]="icons.messageCircle" aria-hidden="true"></svg>
         Vai alla chat
       </a>
     </div>
   } @else {
     <p class="saved-stats">
-      <svg [lucideIcon]="icons.bookmark" strokeWidth="2" aria-hidden="true"></svg>
+      <svg [lucideIcon]="icons.bookmark" aria-hidden="true"></svg>
       <span class="saved-total">{{ total() }} {{ total() === 1 ? 'luogo' : 'luoghi' }}</span>
       <span aria-hidden="true">·</span>
       <span>
@@ -89,7 +79,7 @@
             <!-- The icon rewrites its own class attribute, which would drop the ones that hide
                  a chip's icon behind its checkmark. -->
             <span matChipLeadingIcon class="saved-chip-icon">
-              <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+              <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
             </span>
             Tutte
           </mat-chip-option>
@@ -111,11 +101,7 @@
         @for (category of availableCategories(); track category) {
           <mat-chip-option [value]="category">
             <span matChipLeadingIcon class="saved-chip-icon">
-              <svg
-                [lucideIcon]="categories[category].icon"
-                strokeWidth="2"
-                aria-hidden="true"
-              ></svg>
+              <svg [lucideIcon]="categories[category].icon" aria-hidden="true"></svg>
             </span>
             {{ categories[category].label }}
           </mat-chip-option>
@@ -143,7 +129,7 @@
                       <app-saved-category-badge [category]="item.category" />
                       @if (regionFilter() === allValue) {
                         <span class="saved-card-region">
-                          <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+                          <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
                           {{ regionName(item.region) }}
                         </span>
                       }
@@ -152,7 +138,6 @@
                   <svg
                     class="saved-card-chevron"
                     [lucideIcon]="icons.chevronRight"
-                    strokeWidth="2"
                     aria-hidden="true"
                   ></svg>
                 </div>
@@ -161,7 +146,7 @@
 
                 @if (item.address) {
                   <p class="saved-card-address">
-                    <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+                    <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
                     <span>{{ item.address }}</span>
                   </p>
                 }
@@ -187,12 +172,7 @@
                     [href]="item.mapsUrl"
                     [attr.aria-label]="'Apri ' + item.name + ' su Maps'"
                   >
-                    <svg
-                      matButtonIcon
-                      [lucideIcon]="icons.map"
-                      strokeWidth="2"
-                      aria-hidden="true"
-                    ></svg>
+                    <svg matButtonIcon [lucideIcon]="icons.map" aria-hidden="true"></svg>
                     Maps
                   </a>
                 }
@@ -203,12 +183,7 @@
                   [attr.aria-label]="'Rimuovi ' + item.name + ' dai salvati'"
                   (click)="removeItem(item)"
                 >
-                  <svg
-                    matButtonIcon
-                    [lucideIcon]="icons.bookmark"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  ></svg>
+                  <svg matButtonIcon [lucideIcon]="icons.bookmark" aria-hidden="true"></svg>
                   Rimuovi
                 </button>
               </mat-card-actions>
@@ -226,12 +201,7 @@
             aria-label="Carica altri elementi salvati"
             (click)="loadMore()"
           >
-            <svg
-              matButtonIcon
-              [lucideIcon]="icons.arrowDown"
-              strokeWidth="2"
-              aria-hidden="true"
-            ></svg>
+            <svg matButtonIcon [lucideIcon]="icons.arrowDown" aria-hidden="true"></svg>
             Carica altri
           </button>
         </div>
@@ -239,12 +209,7 @@
 
       @if (loadingMore()) {
         <div class="saved-more" aria-live="polite">
-          <svg
-            class="app-spin"
-            [lucideIcon]="icons.loader"
-            strokeWidth="2"
-            aria-hidden="true"
-          ></svg>
+          <svg class="app-spin" [lucideIcon]="icons.loader" aria-hidden="true"></svg>
           Caricamento…
         </div>
       }

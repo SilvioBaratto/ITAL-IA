@@ -2,7 +2,7 @@
 
 $bar-height: 56px;
 $target-size: 48px;
-$avatar-size: 32px;
+$avatar-size: 36px;
 $icon-size: 1rem;
 $action-icon-size: 1.25rem;
 
@@ -76,7 +76,7 @@ header {
   border-radius: var(--mat-sys-corner-full);
   background: var(--mat-sys-primary);
   color: var(--mat-sys-on-primary);
-  font: var(--mat-sys-label-small);
+  font: var(--mat-sys-label-medium);
   font-weight: 700;
 }
 

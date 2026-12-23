@@ -69,7 +69,7 @@ const GROUPS: readonly { key: RegionGroup; label: string }[] = [
       <div class="region-picker-header">
         <h2>{{ title }}</h2>
         <button matIconButton type="button" aria-label="Chiudi" (click)="close()">
-          <svg matButtonIcon [lucideIcon]="icons.x" strokeWidth="2" aria-hidden="true"></svg>
+          <svg matButtonIcon [lucideIcon]="icons.x" aria-hidden="true"></svg>
         </button>
       </div>
 

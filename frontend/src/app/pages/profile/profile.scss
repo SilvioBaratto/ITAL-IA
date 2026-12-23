@@ -85,11 +85,12 @@ $danger-button-outline: color-mix(in srgb, var(--mat-sys-error) 40%, transparent
   dd {
     font: var(--mat-sys-body-medium);
   }
-}
 
-// An address has no spaces to break at.
-.account-email {
-  overflow-wrap: anywhere;
+  .account-email {
+    // An address has no spaces to break at.
+    overflow-wrap: anywhere;
+    font-weight: 500;
+  }
 }
 
 .provider-badge {

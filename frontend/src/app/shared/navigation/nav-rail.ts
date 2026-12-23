@@ -37,7 +37,7 @@ import { ThemeMenuComponent } from './theme-menu';
       matTooltipPosition="after"
       (click)="controls.newChat()"
     >
-      <svg matButtonIcon [lucideIcon]="icons.plus" strokeWidth="2" aria-hidden="true"></svg>
+      <svg matButtonIcon [lucideIcon]="icons.plus" aria-hidden="true"></svg>
     </button>
 
     <nav appNavDestinations></nav>

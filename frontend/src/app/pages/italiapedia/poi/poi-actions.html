@@ -7,7 +7,7 @@
     aria-label="Apri in Maps (nuova finestra)"
     [href]="mapsUrl"
   >
-    <svg matButtonIcon [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+    <svg matButtonIcon [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
     Apri in Maps
   </a>
 }
@@ -20,7 +20,7 @@
     aria-label="Sito web (nuova finestra)"
     [href]="websiteUrl"
   >
-    <svg matButtonIcon [lucideIcon]="icons.externalLink" strokeWidth="2" aria-hidden="true"></svg>
+    <svg matButtonIcon [lucideIcon]="icons.externalLink" aria-hidden="true"></svg>
     Sito web
   </a>
 }
@@ -34,7 +34,6 @@
   <svg
     matButtonIcon
     [lucideIcon]="saved() ? icons.bookmarkCheck : icons.bookmark"
-    strokeWidth="2"
     aria-hidden="true"
   ></svg>
   {{ saved() ? 'Salvato' : 'Salva' }}

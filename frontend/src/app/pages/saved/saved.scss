@@ -119,9 +119,16 @@ svg {
   overflow: hidden;
 
   mat-card-actions {
+    @include mat.button-overrides(
+      (
+        tonal-label-text-size: var(--mat-sys-label-medium-size),
+      )
+    );
+
     gap: 8px;
     padding: 12px 16px;
     border-top: 1px solid var(--app-border-muted);
+    background: color-mix(in srgb, var(--mat-sys-surface-container-highest) 50%, transparent);
   }
 }
 
@@ -202,6 +209,7 @@ svg {
   gap: 6px;
   color: var(--app-text-subtle);
   font: var(--mat-sys-label-small);
+  font-weight: 400;
 
   svg {
     width: $meta-icon-size;

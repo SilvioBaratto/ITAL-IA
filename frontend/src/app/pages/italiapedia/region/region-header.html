@@ -24,12 +24,12 @@
   } @else {
     <ul class="numbers" role="list" aria-label="Statistiche della regione">
       <li>
-        <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
         {{ placeCount() }} luoghi
       </li>
       @if (categoryCount() > 0) {
         <li>
-          <svg [lucideIcon]="icons.layers" strokeWidth="2" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.layers" aria-hidden="true"></svg>
           {{ categoryCount() }} categorie
         </li>
       }
@@ -37,7 +37,7 @@
   }
 
   <button matButton="filled" type="button" (click)="chat.emit()">
-    <svg matButtonIcon [lucideIcon]="icons.messageCircle" strokeWidth="2" aria-hidden="true"></svg>
+    <svg matButtonIcon [lucideIcon]="icons.messageCircle" aria-hidden="true"></svg>
     Chatta su questa regione
   </button>
 </mat-card>

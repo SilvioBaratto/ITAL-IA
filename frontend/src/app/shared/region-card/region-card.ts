@@ -72,7 +72,7 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
         <div class="region-scrim"></div>
       }
       <div class="region-top">
-        <svg [lucideIcon]="icons.mapPin" strokeWidth="1" aria-hidden="true"></svg>
+        <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
         @if (!region().hasKB) {
           <span class="region-soon">In arrivo</span>
         }

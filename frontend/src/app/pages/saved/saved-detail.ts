@@ -49,12 +49,12 @@ export type SavedDetailResult = 'removed' | undefined;
           <app-saved-category-badge [category]="item.category" />
           <h2>{{ item.name }}</h2>
           <p class="saved-detail-region">
-            <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+            <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
             {{ regionName }}
           </p>
         </div>
         <button matIconButton type="button" aria-label="Chiudi dettaglio" (click)="close()">
-          <svg matButtonIcon [lucideIcon]="icons.x" strokeWidth="2" aria-hidden="true"></svg>
+          <svg matButtonIcon [lucideIcon]="icons.x" aria-hidden="true"></svg>
         </button>
       </div>
 
@@ -72,7 +72,7 @@ export type SavedDetailResult = 'removed' | undefined;
           <section class="saved-detail-block">
             <h3>Indirizzo</h3>
             <p class="saved-detail-address">
-              <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+              <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
               {{ item.address }}
             </p>
           </section>
@@ -88,7 +88,7 @@ export type SavedDetailResult = 'removed' | undefined;
               [href]="item.mapsUrl"
               [attr.aria-label]="'Apri ' + item.name + ' su Maps'"
             >
-              <svg matButtonIcon [lucideIcon]="icons.map" strokeWidth="2" aria-hidden="true"></svg>
+              <svg matButtonIcon [lucideIcon]="icons.map" aria-hidden="true"></svg>
               Maps
             </a>
           }
@@ -101,12 +101,7 @@ export type SavedDetailResult = 'removed' | undefined;
               [href]="item.website"
               [attr.aria-label]="'Sito web di ' + item.name"
             >
-              <svg
-                matButtonIcon
-                [lucideIcon]="icons.globe"
-                strokeWidth="2"
-                aria-hidden="true"
-              ></svg>
+              <svg matButtonIcon [lucideIcon]="icons.globe" aria-hidden="true"></svg>
               Sito web
             </a>
           }
@@ -117,12 +112,7 @@ export type SavedDetailResult = 'removed' | undefined;
             [attr.aria-label]="'Rimuovi ' + item.name + ' dai salvati'"
             (click)="close('removed')"
           >
-            <svg
-              matButtonIcon
-              [lucideIcon]="icons.bookmark"
-              strokeWidth="2"
-              aria-hidden="true"
-            ></svg>
+            <svg matButtonIcon [lucideIcon]="icons.bookmark" aria-hidden="true"></svg>
             Rimuovi
           </button>
         </div>

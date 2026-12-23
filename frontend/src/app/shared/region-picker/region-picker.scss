@@ -46,7 +46,9 @@ app-region-picker {
 
     h2 {
       margin: 0;
-      font: var(--mat-sys-title-large);
+      font: var(--mat-sys-title-medium);
+      font-family: var(--mat-sys-title-large-font);
+      font-weight: 700;
     }
   }
 
@@ -73,6 +75,13 @@ app-region-picker {
   }
 
   .mat-mdc-list-option {
+    @include mat.list-overrides(
+      (
+        list-item-label-text-size: var(--mat-sys-body-medium-size),
+        list-item-label-text-line-height: var(--mat-sys-body-medium-line-height),
+      )
+    );
+
     width: auto;
     margin-inline: 8px;
     border-radius: var(--mat-sys-corner-medium);

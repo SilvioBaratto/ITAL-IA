@@ -16,7 +16,7 @@ import { icons } from '../../../shared/icons';
       [attr.aria-label]="retryLabel()"
       (click)="retry.emit()"
     >
-      <svg matButtonIcon [lucideIcon]="icons.rotateCcw" strokeWidth="2" aria-hidden="true"></svg>
+      <svg matButtonIcon [lucideIcon]="icons.rotateCcw" aria-hidden="true"></svg>
       Riprova
     </button>
   `,

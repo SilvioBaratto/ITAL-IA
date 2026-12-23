@@ -161,6 +161,8 @@ export class SavedPageComponent {
         maxWidth: DETAIL_DIALOG_MAX_WIDTH,
         maxHeight: DETAIL_DIALOG_MAX_HEIGHT,
         panelClass: DETAIL_DIALOG_CLASS,
+        // Naming a backdrop class replaces Material's, so its dimming one is named again.
+        backdropClass: ['cdk-overlay-dark-backdrop', 'saved-detail-backdrop'],
       },
     );
     this.trackDetail(item, () => dialog.close(), dialog.afterClosed());

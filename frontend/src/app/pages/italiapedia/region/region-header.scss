@@ -29,14 +29,14 @@ mat-card {
 }
 
 h1 {
-  font: var(--mat-sys-headline-small);
+  font: var(--mat-sys-headline-medium);
   font-weight: 700;
   letter-spacing: $title-tracking;
   overflow-wrap: anywhere;
 
   @include bp.up(medium) {
-    font-size: var(--mat-sys-headline-medium-size);
-    line-height: var(--mat-sys-headline-medium-line-height);
+    font-size: var(--mat-sys-headline-large-size);
+    line-height: var(--mat-sys-headline-large-line-height);
   }
 }
 

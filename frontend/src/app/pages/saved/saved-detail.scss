@@ -12,6 +12,11 @@ $block-radius: 12px;
 
 // Unencapsulated: every selector here has to start from the detail, its dialog or its sheet.
 
+// Behind the centred dialog only: the sheet leaves the page it slides over sharp.
+.saved-detail-backdrop {
+  backdrop-filter: blur(8px);
+}
+
 // The raised surface of the cards it opens from, against which its own blocks are set.
 .saved-detail-dialog {
   @include mat.dialog-overrides(
@@ -142,6 +147,7 @@ app-saved-detail {
       margin: 0 0 8px;
       color: var(--app-text-subtle);
       font: var(--mat-sys-label-small);
+      font-weight: 600;
       letter-spacing: 0.05em;
       text-transform: uppercase;
     }

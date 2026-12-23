@@ -106,8 +106,9 @@ $type-scale: (
 /// Turns a type scale into system token overrides.
 ///
 /// @param {Map} $scale - type role to a pair of font size and line height
-/// @return {Map} the size, line height and `font` shorthand tokens of every role in the scale; the
-///   shorthand is its own token, so overriding the size alone would leave it unchanged
+/// @return {Map} the size, line height, tracking and `font` shorthand tokens of every role in the
+///   scale; the shorthand is its own token, so overriding the size alone would leave it unchanged.
+///   The tracking is always none: the design spaces its letters only where a component says so.
 @function type-overrides($scale) {
   $result: ();
 
@@ -119,6 +120,7 @@ $type-scale: (
       (
         '#{$role}-size': $size,
         '#{$role}-line-height': $line,
+        '#{$role}-tracking': 0,
         '#{$role}':
           #{'var(--mat-sys-#{$role}-weight) #{$size} / #{$line} var(--mat-sys-#{$role}-font)'},
       )
@@ -174,6 +176,7 @@ html {
   @include mat.dialog-overrides(
     (
       container-shape: 16px,
+      subhead-weight: 700,
     )
   );
   @include mat.chips-overrides(

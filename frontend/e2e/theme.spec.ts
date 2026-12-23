@@ -1,11 +1,42 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  accountMenuButton,
+  dialogContainer,
   emailField,
+  firstSavedPlace,
   FORGOT_PASSWORD_PATH,
+  HOME_REGION,
+  mainContent,
   mainLandmark,
+  mainNavigation,
+  navigationForm,
+  OTHER_REGION,
+  pageHeading,
+  PHONE_HEIGHT,
+  picker,
   RECOVER_REQUEST,
+  REGION_PATH,
+  regionButton,
+  regionOption,
+  spacedText,
 } from './support/app-elements';
 import { mockBackend } from './support/mock-backend';
+import { FAKE_USER, SAVED_ITEMS } from './support/mock-data';
+
+const PHONE = 390;
+const MEDIUM = 700;
+const DESKTOP = 1440;
+
+const confirmation = (page: Page) => page.getByRole('alertdialog');
+const cardActions = (page: Page) => page.locator('mat-card-actions').first();
+
+async function openDeleteConfirmation(page: Page): Promise<void> {
+  await page.goto('/profile');
+  // The shell moves focus to the page shortly after it loads, which would pull it out of a dialog.
+  await expect(mainContent(page)).toBeFocused();
+  await mainLandmark(page).getByRole('button', { name: 'Elimina' }).click();
+  await expect(confirmation(page)).toBeVisible();
+}
 
 // Reading a token back through a real property makes the browser resolve `light-dark()`.
 const resolveStyle = (page: Page, declared: string, property = 'color') =>
@@ -53,9 +84,8 @@ for (const [theme, primary, error] of [
 
   test(`a disabled button with its own colour fades that colour in ${theme}`, async ({ page }) => {
     await mockBackend(page, { theme });
-    await page.goto('/profile');
-    await mainLandmark(page).getByRole('button', { name: 'Elimina' }).click();
-    const confirm = page.getByRole('alertdialog').locator('.confirm-button');
+    await openDeleteConfirmation(page);
+    const confirm = confirmation(page).locator('.confirm-button');
     await expect(confirm).toHaveCSS('background-color', error);
 
     await confirm.evaluate((button) => button.setAttribute('disabled', ''));
@@ -78,3 +108,106 @@ for (const [theme, primary, surface, brand] of [
     expect(await resolveStyle(page, 'var(--mat-sys-body-large)', 'font')).toContain('17px');
   });
 }
+
+test.describe('the look carried over to Material', () => {
+  test.skip(({ isMobile }) => isMobile, 'Widths are set here: one project is enough');
+
+  async function openAt(page: Page, width: number, path: string): Promise<void> {
+    await mockBackend(page);
+    await page.setViewportSize({ width, height: PHONE_HEIGHT });
+    await page.goto(path);
+  }
+
+  for (const [width, size] of [
+    [PHONE, '32px'],
+    [DESKTOP, '36px'],
+  ] as const) {
+    test(`the title of a region is ${size} at ${width}px`, async ({ page }) => {
+      await openAt(page, width, REGION_PATH);
+
+      await expect(pageHeading(page, HOME_REGION)).toHaveCSS('font-size', size);
+    });
+  }
+
+  test('the title of the missing page is 36px', async ({ page }) => {
+    await openAt(page, PHONE, '/pagina-inesistente');
+
+    await expect(pageHeading(page, 'Pagina non trovata')).toHaveCSS('font-size', '36px');
+  });
+
+  test('a form sets its text without letter spacing', async ({ page }) => {
+    await mockBackend(page, { signedIn: false });
+    await page.goto(FORGOT_PASSWORD_PATH);
+    await expect(emailField(page)).toBeVisible();
+
+    expect(await spacedText(page)).toEqual([]);
+  });
+
+  test('the region sheet keeps its text sizes and spacing', async ({ page }) => {
+    await openAt(page, PHONE, '/');
+
+    await regionButton(page).click();
+
+    const title = picker(page).getByRole('heading');
+    await expect(title).toHaveCSS('font-size', '17px');
+    await expect(title).toHaveCSS('font-weight', '700');
+    const name = regionOption(page, OTHER_REGION).getByText(OTHER_REGION);
+    await expect(name).toHaveCSS('font-size', '15px');
+    expect(await spacedText(page)).toEqual([]);
+  });
+
+  test('the account page and its confirmation keep their weights', async ({ page }) => {
+    await mockBackend(page);
+
+    await openDeleteConfirmation(page);
+
+    await expect(confirmation(page).getByRole('heading')).toHaveCSS('font-weight', '700');
+    await expect(page.getByText(FAKE_USER.email!)).toHaveCSS('font-weight', '500');
+    expect(await spacedText(page)).toEqual([]);
+  });
+
+  for (const [width, avatar] of [
+    [PHONE, (page: Page) => accountMenuButton(page).locator('.top-bar-avatar')],
+    [MEDIUM, (page: Page) => navigationForm(page, 'nav-rail').locator('.rail-avatar')],
+  ] as const) {
+    test(`the initials sit in a 36px circle at ${width}px`, async ({ page }) => {
+      await openAt(page, width, '/');
+
+      await expect(avatar(page)).toHaveCSS('width', '36px');
+      await expect(avatar(page)).toHaveCSS('font-size', '13px');
+    });
+  }
+
+  test('a saved card keeps its tinted actions and small print', async ({ page }) => {
+    await openAt(page, DESKTOP, '/saved');
+    const tint = await resolveStyle(
+      page,
+      'color-mix(in srgb, var(--mat-sys-surface-container-highest) 50%, transparent)',
+      'background-color',
+    );
+
+    await expect(cardActions(page)).toHaveCSS('background-color', tint);
+    await expect(cardActions(page).locator('.saved-action.is-maps')).toHaveCSS('font-size', '13px');
+    await expect(page.getByText(SAVED_ITEMS[0].address!)).toHaveCSS('font-weight', '400');
+  });
+
+  test('icons are drawn as thin as before', async ({ page }) => {
+    await openAt(page, PHONE, '/saved');
+
+    for (const icon of [mainNavigation(page), cardActions(page)]) {
+      await expect(icon.locator('svg').first()).toHaveAttribute('stroke-width', '1.5');
+    }
+  });
+
+  test('the saved detail has semibold block titles over a blurred page', async ({ page }) => {
+    await openAt(page, DESKTOP, '/saved');
+    await expect(mainContent(page)).toBeFocused();
+
+    // The card's button lies over its name, so the click that lands there opens the detail.
+    await firstSavedPlace(page).click({ force: true });
+
+    const blockTitle = dialogContainer(page).getByRole('heading', { level: 3 }).first();
+    await expect(blockTitle).toHaveCSS('font-weight', '600');
+    await expect(page.locator('.cdk-overlay-backdrop')).toHaveCSS('backdrop-filter', 'blur(8px)');
+  });
+});

@@ -1,7 +1,7 @@
 @use '@angular/material' as mat;
 
 $rail-gap: 12px;
-$avatar-size: 32px;
+$avatar-size: 36px;
 $icon-size: 1.25rem;
 
 // A minimum, not a fixed height: a short window scrolls the rail instead of cutting it off.
@@ -50,7 +50,7 @@ nav {
   border-radius: var(--mat-sys-corner-full);
   background: var(--mat-sys-primary);
   color: var(--mat-sys-on-primary);
-  font: var(--mat-sys-label-small);
+  font: var(--mat-sys-label-medium);
   font-weight: 700;
 }
 

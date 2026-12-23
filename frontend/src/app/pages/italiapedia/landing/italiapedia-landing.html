@@ -6,7 +6,7 @@
     <mat-card appearance="outlined" class="hero" role="region" aria-labelledby="hero-title">
       <div class="hero-text">
         <p class="hero-eyebrow">
-          <svg [lucideIcon]="icons.mapPin" strokeWidth="1" aria-hidden="true"></svg>
+          <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
           In evidenza
         </p>
         <h2 id="hero-title">{{ region.name }}</h2>
@@ -22,12 +22,7 @@
         } @else if (statsError()) {
           <p role="alert">Impossibile caricare i numeri di questa regione</p>
           <button matButton="outlined" type="button" (click)="retryStats(region.id)">
-            <svg
-              matButtonIcon
-              [lucideIcon]="icons.rotateCcw"
-              strokeWidth="2"
-              aria-hidden="true"
-            ></svg>
+            <svg matButtonIcon [lucideIcon]="icons.rotateCcw" aria-hidden="true"></svg>
             Riprova
           </button>
         } @else {
