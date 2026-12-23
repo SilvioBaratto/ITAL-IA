@@ -9,7 +9,9 @@ import {
   emailField,
   firstSavedPlace,
   FORGOT_PASSWORD_PATH,
+  headings,
   HOME_REGION,
+  icons,
   mainContent,
   mainLandmark,
   mainNavigation,
@@ -232,7 +234,7 @@ test.describe('the look carried over to Material', () => {
 
     await regionButton(page).click();
 
-    const title = picker(page).getByRole('heading');
+    const title = headings(picker(page));
     await expect(title).toHaveCSS('font-size', '17px');
     await expect(title).toHaveCSS('font-weight', '700');
     const name = regionOption(page, OTHER_REGION).getByText(OTHER_REGION);
@@ -245,7 +247,7 @@ test.describe('the look carried over to Material', () => {
 
     await openDeleteConfirmation(page);
 
-    await expect(confirmation(page).getByRole('heading')).toHaveCSS('font-weight', '700');
+    await expect(headings(confirmation(page))).toHaveCSS('font-weight', '700');
     await expect(page.getByText(FAKE_USER.email!)).toHaveCSS('font-weight', '500');
     expect(await spacedText(page)).toEqual([]);
   });
@@ -279,7 +281,7 @@ test.describe('the look carried over to Material', () => {
     await openAt(page, PHONE, '/saved');
 
     for (const icon of [mainNavigation(page), cardActions(page)]) {
-      await expect(icon.locator('svg').first()).toHaveAttribute('stroke-width', '1.5');
+      await expect(icons(icon).first()).toHaveAttribute('stroke-width', '1.5');
     }
   });
 

@@ -12,6 +12,7 @@ import {
   documentRoot,
   emptyChat,
   HOME_REGION,
+  icons,
   log,
   mainContent,
   menu,
@@ -233,7 +234,7 @@ test('a chosen theme stays when the system changes, until it follows the system 
 test('the theme menu checks the current choice, also by keyboard', async ({ page, isMobile }) => {
   await openChat(page);
   await openThemeMenu(page, isMobile, 'Tema: come il sistema');
-  const checkMark = (name: string) => themeChoice(page, name).locator('svg');
+  const checkMark = (name: string) => icons(themeChoice(page, name));
 
   for (const [name, checked] of [
     ['Come il sistema', true],

@@ -79,6 +79,10 @@ export const answerStream = (answer: RichChatResponse) => ({
 /** Where a locator looks: the whole page, or a part of it. */
 type Scope = Page | Locator;
 
+/** The headings of `scope`, of any level. */
+export const headings = (scope: Scope) => scope.getByRole('heading');
+/** The icons drawn in `scope`. */
+export const icons = (scope: Scope) => scope.locator('svg');
 /** A first-level heading of `scope`, by the title it shows. */
 export const pageHeading = (scope: Scope, name: string) =>
   scope.getByRole('heading', { level: 1, name });
