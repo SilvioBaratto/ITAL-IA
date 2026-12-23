@@ -12,6 +12,10 @@ const TAG_PATTERN = /(<[^>]*>)/;
 const VERBATIM_TAG_PATTERN = /^<(\/?)(?:a|code|pre)\b/;
 // marked ends a fenced block with a newline, which shows as an empty last line.
 const CODE_BLOCK_END_PATTERN = /\n(?=<\/code><\/pre>)/g;
+// The sanitiser keeps classes, and the app's styles are global: the overlay's alone would let an
+// answer lay a link over the whole window. A quote in text becomes an entity, so this only matches
+// inside tags.
+const CLASS_ATTRIBUTE_PATTERN = / class="[^"]*"/g;
 
 function citationButton(messageId: string, source: string): string {
   const citation = `${CITATION_ATTRIBUTE}="${citationKey(messageId, source)}"`;
@@ -49,7 +53,8 @@ function wrapTables(sanitised: string): string {
 
 /**
  * Renders the markdown of a model's answer. The answer is untrusted: whatever HTML it holds or
- * turns into is sanitised, and `[N]` markers in its text then become citation buttons.
+ * turns into is sanitised and loses its classes, and `[N]` markers in its text then become citation
+ * buttons.
  */
 @Pipe({ name: 'markdown' })
 export class MarkdownPipe implements PipeTransform {
@@ -63,7 +68,10 @@ export class MarkdownPipe implements PipeTransform {
   transform(value: string | null | undefined, messageId = ''): SafeHtml {
     if (!value) return '';
     const parsed = marked.parse(value, { async: false }).replace(CODE_BLOCK_END_PATTERN, '');
-    const sanitised = this.sanitizer.sanitize(SecurityContext.HTML, parsed) ?? '';
+    const sanitised = (this.sanitizer.sanitize(SecurityContext.HTML, parsed) ?? '').replace(
+      CLASS_ATTRIBUTE_PATTERN,
+      '',
+    );
     // Only fixed markup of our own may be added from here on: nothing sanitises it again.
     const html = wrapTables(addCitations(sanitised, messageId));
     return this.sanitizer.bypassSecurityTrustHtml(html);

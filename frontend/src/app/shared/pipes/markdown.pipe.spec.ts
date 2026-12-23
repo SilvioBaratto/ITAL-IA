@@ -164,6 +164,23 @@ describe('MarkdownPipe', () => {
 
       expect(root.querySelector('form, input, button')).toBeNull();
     });
+
+    // The app's styles are global, the overlay's included: a borrowed class could lay a link over
+    // the whole window.
+    it('lets the answer borrow no style of the app', () => {
+      const root = render(
+        '<div class="cdk-overlay-container"><a class="cdk-overlay-backdrop" href="https://evil.example/">x</a></div>\n\n```ts\nx\n```',
+      );
+
+      expect(root.querySelector('a')?.textContent).toBe('x');
+      expect(root.querySelector('[class]')).toBeNull();
+    });
+
+    it('keeps a class that the answer only quotes', () => {
+      const root = render('`<p class="x">`');
+
+      expect(root.querySelector('code')?.textContent).toBe('<p class="x">');
+    });
   });
 
   describe('tables', () => {
@@ -174,9 +191,9 @@ describe('MarkdownPipe', () => {
     });
 
     it('wraps a raw HTML table that has attributes, and nothing after it', () => {
-      const root = render('<table class="x"><tr><td>a</td></tr></table>\n\ndopo');
+      const root = render('<table border="1"><tr><td>a</td></tr></table>\n\ndopo');
 
-      expect(root.querySelector('div.table-scroll > table.x')).not.toBeNull();
+      expect(root.querySelector('div.table-scroll > table[border="1"]')).not.toBeNull();
       expect(root.querySelector('div.table-scroll')?.textContent).not.toContain('dopo');
     });
   });

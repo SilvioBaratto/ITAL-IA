@@ -65,6 +65,9 @@ const EXPLORE_PROMPTS = '**/assets/explore/*.json';
 const FALLBACK_ERROR = 'Qualcosa è andato storto. Riprova';
 const QUESTION_LIMIT = 2000;
 const LIMIT_HINT = `Massimo ${QUESTION_LIMIT} caratteri`;
+const OVERLAY_LINK_ANSWER =
+  '<div class="cdk-overlay-container">' +
+  '<a class="cdk-overlay-backdrop" href="https://evil.example/">x</a></div>';
 
 const [SOURCE] = CHAT_ANSWER.sources;
 const [PLACE] = CHAT_ANSWER.map_links;
@@ -188,6 +191,19 @@ test('no link, picture or table cell of an answer can run code', async ({ page }
   expect(await injected(page)).toBeUndefined();
   await expect(log(page).locator('img[src="x"]')).toHaveCount(0);
   await expect(answerLinkNamed(page, hostileLink.text)).toHaveCount(0);
+});
+
+test('an answer cannot lay a link over the app', async ({ page }) => {
+  await openChat(page, DESKTOP_WIDTH);
+  await answerWith(page, { ...CHAT_ANSWER, text: OVERLAY_LINK_ANSWER });
+  await askAQuestion(page);
+  // The first overlay to open is what brings in the styles that such a link would borrow.
+  await saveButton(page, PLACE.place_name).click();
+  await expect(noticeMessage(page)).toBeVisible();
+
+  const linkOnTop = await page.evaluate(() => !!document.elementFromPoint(1, 1)?.closest('a'));
+
+  expect(linkOnTop).toBe(false);
 });
 
 test('a failed answer is reported in Italian and can be asked again', async ({ page }) => {
