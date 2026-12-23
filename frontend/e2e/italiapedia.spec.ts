@@ -1281,6 +1281,15 @@ test('a place that cannot be loaded says so and can be asked again', async ({ pa
   await expect(placeFailures(page)).toHaveCount(0);
 });
 
+// Angular decodes the address, so `%2F` reaches the page as a slash.
+test('an address that points past the places asks for nothing and says so', async ({ page }) => {
+  const { requests } = await open(page, { path: `${REGION_PATH}/..%2Fsaved-items` });
+
+  await expect(placeFailures(page)).toHaveText([PLACE_FAILURE]);
+  const asked = requests.map((request) => request.path);
+  expect(asked.filter((path) => path.startsWith('poi/') || path.endsWith('/related'))).toEqual([]);
+});
+
 test('similar places that cannot be loaded say so and can be asked again', async ({ page }) => {
   const similar = outage(page, SIMILAR_URL);
   await openPlace(page, { intercept: similar.start });

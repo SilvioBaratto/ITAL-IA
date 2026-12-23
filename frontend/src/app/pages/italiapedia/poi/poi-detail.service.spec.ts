@@ -82,6 +82,18 @@ describe('PoiDetailService', () => {
     expect(reportedErrors).toHaveLength(1);
   });
 
+  it.each(['../saved-items', 'poi-1?order=curated', '..', '.'])(
+    'asks for nothing and flags both as failed for the id "%s"',
+    (poiId) => {
+      service.loadPlace(poiId);
+      service.loadSimilar(poiId);
+
+      expect(httpMock.match(() => true)).toEqual([]);
+      expect([service.placeFailed(), service.similarFailed()]).toEqual([true, true]);
+      expect(reportedErrors).toHaveLength(2);
+    },
+  );
+
   it('forgets a failure when asked again', () => {
     service.loadPlace('poi-1');
     service.loadSimilar('poi-1');
