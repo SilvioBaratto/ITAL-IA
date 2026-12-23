@@ -35,6 +35,8 @@ function makeMockSupabase(opts: MockSupabaseSetup = {}) {
         authStateCallback = cb;
         return { data: { subscription: { unsubscribe: vi.fn() } } };
       }),
+    signInWithPassword: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    signUp: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
     signOut: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
     refreshSession: vi
       .fn()
@@ -119,6 +121,49 @@ describe('AuthService', () => {
     await service.waitUntilInitialized();
     triggerAuthChange('PASSWORD_RECOVERY', makeSession());
     expect(service.isPasswordRecovery()).toBe(true);
+  });
+
+  // ── email and password ────────────────────────────────────────────────────
+
+  it('login sends the email and password and reports success in Italian', async () => {
+    const { service, authSpy } = setup();
+    const result = await service.login('a@b.com', 'pass');
+    expect(authSpy.signInWithPassword).toHaveBeenCalledWith({
+      email: 'a@b.com',
+      password: 'pass',
+    });
+    expect(result).toEqual({ success: true, message: 'Accesso effettuato' });
+  });
+
+  it('login reports a refusal without its English wording', async () => {
+    const { service, authSpy } = setup();
+    authSpy.signInWithPassword.mockReturnValue(
+      Promise.resolve({ error: { message: 'Invalid login credentials' } }),
+    );
+    const result = await service.login('a@b.com', 'wrong');
+    expect(result).toEqual({ success: false, message: 'Qualcosa è andato storto. Riprova' });
+  });
+
+  it('signup sends the email and password and asks to confirm the account', async () => {
+    const { service, authSpy } = setup();
+    const result = await service.signup('a@b.com', 'pass');
+    expect(authSpy.signUp).toHaveBeenCalledWith({ email: 'a@b.com', password: 'pass' });
+    expect(result).toEqual({
+      success: true,
+      message: 'Controlla la posta per confermare il tuo account',
+    });
+  });
+
+  it('signup reports a Supabase error in Italian', async () => {
+    const { service, authSpy } = setup();
+    authSpy.signUp.mockReturnValue(
+      Promise.resolve({ error: { message: 'Password should be at least 6 characters.' } }),
+    );
+    const result = await service.signup('a@b.com', '123');
+    expect(result).toEqual({
+      success: false,
+      message: 'La password deve avere almeno 6 caratteri',
+    });
   });
 
   it('loginWithGoogle rejects with the error Supabase returns', async () => {

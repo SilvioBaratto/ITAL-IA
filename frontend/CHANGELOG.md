@@ -44,4 +44,4 @@ The move to Angular Material 3.
 ### Removed
 
 - Tailwind CSS.
-- Code that nothing used, including email and password sign-in and sign-up, which no screen offered.
+- Code that nothing used.
