@@ -1,174 +1,48 @@
 import { Directive, ElementRef, inject, NgZone, OnInit, OnDestroy } from '@angular/core';
 
+/** The share of its speed a gliding row keeps from one frame to the next. */
+const SPEED_KEPT_PER_FRAME = 0.95;
+const MIN_GLIDE_PX_PER_FRAME = 0.5;
+const FRAME_MS_AT_60_FPS = 16;
+// A hand rarely holds a mouse quite still while clicking.
+const DRAG_THRESHOLD_PX = 3;
+// Only the last movements tell how fast the row was going when it was let go.
+const RELEASE_SAMPLE_COUNT = 3;
+const MIN_SAMPLES_FOR_SPEED = 2;
+const PRIMARY_BUTTON = 0;
+
+interface PointerSample {
+  pageX: number;
+  timestamp: number;
+}
+
 /**
- * Enables desktop-friendly horizontal scrolling on overflow-x containers:
- *  - Vertical mouse wheel → native browser smooth scroll (respects snap points)
- *  - Click-and-drag with momentum/inertia after release
+ * Lets a mouse scroll a container that overflows along the x axis: the vertical wheel moves it
+ * sideways, and it can be dragged, gliding on after release. The click that ends a drag does not
+ * reach what is under the pointer.
  *
- * Only activates when `pointer: fine` (mouse/trackpad). Touch devices
- * already handle horizontal swiping natively.
+ * Touch screens are left alone, as they swipe such a container natively. While the content fits, the
+ * wheel and clicks behave as usual.
  *
- * Usage: `<div appHorizontalScroll>` on an element that scrolls along the x axis.
+ * Usage: `<div appHorizontalScroll>`.
  */
 @Directive({ selector: '[appHorizontalScroll]' })
 export class HorizontalScrollDirective implements OnInit, OnDestroy {
-  private readonly el = inject(ElementRef<HTMLElement>);
+  private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly zone = inject(NgZone);
 
-  /** Friction coefficient for momentum decay. Range 0–1; higher = longer glide. */
-  private readonly FRICTION = 0.95;
-
-  /** Minimum velocity (px/frame) below which momentum animation stops. */
-  private readonly VELOCITY_CUTOFF = 0.5;
-
-  /** Minimum drag distance (px) to classify interaction as drag, not click. */
-  private readonly DRAG_THRESHOLD = 3;
-
-  /** Number of recent pointer samples used to compute release velocity. */
-  private readonly VELOCITY_SAMPLE_COUNT = 3;
-
-  /* ── Drag state ── */
   private dragging = false;
-  private startX = 0;
-  private scrollStart = 0;
+  private dragStartPageX = 0;
+  private dragStartScrollLeft = 0;
   private hasMoved = false;
-
-  /* ── Velocity tracking ── */
-  private velocitySamples: Array<{ pageX: number; timestamp: number }> = [];
-  private momentumRafId: number | null = null;
-
-  /* ── Snap preservation ── */
+  private samples: PointerSample[] = [];
+  private momentumFrameId: number | null = null;
   private savedSnapType = '';
-
-  /* ── Wheel: delegate to native browser smooth scroll ── */
-  private onWheel = (e: WheelEvent): void => {
-    const host = this.el.nativeElement;
-    if (host.scrollWidth <= host.clientWidth) return;
-    if (e.deltaY === 0) return;
-
-    e.preventDefault();
-    host.scrollBy({ left: e.deltaY, behavior: 'smooth' });
-  };
-
-  /* ── Drag: mousedown begins grab interaction ── */
-  private onMouseDown = (e: MouseEvent): void => {
-    if (e.button !== 0) return;
-    const host = this.el.nativeElement;
-    if (host.scrollWidth <= host.clientWidth) return;
-
-    this.cancelMomentum();
-
-    this.dragging = true;
-    this.hasMoved = false;
-    this.startX = e.pageX;
-    this.scrollStart = host.scrollLeft;
-    this.velocitySamples = [{ pageX: e.pageX, timestamp: e.timeStamp }];
-
-    // Disable snap during drag so it does not fight manual scrollLeft writes.
-    this.savedSnapType = host.style.scrollSnapType;
-    host.style.scrollSnapType = 'none';
-
-    host.style.cursor = 'grabbing';
-    host.style.userSelect = 'none';
-  };
-
-  private onMouseMove = (e: MouseEvent): void => {
-    if (!this.dragging) return;
-
-    const dx = e.pageX - this.startX;
-    if (Math.abs(dx) > this.DRAG_THRESHOLD) this.hasMoved = true;
-
-    const host = this.el.nativeElement;
-    host.scrollLeft = this.scrollStart - dx;
-
-    // Keep only the most recent N samples for velocity calculation.
-    this.velocitySamples.push({ pageX: e.pageX, timestamp: e.timeStamp });
-    if (this.velocitySamples.length > this.VELOCITY_SAMPLE_COUNT) {
-      this.velocitySamples.shift();
-    }
-  };
-
-  private onMouseUp = (): void => {
-    if (!this.dragging) return;
-    this.dragging = false;
-
-    const host = this.el.nativeElement;
-    host.style.cursor = 'grab';
-    host.style.userSelect = '';
-
-    const velocity = this.computeReleaseVelocity();
-    if (Math.abs(velocity) > this.VELOCITY_CUTOFF) {
-      this.runMomentum(host, velocity);
-    } else {
-      this.restoreSnap(host);
-    }
-  };
-
-  private onClick = (e: MouseEvent): void => {
-    // A click made with the keyboard has no click count, and cannot be the end of a drag.
-    if (this.hasMoved && e.detail > 0) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
-
-  /* ── Velocity helpers ── */
-
-  /**
-   * Derive release velocity (px/ms) from the recorded pointer samples,
-   * then scale to px/frame (assuming 16ms ≈ 60fps).
-   */
-  private computeReleaseVelocity(): number {
-    if (this.velocitySamples.length < 2) return 0;
-
-    const first = this.velocitySamples[0];
-    const last = this.velocitySamples[this.velocitySamples.length - 1];
-    const dt = last.timestamp - first.timestamp;
-    if (dt === 0) return 0;
-
-    const pxPerMs = (first.pageX - last.pageX) / dt;
-    return pxPerMs * 16; // convert to px/frame at 60fps
-  }
-
-  /**
-   * Animate post-release momentum with exponential decay.
-   * Restores scroll-snap only after the animation settles.
-   */
-  private runMomentum(host: HTMLElement, initialVelocity: number): void {
-    let velocity = initialVelocity;
-
-    const step = (): void => {
-      velocity *= this.FRICTION;
-      host.scrollLeft += velocity;
-
-      if (Math.abs(velocity) > this.VELOCITY_CUTOFF) {
-        this.momentumRafId = requestAnimationFrame(step);
-      } else {
-        this.momentumRafId = null;
-        this.restoreSnap(host);
-      }
-    };
-
-    this.momentumRafId = requestAnimationFrame(step);
-  }
-
-  private cancelMomentum(): void {
-    if (this.momentumRafId !== null) {
-      cancelAnimationFrame(this.momentumRafId);
-      this.momentumRafId = null;
-    }
-  }
-
-  private restoreSnap(host: HTMLElement): void {
-    host.style.scrollSnapType = this.savedSnapType;
-  }
-
-  /* ── Lifecycle ── */
 
   ngOnInit(): void {
     if (!window.matchMedia('(pointer: fine)').matches) return;
 
-    const host = this.el.nativeElement;
+    const host = this.elementRef.nativeElement;
 
     this.zone.runOutsideAngular(() => {
       host.addEventListener('wheel', this.onWheel, { passive: false });
@@ -184,11 +58,122 @@ export class HorizontalScrollDirective implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.cancelMomentum();
 
-    const host = this.el.nativeElement;
+    const host = this.elementRef.nativeElement;
     host.removeEventListener('wheel', this.onWheel);
     host.removeEventListener('mousedown', this.onMouseDown);
     document.removeEventListener('mousemove', this.onMouseMove);
     document.removeEventListener('mouseup', this.onMouseUp);
-    host.removeEventListener('click', this.onClick, { capture: true } as EventListenerOptions);
+    host.removeEventListener('click', this.onClick, { capture: true });
+  }
+
+  private onWheel = (event: WheelEvent): void => {
+    const host = this.elementRef.nativeElement;
+    if (host.scrollWidth <= host.clientWidth) return;
+    if (event.deltaY === 0) return;
+
+    event.preventDefault();
+    host.scrollBy({ left: event.deltaY, behavior: 'smooth' });
+  };
+
+  private onMouseDown = (event: MouseEvent): void => {
+    if (event.button !== PRIMARY_BUTTON) return;
+    // Forgotten even if the content now fits, or the last drag would swallow this click.
+    this.hasMoved = false;
+    const host = this.elementRef.nativeElement;
+    if (host.scrollWidth <= host.clientWidth) return;
+
+    this.cancelMomentum();
+
+    this.dragging = true;
+    this.dragStartPageX = event.pageX;
+    this.dragStartScrollLeft = host.scrollLeft;
+    this.samples = [{ pageX: event.pageX, timestamp: event.timeStamp }];
+
+    // Disable snap during drag so it does not fight manual scrollLeft writes.
+    this.savedSnapType = host.style.scrollSnapType;
+    host.style.scrollSnapType = 'none';
+
+    host.style.cursor = 'grabbing';
+    host.style.userSelect = 'none';
+  };
+
+  private onMouseMove = (event: MouseEvent): void => {
+    if (!this.dragging) return;
+
+    const draggedPx = event.pageX - this.dragStartPageX;
+    if (Math.abs(draggedPx) > DRAG_THRESHOLD_PX) this.hasMoved = true;
+
+    const host = this.elementRef.nativeElement;
+    host.scrollLeft = this.dragStartScrollLeft - draggedPx;
+
+    this.samples.push({ pageX: event.pageX, timestamp: event.timeStamp });
+    if (this.samples.length > RELEASE_SAMPLE_COUNT) this.samples.shift();
+  };
+
+  private onMouseUp = (): void => {
+    if (!this.dragging) return;
+    this.dragging = false;
+
+    const host = this.elementRef.nativeElement;
+    host.style.cursor = 'grab';
+    host.style.userSelect = '';
+
+    const speed = this.releaseSpeed();
+    if (Math.abs(speed) > MIN_GLIDE_PX_PER_FRAME) {
+      this.glide(host, speed);
+    } else {
+      this.restoreSnap(host);
+    }
+  };
+
+  private onClick = (event: MouseEvent): void => {
+    // A click made with the keyboard has no click count, and cannot be the end of a drag.
+    if (this.hasMoved && event.detail > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
+  /** In pixels of scrolling per frame. */
+  private releaseSpeed(): number {
+    if (this.samples.length < MIN_SAMPLES_FOR_SPEED) return 0;
+
+    const oldest = this.samples[0];
+    const newest = this.samples[this.samples.length - 1];
+    const elapsedMs = newest.timestamp - oldest.timestamp;
+    if (elapsedMs === 0) return 0;
+
+    // Reversed, because the content scrolls against the movement of the pointer.
+    return ((oldest.pageX - newest.pageX) / elapsedMs) * FRAME_MS_AT_60_FPS;
+  }
+
+  private glide(host: HTMLElement, releaseSpeed: number): void {
+    let speed = releaseSpeed;
+
+    const glideOneFrame = (): void => {
+      speed *= SPEED_KEPT_PER_FRAME;
+      host.scrollLeft += speed;
+
+      if (Math.abs(speed) > MIN_GLIDE_PX_PER_FRAME) {
+        this.momentumFrameId = requestAnimationFrame(glideOneFrame);
+      } else {
+        this.momentumFrameId = null;
+        // Not sooner: snapping would pull at the row while it is still gliding.
+        this.restoreSnap(host);
+      }
+    };
+
+    this.momentumFrameId = requestAnimationFrame(glideOneFrame);
+  }
+
+  private cancelMomentum(): void {
+    if (this.momentumFrameId !== null) {
+      cancelAnimationFrame(this.momentumFrameId);
+      this.momentumFrameId = null;
+    }
+  }
+
+  private restoreSnap(host: HTMLElement): void {
+    host.style.scrollSnapType = this.savedSnapType;
   }
 }

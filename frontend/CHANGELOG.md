@@ -35,6 +35,8 @@ The move to Angular Material 3.
 - A long answer no longer makes every later question fail; a question holds at most 2000 characters.
 - Sideways rows no longer draw a scrollbar or grow under the pointer, and the saved-place filters
   can be scrolled with the mouse wheel or by dragging.
+- A sideways row that no longer overflows, for example after the window is widened, takes clicks
+  again if it had been dragged before.
 
 ### Removed
 
