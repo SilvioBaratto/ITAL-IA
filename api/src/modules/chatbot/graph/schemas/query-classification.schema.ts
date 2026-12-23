@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PoiCategory } from '@generated/prisma';
+import { PoiCategory } from '../../../../../generated/prisma/client';
 
 /**
  * Structured output contract for the query-classification LLM call

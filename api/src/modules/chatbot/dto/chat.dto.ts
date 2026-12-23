@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
-import { SavedItemCategory } from '@generated/prisma';
+import { SavedItemCategory } from '../../../../generated/prisma/client';
 
 // User geolocation
 export const UserLocationSchema = z.object({
