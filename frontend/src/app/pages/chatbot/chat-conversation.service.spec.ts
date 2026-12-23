@@ -22,7 +22,6 @@ const PROMPTS: ExploreCategory[] = [
   {
     id: 'wine',
     label: 'Vini',
-    icon: 'wine',
     prompts: ['uno', 'due', 'tre', 'quattro'].map((fullPrompt) => ({
       text: fullPrompt,
       fullPrompt,

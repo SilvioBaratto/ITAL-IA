@@ -40,9 +40,8 @@ import { NavigationControlsService } from './navigation-controls.service';
       </button>
     </header>
 
-    <!-- The menu opens in an overlay, outside the host that declares the language. -->
     <mat-menu #accountMenu="matMenu" xPosition="before">
-      <a mat-menu-item class="account-menu-item" routerLink="/profile" lang="it">
+      <a mat-menu-item class="account-menu-item" routerLink="/profile">
         <svg matMenuItemIcon [lucideIcon]="icons.user" aria-hidden="true"></svg>
         <span>Profilo</span>
       </a>
@@ -52,7 +51,6 @@ import { NavigationControlsService } from './navigation-controls.service';
           mat-menu-item
           type="button"
           class="account-menu-item"
-          lang="it"
           [class.is-located]="location.hasPosition"
           [disabled]="location.loading"
           (click)="controls.locate()"
@@ -71,7 +69,6 @@ import { NavigationControlsService } from './navigation-controls.service';
         mat-menu-item
         type="button"
         class="account-menu-item"
-        lang="it"
         (click)="controls.toggleTheme()"
       >
         <svg
@@ -86,7 +83,6 @@ import { NavigationControlsService } from './navigation-controls.service';
         mat-menu-item
         type="button"
         class="account-menu-item"
-        lang="it"
         (click)="controls.signOut()"
       >
         <svg matMenuItemIcon [lucideIcon]="icons.logOut" aria-hidden="true"></svg>
@@ -95,8 +91,6 @@ import { NavigationControlsService } from './navigation-controls.service';
     </mat-menu>
   `,
   styleUrl: './top-bar.scss',
-  // The document is declared English, and the navigation is Italian.
-  host: { lang: 'it' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TopBarComponent {

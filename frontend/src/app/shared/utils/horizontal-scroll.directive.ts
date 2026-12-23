@@ -8,7 +8,7 @@ import { Directive, ElementRef, inject, NgZone, OnInit, OnDestroy } from '@angul
  * Only activates when `pointer: fine` (mouse/trackpad). Touch devices
  * already handle horizontal swiping natively.
  *
- * Usage: <div appHorizontalScroll class="overflow-x-auto ...">
+ * Usage: `<div appHorizontalScroll>` on an element that scrolls along the x axis.
  */
 @Directive({ selector: '[appHorizontalScroll]' })
 export class HorizontalScrollDirective implements OnInit, OnDestroy {

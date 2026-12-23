@@ -1,16 +1,10 @@
 @use 'sass:list';
 @use 'sass:map';
-@use 'sass:meta';
 @use '@angular/material' as mat;
 @use './styles/theme-colors' as palettes;
 @use './styles/breakpoints' as bp;
-
-// Cascade layers rank by first appearance, so the order has to be declared before any rule is
-// emitted. That is why the partials below are loaded with `load-css` instead of `@use`.
-@layer theme, base, components, utilities;
-
-@include meta.load-css('styles/app-tokens');
-@include meta.load-css('styles/base');
+@use './styles/app-tokens';
+@use './styles/base';
 
 $brand: light-dark(#b04e31, #d4735a);
 $on-brand: light-dark(#ffffff, #1a1614);

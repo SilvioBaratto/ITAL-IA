@@ -3,33 +3,34 @@ import { PoiCategory } from '../../models/poi.model';
 /** The theme colour a category's badge is tinted with. */
 export type CategoryTone = 'primary' | 'tertiary' | 'success' | 'gold' | 'info' | 'warning';
 
+/** How one category of place is shown in a badge. */
 export interface CategoryBadgeConfig {
+  /** The category's name as the user reads it. */
   label: string;
   tone: CategoryTone;
-  icon: string;
 }
 
 const CATEGORY_BADGE_CONFIG: Record<PoiCategory, CategoryBadgeConfig> = {
-  RESTAURANT:      { label: 'Ristorante',      tone: 'primary',    icon: 'LucideUtensils' },
-  BAR:             { label: 'Bar',             tone: 'primary',    icon: 'LucideCoffee' },
-  MUSEUM:          { label: 'Museo',           tone: 'tertiary',   icon: 'LucideLandmark' },
-  CHURCH:          { label: 'Chiesa',          tone: 'tertiary',   icon: 'LucideChurch' },
-  LANDMARK:        { label: 'Monumento',       tone: 'tertiary',   icon: 'LucideMapPin' },
-  PARK:            { label: 'Parco',           tone: 'success',    icon: 'LucideTreePine' },
-  NEIGHBORHOOD:    { label: 'Quartiere',       tone: 'success',    icon: 'LucideMap' },
-  VENUE:           { label: 'Locale',          tone: 'success',    icon: 'LucideBuilding2' },
-  ROOFTOP:         { label: 'Rooftop',         tone: 'gold',       icon: 'LucideSunrise' },
-  EVENT_VENUE:     { label: 'Sala eventi',     tone: 'gold',       icon: 'LucideCalendar' },
-  WINERY:          { label: 'Cantina',         tone: 'info',       icon: 'LucideWine' },
-  MARKET:          { label: 'Mercato',         tone: 'warning',    icon: 'LucideShoppingBag' },
-  EXPERIENCE_SITE: { label: 'Esperienza',      tone: 'warning',    icon: 'LucideStar' },
-  SAGRA:           { label: 'Sagra',           tone: 'gold',       icon: 'LucidePartyPopper' },
-  BEACH:           { label: 'Spiaggia',        tone: 'info',       icon: 'LucideWaves' },
-  AGRITURISMO:     { label: 'Agriturismo',     tone: 'success',    icon: 'LucideWheat' },
-  FESTIVAL:        { label: 'Festa',           tone: 'gold',       icon: 'LucideSparkles' },
-  DANCE:           { label: 'Discoteca',       tone: 'tertiary',   icon: 'LucideMusic' },
-  STREET_FOOD:     { label: 'Street Food',     tone: 'warning',    icon: 'LucideFlame' },
-  PUB:             { label: 'Pub',             tone: 'tertiary',   icon: 'LucideBeer' },
+  RESTAURANT:      { label: 'Ristorante',      tone: 'primary' },
+  BAR:             { label: 'Bar',             tone: 'primary' },
+  MUSEUM:          { label: 'Museo',           tone: 'tertiary' },
+  CHURCH:          { label: 'Chiesa',          tone: 'tertiary' },
+  LANDMARK:        { label: 'Monumento',       tone: 'tertiary' },
+  PARK:            { label: 'Parco',           tone: 'success' },
+  NEIGHBORHOOD:    { label: 'Quartiere',       tone: 'success' },
+  VENUE:           { label: 'Locale',          tone: 'success' },
+  ROOFTOP:         { label: 'Rooftop',         tone: 'gold' },
+  EVENT_VENUE:     { label: 'Sala eventi',     tone: 'gold' },
+  WINERY:          { label: 'Cantina',         tone: 'info' },
+  MARKET:          { label: 'Mercato',         tone: 'warning' },
+  EXPERIENCE_SITE: { label: 'Esperienza',      tone: 'warning' },
+  SAGRA:           { label: 'Sagra',           tone: 'gold' },
+  BEACH:           { label: 'Spiaggia',        tone: 'info' },
+  AGRITURISMO:     { label: 'Agriturismo',     tone: 'success' },
+  FESTIVAL:        { label: 'Festa',           tone: 'gold' },
+  DANCE:           { label: 'Discoteca',       tone: 'tertiary' },
+  STREET_FOOD:     { label: 'Street Food',     tone: 'warning' },
+  PUB:             { label: 'Pub',             tone: 'tertiary' },
 };
 
 /** How a category is named and tinted wherever its places are labelled. */

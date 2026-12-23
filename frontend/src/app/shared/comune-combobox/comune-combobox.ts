@@ -61,7 +61,6 @@ export class ComuneComboboxComponent {
   readonly comuni = input.required<Comune[]>();
   /** The comune the filter is on, shown in the field. */
   readonly selected = input<Comune | null>(null);
-  readonly placeholder = input('Cerca comune…');
   /** A comune of another region that the user is in, offered as a way to that region. */
   readonly crossRegionHint = input<Comune | null>(null);
 

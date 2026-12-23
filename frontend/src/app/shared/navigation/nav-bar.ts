@@ -16,8 +16,7 @@ import { NavDestinationsComponent } from './nav-destinations';
       background: var(--mat-sys-surface-container);
     }
   `,
-  // The document is declared English, and the navigation is Italian.
-  host: { 'data-testid': 'nav-bar', lang: 'it' },
+  host: { 'data-testid': 'nav-bar' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NavBarComponent {}

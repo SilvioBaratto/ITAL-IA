@@ -38,8 +38,6 @@ const DELETE_FAILURE_MESSAGE = "Impossibile eliminare l'account";
   imports: [LucideDynamicIcon, MatButton, MatCard, MatProgressSpinner],
   templateUrl: './profile.html',
   styleUrl: './profile.scss',
-  // The document is declared English, and the page is Italian.
-  host: { lang: 'it' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfilePageComponent {

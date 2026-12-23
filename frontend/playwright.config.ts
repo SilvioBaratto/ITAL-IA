@@ -12,7 +12,6 @@ export default defineConfig({
   workers: process.env['CI'] ? 1 : undefined,
   reporter: 'html',
   timeout: 60_000,
-  globalSetup: './e2e/global-setup.ts',
   webServer: { command: `npm start -- --port ${port}`, url: appUrl, reuseExistingServer: true },
   use: {
     baseURL: appUrl,

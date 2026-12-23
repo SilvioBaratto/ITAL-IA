@@ -69,8 +69,7 @@ export interface RegionGroupEntry {
   templateUrl: './italiapedia-landing.html',
   styleUrl: './italiapedia-landing.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // The document is declared English, and the page is Italian.
-  host: { lang: 'it', class: 'scroll-pane' },
+  host: { class: 'scroll-pane' },
   imports: [
     RouterLink,
     MatButton,

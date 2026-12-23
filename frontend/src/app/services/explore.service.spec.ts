@@ -18,13 +18,13 @@ const TOSCANA: Region = { id: 'toscana', name: 'Toscana', group: 'centro', hasKB
 const MOCK_DATA: ExploreData = {
   regionId: 'friuli-venezia-giulia',
   categories: [
-    { id: 'food', label: 'Cibo', icon: '🍕', prompts: [{ text: 'Pizza', fullPrompt: 'Tell me about pizza' }] },
+    { id: 'food', label: 'Cibo', prompts: [{ text: 'Pizza', fullPrompt: 'Tell me about pizza' }] },
   ],
 };
 
 const DEFAULT_DATA: ExploreData = {
   regionId: '_default',
-  categories: [{ id: 'default', label: 'Default', icon: '🌍', prompts: [] }],
+  categories: [{ id: 'default', label: 'Default', prompts: [] }],
 };
 
 describe('ExploreService', () => {

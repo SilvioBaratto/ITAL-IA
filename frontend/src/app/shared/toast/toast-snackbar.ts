@@ -57,8 +57,6 @@ export interface ToastData {
       outline-color: var(--mat-sys-inverse-primary);
     }
   `,
-  // The document is declared English, and the notices are Italian.
-  host: { lang: 'it' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ToastSnackbarComponent {

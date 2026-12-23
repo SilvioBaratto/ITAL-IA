@@ -6,7 +6,6 @@ export interface ExplorePrompt {
 export interface ExploreCategory {
   id: string;
   label: string;
-  icon: string;
   prompts: ExplorePrompt[];
 }
 

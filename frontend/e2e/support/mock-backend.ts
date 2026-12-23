@@ -1,7 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { PoiCategory, PoiStatItem } from '../../src/app/models/poi.model';
 import type { SaveItemRequest, SavedItem } from '../../src/app/models/saved-item.model';
-import { SUPABASE_STORAGE_KEY } from '../helpers/auth';
 import {
   CHAT_ANSWER,
   COMUNI,
@@ -37,6 +36,9 @@ interface ApiCall {
 }
 
 type ApiRoute = [method: string, path: RegExp, reply: (call: ApiCall) => Reply];
+
+/** The localStorage key under which supabase-js keeps the session of this project. */
+export const SUPABASE_STORAGE_KEY = 'sb-ijvklvrpaogxmslmullb-auth-token';
 
 const SESSION_SECONDS = 3600;
 /** The most places one request gets, whatever it asks for, so that paging shows with few of them. */

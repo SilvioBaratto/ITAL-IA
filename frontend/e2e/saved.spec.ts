@@ -254,7 +254,10 @@ test.describe('Saved places', () => {
       await expect(mapsLinkIn(detail(page), OSTERIA)).toHaveText('Maps');
       await expect(websiteLink(page, OSTERIA)).toHaveAttribute('href', OSTERIA.website!);
       await expect(websiteLink(page, OSTERIA)).toHaveAttribute('target', '_blank');
-      await expect(detail(page).locator('[lang="it"]').first()).toBeVisible();
+      const declaredLanguage = await detail(page)
+        .getByText(OSTERIA.description)
+        .evaluate((element) => element.closest('[lang]')?.getAttribute('lang'));
+      expect(declaredLanguage).toBe('it');
     });
   }
 

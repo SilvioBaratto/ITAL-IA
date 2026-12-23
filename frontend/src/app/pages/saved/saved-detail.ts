@@ -132,8 +132,6 @@ export type SavedDetailResult = 'removed' | undefined;
   styleUrl: './saved-detail.scss',
   // The sheet's surface belongs to the overlay, which scoped styles cannot reach.
   encapsulation: ViewEncapsulation.None,
-  // The document is declared English, and the detail opens outside the page that says otherwise.
-  host: { lang: 'it' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SavedDetailComponent {

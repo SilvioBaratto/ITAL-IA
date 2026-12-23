@@ -37,8 +37,7 @@ const PLACEHOLDERS = [
   templateUrl: './italiapedia-poi.html',
   styleUrl: './italiapedia-poi.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // The document is declared English, and the page is Italian.
-  host: { lang: 'it', class: 'scroll-pane' },
+  host: { class: 'scroll-pane' },
   providers: [PoiBookmarkService, PoiDetailService],
   imports: [
     BreadcrumbComponent,

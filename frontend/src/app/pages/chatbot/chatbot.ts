@@ -34,8 +34,7 @@ import { ChatErrorComponent } from './chat-error';
   templateUrl: './chatbot.html',
   styleUrl: './chatbot.scss',
   providers: [ChatConversationService],
-  // The document is declared English, and the chat is Italian.
-  host: { lang: 'it', class: 'animate-fade-in-up' },
+  host: { class: 'animate-fade-in-up' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatbotComponent {

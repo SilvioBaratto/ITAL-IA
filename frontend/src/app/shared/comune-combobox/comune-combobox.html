@@ -10,7 +10,7 @@
     type="text"
     [formControl]="search"
     [matAutocomplete]="list"
-    [placeholder]="placeholder()"
+    placeholder="Cerca comune…"
     (focus)="pointedAt = false"
     (blur)="restoreSelection()"
     (keydown.escape)="discardTyping()"
@@ -29,7 +29,6 @@
     </button>
   }
 
-  <!-- `lang` on each option: the document is declared English, and the list is an overlay. -->
   <mat-autocomplete
     #list="matAutocomplete"
     autoActiveFirstOption
@@ -39,7 +38,7 @@
     (optionSelected)="pick($event)"
   >
     @for (comune of results(); track comune.id) {
-      <mat-option [value]="comune" lang="it" (pointerdown)="pointedAt = true">
+      <mat-option [value]="comune" (pointerdown)="pointedAt = true">
         <span class="option-line">
           <span class="option-name">{{ comune.name }}</span>
           <span class="option-province">{{ comune.province }}</span>
@@ -48,10 +47,10 @@
     }
     <!-- An empty list would close the panel, which looks like the search having failed. -->
     @if (results().length === 0 && query().trim()) {
-      <mat-option disabled lang="it">Nessun comune trovato</mat-option>
+      <mat-option disabled>Nessun comune trovato</mat-option>
     }
     @if (crossRegionHint(); as hint) {
-      <mat-option [value]="hint" lang="it" (pointerdown)="pointedAt = true">
+      <mat-option [value]="hint" (pointerdown)="pointedAt = true">
         <span class="option-hint">
           <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
           <span>

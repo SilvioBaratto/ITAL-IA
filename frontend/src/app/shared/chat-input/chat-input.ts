@@ -56,8 +56,6 @@ import { icons } from '../icons';
     </div>
   `,
   styleUrl: './chat-input.scss',
-  // The document is declared English, and the composer is Italian.
-  host: { lang: 'it' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatInputComponent {

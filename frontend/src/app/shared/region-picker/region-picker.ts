@@ -137,8 +137,6 @@ const GROUPS: readonly { key: RegionGroup; label: string }[] = [
   styleUrl: './region-picker.scss',
   // The sheet's surface belongs to the overlay, which scoped styles cannot reach.
   encapsulation: ViewEncapsulation.None,
-  // The document is declared English, and the picker is Italian.
-  host: { lang: 'it' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RegionPickerComponent {

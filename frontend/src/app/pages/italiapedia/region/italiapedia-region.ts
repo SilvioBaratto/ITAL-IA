@@ -55,8 +55,7 @@ const filterNamed = (name: string | null): CategoryFilter =>
   templateUrl: './italiapedia-region.html',
   styleUrl: './italiapedia-region.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // The document is declared English, and the page is Italian.
-  host: { lang: 'it', class: 'scroll-pane' },
+  host: { class: 'scroll-pane' },
   // So that overlays opened from the page, such as the comune list, follow its scroll.
   hostDirectives: [CdkScrollable],
   providers: [RegionComuneFilter],

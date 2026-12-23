@@ -58,8 +58,6 @@ export const CONFIRM_DIALOG_CONFIG = {
       --mat-button-filled-label-text-color: var(--mat-sys-on-error);
     }
   `,
-  // The document is declared English, and the dialog opens outside the page that says otherwise.
-  host: { lang: 'it' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConfirmDialogComponent {

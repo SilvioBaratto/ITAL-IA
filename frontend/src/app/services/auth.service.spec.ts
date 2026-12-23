@@ -33,8 +33,6 @@ function makeMockSupabase(opts: MockSupabaseSetup = {}) {
         authStateCallback = cb;
         return { data: { subscription: { unsubscribe: vi.fn() } } };
       }),
-    signInWithPassword: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
-    signUp: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
     signOut: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
     refreshSession: vi
       .fn()
@@ -123,50 +121,11 @@ describe('AuthService', () => {
     expect(service.isPasswordRecovery()).toBe(true);
   });
 
-  // ── login ─────────────────────────────────────────────────────────────────
-
-  it('login reports success in Italian', async () => {
-    const { service, authSpy } = setup();
-    authSpy.signInWithPassword.mockReturnValue(Promise.resolve({ error: null }));
-    const result = await service.login('a@b.com', 'pass');
-    expect(result).toEqual({ success: true, message: 'Accesso eseguito' });
-  });
-
-  it('login reports a Supabase error in Italian', async () => {
-    const { service, authSpy } = setup();
-    authSpy.signInWithPassword.mockReturnValue(
-      Promise.resolve({ error: { message: 'Invalid login credentials' } }),
-    );
-    const result = await service.login('a@b.com', 'wrong');
-    expect(result).toEqual({ success: false, message: 'Email o password non corretti' });
-  });
-
   it('loginWithGoogle rejects with the error Supabase returns', async () => {
     const { service, authSpy } = setup();
     const error = { message: 'Provider is not enabled' };
     authSpy.signInWithOAuth.mockReturnValue(Promise.resolve({ error }));
     await expect(service.loginWithGoogle()).rejects.toBe(error);
-  });
-
-  // ── signup ────────────────────────────────────────────────────────────────
-
-  it('signup reports success in Italian', async () => {
-    const { service, authSpy } = setup();
-    authSpy.signUp.mockReturnValue(Promise.resolve({ error: null }));
-    const result = await service.signup('a@b.com', 'pass');
-    expect(result).toEqual({
-      success: true,
-      message: 'Controlla la posta per confermare il tuo account',
-    });
-  });
-
-  it('signup reports a Supabase error in Italian', async () => {
-    const { service, authSpy } = setup();
-    authSpy.signUp.mockReturnValue(
-      Promise.resolve({ error: { message: 'User already registered' } }),
-    );
-    const result = await service.signup('a@b.com', 'pass');
-    expect(result).toEqual({ success: false, message: 'Qualcosa è andato storto. Riprova' });
   });
 
   it('forgotPassword reports the sent link in Italian', async () => {

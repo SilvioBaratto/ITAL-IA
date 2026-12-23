@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to this web app are documented here. Format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses
+[SemVer](https://semver.org/).
+
+## [1.0.0] - 2026-12-23
+
+The move to Angular Material 3.
+
+### Added
+
+- Italian throughout: the page declares `lang="it"`, with an Italian title and web app manifest.
+- Navigation that follows the window: a top and bottom bar on phones, a rail from 600px and a
+  sidebar from 840px.
+- `npm run format` (Prettier).
+
+### Changed
+
+- Every screen is rebuilt on Angular Material 3, with the ITAL-IA colours and typefaces in light and
+  dark.
+- Angular 22 and Node.js 24.
+- The theme control flips between light and dark, and follows the system again once the two agree.
+- One region picker, a bottom sheet on phones and a dialog on wider windows.
+- Citations in chat answers are buttons, so they work from the keyboard.
+- Unit tests run on Vitest instead of Karma. The browser tests need no account or backend.
+
+### Fixed
+
+- Chat answers are sanitised before they are shown.
+- Thin scrollbars show on scrolling pages with a mouse, as the design intends.
+- A chat answer whose stream ends early is finished, and server error text never reaches the page.
+- A place address can no longer make the app call another API endpoint.
+- Account deletion cannot be asked for twice.
+
+### Removed
+
+- Tailwind CSS.

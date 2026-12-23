@@ -62,9 +62,8 @@ const DETAIL_SHEET_CLASS = 'saved-detail-sheet';
   ],
   templateUrl: './saved.html',
   styleUrl: './saved.scss',
-  // The document is declared English, and the page is Italian. The shell clips what overflows it, so
-  // the page has to scroll itself.
-  host: { lang: 'it', class: 'scroll-pane' },
+  // The shell clips what overflows it, so the page has to scroll itself.
+  host: { class: 'scroll-pane' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SavedPageComponent {

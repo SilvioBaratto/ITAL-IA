@@ -99,8 +99,7 @@ import { NavigationControlsService } from './navigation-controls.service';
     </div>
   `,
   styleUrl: './nav-rail.scss',
-  // The document is declared English, and the navigation is Italian.
-  host: { 'data-testid': 'nav-rail', lang: 'it' },
+  host: { 'data-testid': 'nav-rail' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NavRailComponent {

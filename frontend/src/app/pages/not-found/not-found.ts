@@ -9,7 +9,7 @@ import { icons } from '../../shared/icons';
   selector: 'app-not-found',
   imports: [MatButton, RouterLink, LucideDynamicIcon],
   template: `
-    <main class="not-found animate-fade-in-up" lang="it">
+    <main class="not-found animate-fade-in-up">
       <p class="not-found-code" aria-hidden="true">404</p>
       <h1>Pagina non trovata</h1>
       <p class="not-found-text">La pagina che stai cercando non esiste o è stata spostata</p>

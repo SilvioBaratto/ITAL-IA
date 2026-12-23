@@ -146,7 +146,7 @@ describe('ItaliapediaService', () => {
 
       expect(request.request.params.toString()).toBe(`regionId=${FRIULI_ID}&limit=1000`);
       request.flush({ data: [{ id: UDINE_ID, latitude: '46.07', longitude: 13.23 }], total: 1 });
-      expect(service.comuniForRegion(FRIULI_ID)).toMatchObject([
+      expect(service.comuniStore().get(FRIULI_ID)).toMatchObject([
         { id: UDINE_ID, latitude: 46.07, longitude: 13.23 },
       ]);
     });

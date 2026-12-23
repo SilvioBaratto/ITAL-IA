@@ -65,30 +65,6 @@ export class AuthService {
   }
 
   /**
-   * Signs in with email and password.
-   *
-   * @param email - the account's address
-   * @param password - the account's password
-   * @returns whether it succeeded, with an Italian message that can be shown to the user
-   */
-  async login(email: string, password: string): Promise<AuthResult> {
-    const { error } = await this.supabase.auth.signInWithPassword({ email, password });
-    return toAuthResult(error, 'Accesso eseguito');
-  }
-
-  /**
-   * Creates an account, which the user then confirms by email.
-   *
-   * @param email - the new account's address
-   * @param password - the new account's password
-   * @returns whether it succeeded, with an Italian message that can be shown to the user
-   */
-  async signup(email: string, password: string): Promise<AuthResult> {
-    const { error } = await this.supabase.auth.signUp({ email, password });
-    return toAuthResult(error, 'Controlla la posta per confermare il tuo account');
-  }
-
-  /**
    * Emails a link that opens the update-password screen.
    *
    * @param email - the address of the account to recover

@@ -146,14 +146,10 @@ export class ItaliapediaService {
   /** The regions whose latest request for comuni failed. */
   readonly comuniFailures = this.comuniFailuresSignal.asReadonly();
 
-  /// All comuni currently loaded for the given region. Returns an empty
-  /// array until `fetchComuni(regionId)` has resolved.
-  comuniForRegion(regionId: string): Comune[] {
-    return this.comuniByRegionSignal().get(regionId) ?? [];
-  }
-
-  /// Reactive accessor: use this inside `computed()` so the UI updates
-  /// when the comune list for a region is loaded asynchronously.
+  /**
+   * The comuni loaded so far, by region. A region is missing until `fetchComuni` has succeeded for
+   * it.
+   */
   readonly comuniStore = this.comuniByRegionSignal.asReadonly();
 
   /**

@@ -28,8 +28,7 @@
               }
             ],
             "styles": [
-              "src/theme.scss",
-              "src/styles.css"
+              "src/theme.scss"
             ],
             "stylePreprocessorOptions": {
               "includePaths": [

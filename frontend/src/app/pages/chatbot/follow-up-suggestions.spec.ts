@@ -4,7 +4,6 @@ import { followUpSuggestions } from './follow-up-suggestions';
 const category = (id: string, ...fullPrompts: string[]): ExploreCategory => ({
   id,
   label: id,
-  icon: id,
   prompts: fullPrompts.map((fullPrompt) => ({ text: fullPrompt, fullPrompt })),
 });
 
