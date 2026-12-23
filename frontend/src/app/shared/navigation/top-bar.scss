@@ -20,7 +20,8 @@ header {
 
   display: flex;
   align-items: center;
-  gap: 4px;
+  // Keeps the 48px tap targets of the two 40px buttons at the end from overlapping.
+  gap: 8px;
   height: $bar-height;
   padding: 0 8px 0 16px;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
@@ -41,7 +42,7 @@ header {
   gap: 4px;
   min-width: 0;
   height: $target-size;
-  margin-inline: 4px auto;
+  margin-inline: 0 auto;
   padding: 0 8px;
   border: 0;
   border-radius: var(--mat-sys-corner-small);

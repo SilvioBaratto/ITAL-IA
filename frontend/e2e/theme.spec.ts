@@ -14,6 +14,7 @@ import {
   mainLandmark,
   mainNavigation,
   navigationForm,
+  newChatButton,
   OTHER_REGION,
   pageHeading,
   PHONE_HEIGHT,
@@ -214,6 +215,16 @@ test.describe('the look carried over to Material', () => {
         await expect(composer(page)).toBeFocused({ timeout: 1000 });
       }).toPass({ timeout: 5000 });
     }
+  });
+
+  test('the buttons at the end of the top bar each have 48px of their own', async ({ page }) => {
+    await openAt(page, PHONE, '/');
+
+    const newChat = (await newChatButton(page).boundingBox())!;
+    const account = (await accountMenuButton(page).boundingBox())!;
+
+    // A 40px button answers 4px beyond each of its edges.
+    expect(account.x - (newChat.x + newChat.width)).toBeGreaterThanOrEqual(8);
   });
 
   test('the region sheet keeps its text sizes and spacing', async ({ page }) => {
