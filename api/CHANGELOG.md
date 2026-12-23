@@ -69,6 +69,9 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
 
 ### Fixed
 
+- The deployed API failed to start, and answered every request with 500, because
+  two modules imported values through the `@generated/prisma` alias. Lint now
+  rejects such imports.
 - `saved-items` region/`:id` input validation now matches the database
   column length and rejects a malformed UUID with 400 instead of 500.
 - Region-name normalization now matches both the ASCII apostrophe and the

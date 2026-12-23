@@ -60,4 +60,25 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Vercel compiles these files itself and leaves path aliases as they are, so a value imported
+    // through one stops the deployed API from starting while the build and the tests still pass.
+    // Type imports are erased, and the specs and scripts resolve the aliases when they run.
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/*', '@generated/*'],
+              allowTypeImports: true,
+              message: 'Import values by relative path: the deployed API cannot resolve aliases.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );
