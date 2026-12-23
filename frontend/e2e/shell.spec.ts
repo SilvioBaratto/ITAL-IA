@@ -3,6 +3,7 @@ import {
   accountMenuButton,
   answerSource,
   askAQuestion,
+  askInChatButton,
   bottomSheet,
   composer,
   DARK_CLASS,
@@ -10,6 +11,7 @@ import {
   documentRoot,
   emptyChat,
   firstSavedPlace,
+  inertContent,
   LOGIN_PATH,
   mainContent,
   mainNavigation,
@@ -30,6 +32,7 @@ import {
   SMALL_PHONE,
   themeChoice,
   themeControl,
+  undoOrCancelButton,
 } from './support/app-elements';
 import { mockBackend } from './support/mock-backend';
 import { POIS, SAVED_ITEMS } from './support/mock-data';
@@ -151,7 +154,7 @@ test('opening a place in chat fills the composer without sending', async ({ page
   const [{ id, name }] = POIS;
   await openAt(page, PHONE, `${REGION_PATH}/${id}`);
 
-  await page.getByRole('button', { name: /Apri in chat/ }).click();
+  await askInChatButton(page).click();
 
   await expect(composer(page)).toHaveValue(new RegExp(name));
   await expect(emptyChat(page)).toBeVisible();
@@ -180,7 +183,7 @@ test('a notice on a phone clears the bottom navigation on other pages', async ({
   await expect.poll(restsAbove(notice(page), navigationForm(page, 'nav-bar'))).toBe(true);
   // The notice itself must still take clicks, and the navigation under its overlay too.
   await navigationLink(page, 'Italiapedia').click();
-  await page.getByRole('button', { name: 'Annulla' }).click();
+  await undoOrCancelButton(page).click();
   await expect(notice(page)).toHaveCount(0);
 });
 
@@ -218,7 +221,7 @@ for (const { change, from, to, container } of [
     await page.keyboard.press('Escape');
 
     await expect(container(page)).toHaveCount(0);
-    await expect(page.locator('[inert]')).toHaveCount(0);
+    await expect(inertContent(page)).toHaveCount(0);
     await expect(documentRoot(page)).not.toHaveClass(/cdk-global-scrollblock/);
     await navigationLink(page, 'Salvati').click();
     await expect(page).toHaveURL('/saved');

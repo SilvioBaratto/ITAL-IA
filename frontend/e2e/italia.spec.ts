@@ -1,7 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   accountMenuButton,
+  answerLink,
+  answerMapLink,
+  answerPicture,
   answerSource,
+  answerTable,
   askAQuestion,
   bottomSheet,
   chooseRegion,
@@ -42,9 +46,6 @@ import { CHAT_ANSWER } from './support/mock-data';
 const THEME_KEY = 'italia-theme';
 
 const [PLACE] = CHAT_ANSWER.map_links;
-const [LINK] = CHAT_ANSWER.links;
-const [PICTURE] = CHAT_ANSWER.images;
-const [TABLE] = CHAT_ANSWER.tables;
 
 async function openChat(page: Page): Promise<void> {
   await mockBackend(page);
@@ -101,10 +102,10 @@ test('a suggested question brings a rich answer that never widens the page', asy
 
   await expect(answerSource(page)).toBeVisible();
   await expect(log(page).getByText('Fonti')).toBeVisible();
-  await expect(log(page).getByRole('img', { name: PICTURE.alt })).toBeVisible();
-  await expect(log(page).getByRole('link', { name: LINK.text })).toBeVisible();
-  await expect(log(page).getByRole('link', { name: new RegExp(PLACE.place_name) })).toBeVisible();
-  await expect(log(page).getByRole('table', { name: TABLE.title })).toBeVisible();
+  await expect(answerPicture(page)).toBeVisible();
+  await expect(answerLink(page)).toBeVisible();
+  await expect(answerMapLink(page)).toBeVisible();
+  await expect(answerTable(page)).toBeVisible();
   await expect(composer(page)).toBeVisible();
   const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(pageWidth).toBeLessThanOrEqual(page.viewportSize()!.width);

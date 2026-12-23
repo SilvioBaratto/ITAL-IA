@@ -3,14 +3,18 @@ import type { RichChatResponse } from '../src/app/models/chat.model';
 import type { SavedItem, SavedItemCategory } from '../src/app/models/saved-item.model';
 import {
   answerStream,
+  breadcrumb,
+  categoryFilters,
   CHAT_STREAM_REQUEST,
   composer,
   log,
   mainContent,
+  optionNamed,
   PHONE_HEIGHT,
   REGION_PATH,
   SAVED_REQUEST,
   SMALL_PHONE,
+  tableNamed,
 } from './support/app-elements';
 import { CORS, mockBackend } from './support/mock-backend';
 import { CHAT_ANSWER, POIS, SAVED_ITEMS } from './support/mock-data';
@@ -57,9 +61,7 @@ const SPREAD_ITEMS: SavedItem[] = [
 // A headless browser hides scrollbars unless told otherwise, so none could be seen under test.
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
-const rowsMatching = (page: Page, selector: string) => page.locator(selector);
-const savedFilters = (page: Page) => rowsMatching(page, SAVED_FILTER_ROWS);
-const categoryFilters = (page: Page) => page.getByRole('listbox', { name: 'Filtra per categoria' });
+const savedFilters = (page: Page) => page.locator(SAVED_FILTER_ROWS);
 
 /** The room an element takes, what of it goes to scrollbars, and whether its content fits. */
 const measureScroller = (element: Locator) =>
@@ -114,7 +116,7 @@ test.describe('with a mouse', () => {
       page,
     }) => {
       await openNarrow(page, path);
-      const scrollingRows = rowsMatching(page, rows);
+      const scrollingRows = page.locator(rows);
       await expect(scrollingRows).toHaveCount(count);
 
       for (const row of await scrollingRows.all()) {
@@ -173,7 +175,7 @@ test.describe('with a mouse', () => {
 
   test('a row that stops overflowing after a drag still takes clicks', async ({ page }) => {
     await openNarrow(page, '/saved');
-    const museums = categoryFilters(page).getByRole('option', { name: 'Museo' });
+    const museums = optionNamed(categoryFilters(page), 'Museo');
     const filtersBox = (await categoryFilters(page).boundingBox())!;
     const middleY = filtersBox.y + filtersBox.height / 2;
     await page.mouse.move(filtersBox.x + DRAG_DISTANCE, middleY);
@@ -190,10 +192,10 @@ test.describe('with a mouse', () => {
   for (const path of [REGION_PATH, PLACE_PATH, '/saved']) {
     test(`the path at the top of ${path} draws no bar while it fits`, async ({ page }) => {
       await openNarrow(page, path);
-      const breadcrumb = page.getByRole('navigation', { name: 'Percorso' });
+      const trail = breadcrumb(page);
 
-      await expect(breadcrumb).toHaveCSS('scrollbar-width', 'thin');
-      expect(await measureScroller(breadcrumb)).toMatchObject({
+      await expect(trail).toHaveCSS('scrollbar-width', 'thin');
+      expect(await measureScroller(trail)).toMatchObject({
         bar: 0,
         sideBar: 0,
         hiddenBelow: 0,
@@ -207,7 +209,7 @@ test.describe('with a mouse', () => {
       ...CHAT_ANSWER,
       tables: [{ title: 'Larga', headers: columnTitles, rows: [columnTitles] }],
     });
-    await expect(page.getByRole('table', { name: 'Larga' })).toBeVisible();
+    await expect(tableNamed(page, 'Larga')).toBeVisible();
 
     const scroller = page.locator('.table-scroll');
     await expect(scroller).toHaveCSS('scrollbar-width', 'thin');
@@ -230,7 +232,7 @@ test.describe('on a touch screen', () => {
   for (const { name, path, rows, count } of ROW_PAGES) {
     test(`the rows of ${name} scroll without a bar`, async ({ page }) => {
       await openNarrow(page, path);
-      const scrollingRows = rowsMatching(page, rows);
+      const scrollingRows = page.locator(rows);
       await expect(scrollingRows).toHaveCount(count);
 
       for (const row of await scrollingRows.all()) {

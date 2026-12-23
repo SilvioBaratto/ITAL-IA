@@ -1,6 +1,23 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  accountEmail,
+  anyLog,
+  buttons,
+  detailsButton,
+  emailField,
+  firstPasswordInput,
+  firstSavedPlace,
+  headingNamed,
+  headings,
+  openDialog,
+  OTHER_REGION,
+  QUESTION,
+  REGION_PATH,
+  regionName,
+  shownTextArea,
+} from './support/app-elements';
 import { mockBackend } from './support/mock-backend';
-import { CHAT_ANSWER, FAKE_USER, POIS, SAVED_ITEMS } from './support/mock-data';
+import { CHAT_ANSWER, POIS, SAVED_ITEMS } from './support/mock-data';
 
 const SHOTS_SET = process.env['SHOTS_SET'];
 const WIDTHS = [390, 700, 1024, 1440];
@@ -9,7 +26,6 @@ const MAX_HEIGHT = 6000;
 // A sheet sized in dvh grows with the viewport, so one pass does not absorb all it hides.
 const MAX_GROWTH_PASSES = 8;
 const THEMES = ['light', 'dark'] as const;
-const REGION_PATH = '/italiapedia/friuli-venezia-giulia';
 
 interface Screen {
   name: string;
@@ -22,10 +38,6 @@ interface Screen {
 const showing = (locate: (page: Page) => Locator) => async (page: Page) => {
   await expect(locate(page)).toBeVisible();
 };
-
-// By element rather than by name, so that the spec also runs on the app it was first taken from,
-// which hid a second composer.
-const composer = (page: Page) => page.locator('textarea:visible');
 
 // Waits for what a screenshot would otherwise catch half-loaded or still moving.
 async function settle(page: Page): Promise<void> {
@@ -73,21 +85,21 @@ async function growViewportToContent(page: Page, width: number): Promise<void> {
 }
 
 // The first button in the log is a suggested prompt, so seeing it means they have loaded.
-const suggestedPrompts = showing((page) => page.getByRole('log').getByRole('button').first());
+const suggestedPrompts = showing((page) => buttons(anyLog(page)).first());
 
 async function askAQuestion(page: Page): Promise<void> {
   // An answer that arrives before the prompts do gets no follow-up suggestions.
   await suggestedPrompts(page);
-  await composer(page).fill('Quali vini bianchi mi consigli?');
-  await composer(page).press('Enter');
-  await expect(page.getByRole('log').getByText(CHAT_ANSWER.sources[0].title)).toBeVisible();
+  await shownTextArea(page).fill(QUESTION);
+  await shownTextArea(page).press('Enter');
+  await expect(anyLog(page).getByText(CHAT_ANSWER.sources[0].title)).toBeVisible();
 }
 
 // The one step that depends on how a saved place is presented.
 async function openSavedDetail(page: Page): Promise<void> {
   const [{ name, description }] = SAVED_ITEMS;
-  await page.getByRole('button', { name: `Vedi dettagli di ${name}` }).click();
-  await expect(page.getByRole('dialog').filter({ hasText: description })).toBeVisible();
+  await detailsButton(page, name).click();
+  await expect(openDialog(page).filter({ hasText: description })).toBeVisible();
   // A pointer left over the detail would photograph one of its buttons as hovered.
   await page.mouse.move(0, 0);
 }
@@ -97,27 +109,27 @@ const SCREENS: Screen[] = [
     name: 'login',
     path: '/login',
     signedIn: false,
-    reach: showing((page) => page.getByRole('heading').first()),
+    reach: showing((page) => headings(page).first()),
   },
   {
     name: 'forgot-password',
     path: '/auth/forgot-password',
     signedIn: false,
-    reach: showing((page) => page.locator('input[type="email"]')),
+    reach: showing(emailField),
   },
   {
     name: 'update-password',
     path: '/auth/update-password',
-    reach: showing((page) => page.locator('input[type="password"]').first()),
+    reach: showing(firstPasswordInput),
   },
   { name: 'chat-empty', path: '/', reach: suggestedPrompts },
   { name: 'chat-answer', path: '/', reach: askAQuestion },
-  { name: 'saved', path: '/saved', reach: showing((page) => page.getByText(SAVED_ITEMS[0].name)) },
+  { name: 'saved', path: '/saved', reach: showing(firstSavedPlace) },
   { name: 'saved-detail', path: '/saved', reach: openSavedDetail },
   {
     name: 'italiapedia',
     path: '/italiapedia',
-    reach: showing((page) => page.getByText('Toscana').filter({ visible: true }).first()),
+    reach: showing((page) => regionName(page, OTHER_REGION).filter({ visible: true }).first()),
   },
   {
     name: 'italiapedia-region',
@@ -127,17 +139,17 @@ const SCREENS: Screen[] = [
   {
     name: 'italiapedia-poi',
     path: `${REGION_PATH}/${POIS[0].id}`,
-    reach: showing((page) => page.getByRole('heading', { name: POIS[0].name })),
+    reach: showing((page) => headingNamed(page, POIS[0].name)),
   },
   {
     name: 'profile',
     path: '/profile',
-    reach: showing((page) => page.getByText(FAKE_USER.email).first()),
+    reach: showing((page) => accountEmail(page).first()),
   },
   {
     name: 'not-found',
     path: '/pagina-inesistente',
-    reach: showing((page) => page.getByRole('heading').first()),
+    reach: showing((page) => headings(page).first()),
   },
 ];
 
@@ -158,7 +170,7 @@ test('signed-in shell renders with the fake backend', async ({ page }) => {
   await mockBackend(page);
   await page.goto('/');
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('log')).toBeVisible();
+  await expect(anyLog(page)).toBeVisible();
 });
 
 test.describe('reference screenshots', () => {

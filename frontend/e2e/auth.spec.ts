@@ -26,6 +26,7 @@ import {
   RENEWED_TOKEN,
   renewedSession,
   SAVED_REQUEST,
+  sendLinkButton,
   SESSION_SECONDS,
   signOutButton,
   storedSession,
@@ -46,8 +47,6 @@ const PROTECTED_PAGES = [
   { path: '/saved', heading: 'Salvati' },
   { path: '/profile', heading: 'Profilo' },
 ];
-
-const sendLinkButton = (page: Page) => page.getByRole('button', { name: 'Invia il link' });
 
 /** Stands in for Google, which sends the browser back to the app already signed in. */
 async function answerGoogleSignIn(page: Page, baseURL: string): Promise<void> {
@@ -108,7 +107,8 @@ test.describe('Forgot password flow', () => {
     await expect(page.getByText('Indirizzo email non valido')).toBeVisible();
     await emailField(page).fill(EMAIL_ADDRESS);
     await sendLinkButton(page).click();
-    await expect(page.getByRole('button', { name: 'Invio in corso…' })).toBeDisabled();
+    await expect(sendLinkButton(page)).toHaveAccessibleName('Invio in corso…');
+    await expect(sendLinkButton(page)).toBeDisabled();
     releaseAnswer();
 
     await expect(

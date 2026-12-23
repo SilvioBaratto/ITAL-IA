@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { environment } from '../../src/environments/environment';
 import {
   bottomSheet,
+  buttons,
   CHAT_STREAM_REQUEST,
   chatAnswer,
   chooseRegion,
@@ -29,9 +30,11 @@ import {
   saveButton,
   savedHeading,
   sendButton,
+  streamingCursor,
   suggestedPrompt,
   themeChoice,
   themeControl,
+  typingDots,
   userMessage,
 } from '../support/app-elements';
 import {
@@ -57,7 +60,7 @@ async function answerTo(page: Page, send: () => Promise<void>): Promise<void> {
   const stream = page.waitForResponse(CHAT_STREAM_REQUEST);
   await send();
   await (await stream).finished();
-  await expect(log(page).locator('.typing, .cursor')).toHaveCount(0);
+  await expect(typingDots(page).or(streamingCursor(page))).toHaveCount(0);
   await expect(errorAlert(log(page))).toHaveCount(0);
   await expect(chatAnswer(page).last()).not.toBeEmpty();
 }
@@ -174,7 +177,7 @@ test.describe('chat', () => {
   test('a follow-up suggestion asks the next question', async ({ page }) => {
     await signIn(page);
     await ask(page, 'Parlami di Trieste');
-    const followUp = followUpQuestions(page).getByRole('button').first();
+    const followUp = buttons(followUpQuestions(page)).first();
     const suggestion = (await followUp.textContent())!.trim();
 
     await followUp.click();

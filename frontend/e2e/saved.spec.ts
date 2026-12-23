@@ -1,5 +1,39 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import type { SavedItem } from '../src/app/models/saved-item.model';
+import {
+  addressText,
+  bottomSheet,
+  categoryFilters,
+  descriptionText,
+  detailsButton,
+  dialogContainer,
+  documentRoot,
+  errorAlert,
+  headingNamed,
+  HOME_REGION,
+  inertContent,
+  linkNamed,
+  listItems,
+  mainContent,
+  mainLandmark,
+  mapLink,
+  notice,
+  noticeMessage,
+  openDialog,
+  optionNamed,
+  OTHER_REGION,
+  pageHeading,
+  PHONE_HEIGHT,
+  regionName,
+  removeSavedButton,
+  restaurantLabel,
+  savedHeading,
+  sectionHeading,
+  skeletons,
+  statuses,
+  tryAgainButton,
+  undoOrCancelButton,
+} from './support/app-elements';
 import { mockBackend, type RecordedRequest } from './support/mock-backend';
 import { SAVED_ITEMS } from './support/mock-data';
 
@@ -7,7 +41,6 @@ const PHONE = 390;
 const MEDIUM = 700;
 const EXPANDED = 1024;
 const DESKTOP = 1440;
-const HEIGHT = 844;
 const HEADING_WIDTHS = [PHONE, MEDIUM, DESKTOP];
 const OUTLASTS_A_TIMED_NOTICE_MS = 6000;
 const PAST_THE_SWIPE_THRESHOLD_PX = 120;
@@ -36,43 +69,28 @@ const TUSCAN_PLACE: SavedItem = {
 
 test.skip(({ isMobile }) => isMobile, 'Widths are set here: one project is enough');
 
-const content = (page: Page) => page.locator('#main-content');
-const pageHeading = (page: Page) => page.getByRole('heading', { level: 1, name: 'Salvati' });
-const savedList = (page: Page) => content(page).getByRole('list', { name: 'Elementi salvati' });
+const savedList = (page: Page) => mainContent(page).getByRole('list', { name: 'Elementi salvati' });
 const card = (page: Page, { name }: SavedItem) =>
-  savedList(page).getByRole('listitem').filter({ hasText: name });
-const openButton = (page: Page, { name }: SavedItem) =>
-  page.getByRole('button', { name: `Vedi dettagli di ${name}` });
-const removeIn = (scope: Locator, { name }: SavedItem) =>
-  scope.getByRole('button', { name: `Rimuovi ${name} dai salvati` });
-const mapsLinkIn = (scope: Locator, { name }: SavedItem) =>
-  scope.getByRole('link', { name: `Apri ${name} su Maps` });
-const detail = (page: Page) => page.getByRole('dialog');
-const detailHeading = (page: Page, { name }: SavedItem) =>
-  detail(page).getByRole('heading', { level: 2, name });
+  listItems(savedList(page)).filter({ hasText: name });
+const detailHeading = (page: Page, { name }: SavedItem) => sectionHeading(openDialog(page), name);
 const websiteLink = (page: Page, { name }: SavedItem) =>
-  detail(page).getByRole('link', { name: `Sito web di ${name}` });
-const closeButton = (page: Page) => detail(page).getByRole('button', { name: 'Chiudi dettaglio' });
-const sheet = (page: Page) => page.locator('mat-bottom-sheet-container');
-const dialog = (page: Page) => page.locator('mat-dialog-container');
-const categoryFilter = (page: Page, name: string) =>
-  page.getByRole('listbox', { name: 'Filtra per categoria' }).getByRole('option', { name });
+  linkNamed(openDialog(page), `Sito web di ${name}`);
+const closeButton = (page: Page) =>
+  openDialog(page).getByRole('button', { name: 'Chiudi dettaglio' });
+const categoryFilter = (page: Page, name: string) => optionNamed(categoryFilters(page), name);
 const regionFilters = (page: Page) => page.getByRole('listbox', { name: 'Filtra per regione' });
-const regionFilter = (page: Page, name: string) =>
-  regionFilters(page).getByRole('option', { name });
-const announcement = (page: Page) => content(page).getByRole('status').first();
-const notice = (page: Page) => page.locator('.app-toast');
+const regionFilter = (page: Page, name: string) => optionNamed(regionFilters(page), name);
+const announcement = (page: Page) => statuses(mainContent(page)).first();
 // The array form also waits for a replaced notice to have left.
-const noticeMessage = (page: Page) => page.locator('app-toast-snackbar .mat-mdc-snack-bar-label');
 async function expectNotice(page: Page, message: string): Promise<void> {
   await expect(noticeMessage(page)).toHaveText([message]);
 }
-const undoButton = (page: Page) => page.getByRole('button', { name: 'Annulla' });
-const loadError = (page: Page) => content(page).getByRole('alert');
-const retryButton = (page: Page) => content(page).getByRole('button', { name: 'Riprova' });
+const loadError = (page: Page) => errorAlert(mainContent(page));
+const retryButton = (page: Page) => tryAgainButton(mainContent(page));
 const loadMoreButton = (page: Page) =>
-  content(page).getByRole('button', { name: 'Carica altri elementi salvati' });
-const nothingMatches = (page: Page) => content(page).getByText('Nessun elemento con questi filtri');
+  mainContent(page).getByRole('button', { name: 'Carica altri elementi salvati' });
+const nothingMatches = (page: Page) =>
+  mainContent(page).getByText('Nessun elemento con questi filtri');
 
 const sent = (requests: RecordedRequest[], method: string) =>
   requests.filter((request) => request.method === method && request.path.startsWith('saved-items'));
@@ -118,15 +136,15 @@ interface SavedPageSetup {
 async function openSaved(page: Page, { width = DESKTOP, intercept }: SavedPageSetup = {}) {
   const backend = await mockBackend(page);
   await intercept?.();
-  await page.setViewportSize({ width, height: HEIGHT });
+  await page.setViewportSize({ width, height: PHONE_HEIGHT });
   await page.goto('/saved');
   // The shell moves focus to the page shortly after it loads, which would pull it out of a dialog.
-  await expect(content(page)).toBeFocused();
+  await expect(mainContent(page)).toBeFocused();
   return backend;
 }
 
 async function openDetail(page: Page, item: SavedItem): Promise<void> {
-  await openButton(page, item).click();
+  await detailsButton(page, item.name).click();
   // The heading takes focus once the surface is ready for keys and clicks.
   await expect(detailHeading(page, item)).toBeFocused();
 }
@@ -177,9 +195,9 @@ test.describe('Saved places', () => {
     test(`one heading names the page at ${width}px`, async ({ page }) => {
       await openSaved(page, { width });
 
+      await expect(savedHeading(page)).toHaveCount(1);
       await expect(pageHeading(page)).toHaveCount(1);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-      await expect(page.getByRole('main')).toHaveCount(1);
+      await expect(mainLandmark(page)).toHaveCount(1);
     });
   }
 
@@ -187,25 +205,25 @@ test.describe('Saved places', () => {
     await openSaved(page);
     const osteria = card(page, OSTERIA);
 
-    await expect(osteria.getByText('Ristorante')).toBeVisible();
-    await expect(osteria.getByText('Friuli Venezia Giulia')).toBeVisible();
-    await expect(osteria.getByText(OSTERIA.description)).toBeVisible();
-    await expect(osteria.getByText(OSTERIA.address!)).toBeVisible();
-    await expect(mapsLinkIn(osteria, OSTERIA)).toHaveAttribute('href', OSTERIA.mapsUrl!);
-    await expect(mapsLinkIn(osteria, OSTERIA)).toHaveAttribute('target', '_blank');
-    await expect(mapsLinkIn(osteria, OSTERIA)).toHaveAttribute('rel', 'noopener noreferrer');
-    await expect(mapsLinkIn(osteria, OSTERIA)).toHaveText('Maps');
+    await expect(restaurantLabel(osteria)).toBeVisible();
+    await expect(regionName(osteria, HOME_REGION)).toBeVisible();
+    await expect(descriptionText(osteria, OSTERIA)).toBeVisible();
+    await expect(addressText(osteria, OSTERIA)).toBeVisible();
+    await expect(mapLink(osteria, OSTERIA.name)).toHaveAttribute('href', OSTERIA.mapsUrl!);
+    await expect(mapLink(osteria, OSTERIA.name)).toHaveAttribute('target', '_blank');
+    await expect(mapLink(osteria, OSTERIA.name)).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(mapLink(osteria, OSTERIA.name)).toHaveText('Maps');
   });
 
   test('the map link of a card opens a new tab and no detail', async ({ page }) => {
     await openSaved(page);
     await fakeExternalSites(page);
 
-    const address = await followInNewTab(page, mapsLinkIn(card(page, OSTERIA), OSTERIA));
+    const address = await followInNewTab(page, mapLink(card(page, OSTERIA), OSTERIA.name));
 
     expect(address).toBe(OSTERIA.mapsUrl);
     await redraw(page);
-    await expect(detail(page)).toHaveCount(0);
+    await expect(openDialog(page)).toHaveCount(0);
   });
 
   test('the links of the detail open new tabs and leave it open', async ({ page }) => {
@@ -213,26 +231,27 @@ test.describe('Saved places', () => {
     await fakeExternalSites(page);
     await openDetail(page, OSTERIA);
 
-    expect(await followInNewTab(page, mapsLinkIn(detail(page), OSTERIA))).toBe(OSTERIA.mapsUrl);
+    const mapAddress = await followInNewTab(page, mapLink(openDialog(page), OSTERIA.name));
+    expect(mapAddress).toBe(OSTERIA.mapsUrl);
     expect(await followInNewTab(page, websiteLink(page, OSTERIA))).toBe(OSTERIA.website);
 
     await redraw(page);
-    await expect(detail(page)).toBeVisible();
+    await expect(openDialog(page)).toBeVisible();
   });
 
   test('a card opens a dialog on desktop and a sheet on phones', async ({ page }) => {
     await openSaved(page);
 
     await openDetail(page, OSTERIA);
-    await expect(dialog(page)).toBeVisible();
-    await expect(sheet(page)).toHaveCount(0);
+    await expect(dialogContainer(page)).toBeVisible();
+    await expect(bottomSheet(page)).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(dialogContainer(page)).toHaveCount(0);
 
-    await page.setViewportSize({ width: PHONE, height: HEIGHT });
+    await page.setViewportSize({ width: PHONE, height: PHONE_HEIGHT });
     await openDetail(page, OSTERIA);
-    await expect(sheet(page)).toBeVisible();
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(bottomSheet(page)).toBeVisible();
+    await expect(dialogContainer(page)).toHaveCount(0);
   });
 
   for (const width of [PHONE, DESKTOP]) {
@@ -241,22 +260,25 @@ test.describe('Saved places', () => {
 
       await openDetail(page, OSTERIA);
 
-      await expect(detail(page)).toHaveAccessibleName(OSTERIA.name);
-      await expect(detail(page).getByText('Ristorante')).toBeVisible();
-      await expect(detail(page).getByText('Friuli Venezia Giulia')).toBeVisible();
-      await expect(detail(page).getByText(OSTERIA.description)).toBeVisible();
-      await expect(detail(page).getByText(OSTERIA.address!)).toBeVisible();
-      await expect(detail(page).getByRole('img', { name: OSTERIA.name })).toHaveAttribute(
+      await expect(openDialog(page)).toHaveAccessibleName(OSTERIA.name);
+      await expect(restaurantLabel(openDialog(page))).toBeVisible();
+      await expect(regionName(openDialog(page), HOME_REGION)).toBeVisible();
+      await expect(descriptionText(openDialog(page), OSTERIA)).toBeVisible();
+      await expect(addressText(openDialog(page), OSTERIA)).toBeVisible();
+      await expect(openDialog(page).getByRole('img', { name: OSTERIA.name })).toHaveAttribute(
         'src',
         OSTERIA.imageUrl!,
       );
-      await expect(mapsLinkIn(detail(page), OSTERIA)).toHaveAttribute('href', OSTERIA.mapsUrl!);
-      await expect(mapsLinkIn(detail(page), OSTERIA)).toHaveText('Maps');
+      await expect(mapLink(openDialog(page), OSTERIA.name)).toHaveAttribute(
+        'href',
+        OSTERIA.mapsUrl!,
+      );
+      await expect(mapLink(openDialog(page), OSTERIA.name)).toHaveText('Maps');
       await expect(websiteLink(page, OSTERIA)).toHaveAttribute('href', OSTERIA.website!);
       await expect(websiteLink(page, OSTERIA)).toHaveAttribute('target', '_blank');
-      const declaredLanguage = await detail(page)
-        .getByText(OSTERIA.description)
-        .evaluate((element) => element.closest('[lang]')?.getAttribute('lang'));
+      const declaredLanguage = await descriptionText(openDialog(page), OSTERIA).evaluate(
+        (element) => element.closest('[lang]')?.getAttribute('lang'),
+      );
       expect(declaredLanguage).toBe('it');
     });
   }
@@ -266,8 +288,8 @@ test.describe('Saved places', () => {
 
     await openDetail(page, MUSEUM);
 
-    await expect(detail(page).getByText(MUSEUM.description)).toBeVisible();
-    await expect(detail(page).getByRole('img')).toHaveCount(0);
+    await expect(descriptionText(openDialog(page), MUSEUM)).toBeVisible();
+    await expect(openDialog(page).getByRole('img')).toHaveCount(0);
     await expect(websiteLink(page, MUSEUM)).toHaveCount(0);
   });
 
@@ -286,8 +308,8 @@ test.describe('Saved places', () => {
 
         await dismiss(page);
 
-        await expect(detail(page)).toHaveCount(0);
-        await expect(openButton(page, OSTERIA)).toBeFocused();
+        await expect(openDialog(page)).toHaveCount(0);
+        await expect(detailsButton(page, OSTERIA.name)).toBeFocused();
         expect(sent(requests, 'DELETE')).toHaveLength(0);
       });
     }
@@ -296,24 +318,24 @@ test.describe('Saved places', () => {
   test('a second press before the detail takes focus opens no second one', async ({ page }) => {
     await openSaved(page);
 
-    await openButton(page, OSTERIA).evaluate((button: HTMLElement) => {
+    await detailsButton(page, OSTERIA.name).evaluate((button: HTMLElement) => {
       button.click();
       button.click();
     });
 
     await expect(detailHeading(page, OSTERIA)).toBeFocused();
-    await expect(dialog(page)).toHaveCount(1);
+    await expect(dialogContainer(page)).toHaveCount(1);
   });
 
   test('the detail can be opened again once it is closed', async ({ page }) => {
     await openSaved(page);
     await openDetail(page, OSTERIA);
     await page.keyboard.press('Escape');
-    await expect(detail(page)).toHaveCount(0);
+    await expect(openDialog(page)).toHaveCount(0);
 
     await openDetail(page, MUSEUM);
 
-    await expect(detail(page).getByText(MUSEUM.description)).toBeVisible();
+    await expect(descriptionText(openDialog(page), MUSEUM)).toBeVisible();
   });
 
   for (const { change, from, to } of CROSSINGS) {
@@ -321,12 +343,12 @@ test.describe('Saved places', () => {
       await openSaved(page, { width: from });
       await openDetail(page, OSTERIA);
 
-      await page.setViewportSize({ width: to, height: HEIGHT });
+      await page.setViewportSize({ width: to, height: PHONE_HEIGHT });
       await page.keyboard.press('Escape');
 
-      await expect(detail(page)).toHaveCount(0);
-      await expect(page.locator('[inert]')).toHaveCount(0);
-      await expect(page.locator('html')).not.toHaveClass(/cdk-global-scrollblock/);
+      await expect(openDialog(page)).toHaveCount(0);
+      await expect(inertContent(page)).toHaveCount(0);
+      await expect(documentRoot(page)).not.toHaveClass(/cdk-global-scrollblock/);
       await categoryFilter(page, 'Museo').click();
       await expect(card(page, MUSEUM)).toBeVisible();
       await expect(card(page, OSTERIA)).toHaveCount(0);
@@ -336,11 +358,11 @@ test.describe('Saved places', () => {
   test('Rimuovi on a card does not open the detail', async ({ page }) => {
     const { requests } = await openSaved(page);
 
-    await removeIn(card(page, OSTERIA), OSTERIA).click();
+    await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
 
     await expect(notice(page)).toContainText(`"${OSTERIA.name}" rimosso dai salvati`);
     await expect(card(page, OSTERIA)).toHaveCount(0);
-    await expect(detail(page)).toHaveCount(0);
+    await expect(openDialog(page)).toHaveCount(0);
     expect(sent(requests, 'DELETE').map(({ path }) => path)).toEqual([`saved-items/${OSTERIA.id}`]);
   });
 
@@ -351,9 +373,9 @@ test.describe('Saved places', () => {
       const { requests } = await openSaved(page, { width });
       await openDetail(page, OSTERIA);
 
-      await removeIn(detail(page), OSTERIA).click();
+      await removeSavedButton(openDialog(page), OSTERIA.name).click();
 
-      await expect(detail(page)).toHaveCount(0);
+      await expect(openDialog(page)).toHaveCount(0);
       await expect(card(page, OSTERIA)).toHaveCount(0);
       await expect(notice(page)).toContainText(`"${OSTERIA.name}" rimosso dai salvati`);
       expect(sent(requests, 'DELETE').map(({ path }) => path)).toEqual([
@@ -364,12 +386,12 @@ test.describe('Saved places', () => {
 
   test('the removal notice stays and Annulla restores', async ({ page }) => {
     const { requests } = await openSaved(page);
-    await removeIn(card(page, OSTERIA), OSTERIA).click();
+    await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
     await expect(card(page, OSTERIA)).toHaveCount(0);
 
     await page.waitForTimeout(OUTLASTS_A_TIMED_NOTICE_MS);
     await expect(notice(page)).toBeVisible();
-    await undoButton(page).click();
+    await undoOrCancelButton(page).click();
 
     await expect(card(page, OSTERIA)).toBeVisible();
     await expect(notice(page)).toHaveCount(0);
@@ -378,7 +400,7 @@ test.describe('Saved places', () => {
 
   test('closing the removal notice keeps the place removed', async ({ page }) => {
     const { requests } = await openSaved(page);
-    await removeIn(card(page, OSTERIA), OSTERIA).click();
+    await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
 
     await page.getByRole('button', { name: 'Chiudi notifica' }).click();
 
@@ -397,13 +419,13 @@ test.describe('Saved places', () => {
         }),
     });
 
-    await removeIn(card(page, OSTERIA), OSTERIA).click();
+    await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
     await expect(card(page, OSTERIA)).toHaveCount(0);
     answer.release();
 
     await expect(card(page, OSTERIA)).toBeVisible();
     await expectNotice(page, `Impossibile rimuovere "${OSTERIA.name}" dai salvati`);
-    await expect(undoButton(page)).toHaveCount(0);
+    await expect(undoOrCancelButton(page)).toHaveCount(0);
   });
 
   test('a late refusal keeps the "Annulla" of a newer removal', async ({ page }) => {
@@ -416,8 +438,8 @@ test.describe('Saved places', () => {
           await route.fulfill(refusal);
         }),
     });
-    await removeIn(card(page, OSTERIA), OSTERIA).click();
-    await removeIn(card(page, MUSEUM), MUSEUM).click();
+    await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
+    await removeSavedButton(card(page, MUSEUM), MUSEUM.name).click();
     await expectNotice(page, `"${MUSEUM.name}" rimosso dai salvati`);
 
     answer.release();
@@ -426,7 +448,7 @@ test.describe('Saved places', () => {
       page,
       `Impossibile rimuovere "${OSTERIA.name}" dai salvati. "${MUSEUM.name}" rimosso dai salvati.`,
     );
-    await undoButton(page).click();
+    await undoOrCancelButton(page).click();
     await expect(card(page, MUSEUM)).toBeVisible();
     await expect(card(page, OSTERIA)).toBeVisible();
   });
@@ -441,9 +463,9 @@ test.describe('Saved places', () => {
           await route.fulfill(refusal);
         }),
     });
-    await removeIn(card(page, OSTERIA), OSTERIA).click();
+    await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
 
-    await undoButton(page).click();
+    await undoOrCancelButton(page).click();
     await expect(card(page, OSTERIA)).toBeVisible();
     answer.release();
 
@@ -494,16 +516,16 @@ test.describe('Saved places', () => {
       intercept: () =>
         onListRequest(page, (route) => route.fulfill(listReply([OSTERIA, TUSCAN_PLACE]))),
     });
-    await expect(card(page, TUSCAN_PLACE).getByText('Toscana')).toBeVisible();
+    await expect(regionName(card(page, TUSCAN_PLACE), OTHER_REGION)).toBeVisible();
 
-    await regionFilter(page, 'Toscana').click();
+    await regionFilter(page, OTHER_REGION).click();
 
     await expect(card(page, OSTERIA)).toHaveCount(0);
     await expect(card(page, TUSCAN_PLACE)).toBeVisible();
-    await expect(card(page, TUSCAN_PLACE).getByText('Toscana')).toHaveCount(0);
-    await regionFilter(page, 'Toscana').click();
+    await expect(regionName(card(page, TUSCAN_PLACE), OTHER_REGION)).toHaveCount(0);
+    await regionFilter(page, OTHER_REGION).click();
     await redraw(page);
-    await expect(regionFilter(page, 'Toscana')).toHaveAttribute('aria-selected', 'true');
+    await expect(regionFilter(page, OTHER_REGION)).toHaveAttribute('aria-selected', 'true');
     await regionFilter(page, 'Tutte').click();
     await expect(card(page, OSTERIA)).toBeVisible();
   });
@@ -514,10 +536,10 @@ test.describe('Saved places', () => {
         onListRequest(page, (route) => route.fulfill(listReply([OSTERIA, TUSCAN_PLACE]))),
     });
     await categoryFilter(page, 'Luogo').click();
-    await regionFilter(page, 'Friuli Venezia Giulia').click();
+    await regionFilter(page, HOME_REGION).click();
     await expect(nothingMatches(page)).toBeVisible();
 
-    await content(page).getByRole('button', { name: 'Azzera filtri' }).click();
+    await mainContent(page).getByRole('button', { name: 'Azzera filtri' }).click();
 
     await expect(categoryFilter(page, 'Tutti')).toHaveAttribute('aria-selected', 'true');
     await expect(regionFilter(page, 'Tutte')).toHaveAttribute('aria-selected', 'true');
@@ -529,10 +551,10 @@ test.describe('Saved places', () => {
     await openSaved(page);
     await categoryFilter(page, 'Museo').click();
 
-    await removeIn(card(page, MUSEUM), MUSEUM).click();
+    await removeSavedButton(card(page, MUSEUM), MUSEUM.name).click();
 
     await expect(nothingMatches(page)).toBeVisible();
-    await undoButton(page).click();
+    await undoOrCancelButton(page).click();
     await expect(categoryFilter(page, 'Museo')).toHaveAttribute('aria-selected', 'true');
     await expect(card(page, MUSEUM)).toBeVisible();
   });
@@ -541,11 +563,9 @@ test.describe('Saved places', () => {
     await openSaved(page, {
       intercept: () => onListRequest(page, (route) => route.fulfill(listReply([]))),
     });
-    await expect(
-      content(page).getByRole('heading', { name: 'Non hai ancora salvato nulla' }),
-    ).toBeVisible();
+    await expect(headingNamed(mainContent(page), 'Non hai ancora salvato nulla')).toBeVisible();
 
-    await content(page).getByRole('link', { name: 'Vai alla chat' }).click();
+    await linkNamed(mainContent(page), 'Vai alla chat').click();
 
     await expect(page).toHaveURL('/');
   });
@@ -561,10 +581,10 @@ test.describe('Saved places', () => {
     });
 
     await expect(announcement(page)).toHaveText('Caricamento elementi salvati…');
-    await expect(content(page).locator('app-skeleton').first()).toBeVisible();
+    await expect(skeletons(mainContent(page)).first()).toBeVisible();
     answer.release();
     await expect(card(page, OSTERIA)).toBeVisible();
-    await expect(content(page).locator('app-skeleton')).toHaveCount(0);
+    await expect(skeletons(mainContent(page))).toHaveCount(0);
   });
 
   test('a failed load keeps offering a retry until one succeeds', async ({ page }) => {
@@ -626,7 +646,7 @@ test.describe('Saved places', () => {
     });
 
     await loadMoreButton(page).click();
-    await expect(content(page).getByText('Caricamento…')).toBeVisible();
+    await expect(mainContent(page).getByText('Caricamento…')).toBeVisible();
     await expect(loadMoreButton(page)).toHaveCount(0);
     answer.release();
 
@@ -648,7 +668,7 @@ test.describe('Saved places on a touch screen', () => {
 
     // Left down, so that the sheet slides out from under the finger instead of jumping back first.
     expect(restingPlace).toBe(`0px ${PAST_THE_SWIPE_THRESHOLD_PX}px`);
-    await expect(sheet(page)).toHaveCount(0);
+    await expect(bottomSheet(page)).toHaveCount(0);
     await expect(card(page, OSTERIA)).toBeVisible();
     expect(sent(requests, 'DELETE')).toHaveLength(0);
   });

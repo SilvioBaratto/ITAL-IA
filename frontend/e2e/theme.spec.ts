@@ -1,10 +1,15 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  accountEmail,
   accountMenuButton,
+  addressText,
   answerLink,
   askAQuestion,
   composer,
+  confirmation,
+  confirmDeletionButton,
   contrastOf,
+  deleteAccountButton,
   dialogContainer,
   emailField,
   firstSavedPlace,
@@ -13,24 +18,29 @@ import {
   HOME_REGION,
   icons,
   mainContent,
-  mainLandmark,
   mainNavigation,
+  mapLink,
   navigationForm,
   newChatButton,
+  notFoundHeading,
   OTHER_REGION,
   pageHeading,
   PHONE_HEIGHT,
   picker,
+  placePage,
   RECOVER_REQUEST,
   REGION_PATH,
   regionButton,
+  regionName,
   regionOption,
+  sendLinkButton,
   smallText,
   sourceNumber,
   spacedText,
+  subsectionHeadings,
 } from './support/app-elements';
 import { mockBackend } from './support/mock-backend';
-import { FAKE_USER, POIS, SAVED_ITEMS } from './support/mock-data';
+import { POIS, SAVED_ITEMS } from './support/mock-data';
 
 const PHONE = 390;
 const MEDIUM = 700;
@@ -38,15 +48,24 @@ const DESKTOP = 1440;
 const EXPANDED_MIN_WIDTH = 840;
 const LAPTOP = 1024;
 const SMALL_TEXT_RATIO = 4.5;
+/** How far a 40px button answers beyond each of its edges. */
+const TAP_OVERHANG_PX = 4;
+/** The room that two such buttons need between them. */
+const MIN_BUTTON_GAP_PX = 2 * TAP_OVERHANG_PX;
+/** Just inside the composer's pill, above and below the line of text. */
+const PILL_EDGE_INSET_PX = 2;
+/** A share of the pill's width that is still over the field, clear of the send button. */
+const OVER_THE_FIELD = 0.25;
+const FOCUS_TIMEOUT_MS = 1000;
+const TAP_RETRY_TIMEOUT_MS = 5000;
 
-const confirmation = (page: Page) => page.getByRole('alertdialog');
 const cardActions = (page: Page) => page.locator('mat-card-actions').first();
 
 async function openDeleteConfirmation(page: Page): Promise<void> {
   await page.goto('/profile');
   // The shell moves focus to the page shortly after it loads, which would pull it out of a dialog.
   await expect(mainContent(page)).toBeFocused();
-  await mainLandmark(page).getByRole('button', { name: 'Elimina' }).click();
+  await deleteAccountButton(page).click();
   await expect(confirmation(page)).toBeVisible();
 }
 
@@ -77,7 +96,7 @@ for (const [theme, primary, error] of [
     // Never answered, so that the button stays busy.
     await page.route(RECOVER_REQUEST, () => undefined);
     await page.goto(FORGOT_PASSWORD_PATH);
-    const submit = mainLandmark(page).locator('button[type="submit"]');
+    const submit = sendLinkButton(page);
     const fadedLabel = await resolveStyle(
       page,
       'color-mix(in srgb, var(--mat-sys-on-primary) 40%, var(--mat-sys-surface))',
@@ -97,7 +116,7 @@ for (const [theme, primary, error] of [
   test(`a disabled button with its own colour fades that colour in ${theme}`, async ({ page }) => {
     await mockBackend(page, { theme });
     await openDeleteConfirmation(page);
-    const confirm = confirmation(page).locator('.confirm-button');
+    const confirm = confirmDeletionButton(page);
     await expect(confirm).toHaveCSS('background-color', error);
 
     await confirm.evaluate((button) => button.setAttribute('disabled', ''));
@@ -154,7 +173,11 @@ test.describe('the look carried over to Material', () => {
       await expect(grid).toBeVisible();
 
       await expect
-        .poll(() => grid.evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length))
+        .poll(() =>
+          grid.evaluate(
+            (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
+          ),
+        )
         .toBe(columns);
     });
   }
@@ -162,7 +185,7 @@ test.describe('the look carried over to Material', () => {
   test('the title of the missing page is 36px', async ({ page }) => {
     await openAt(page, PHONE, '/pagina-inesistente');
 
-    await expect(pageHeading(page, 'Pagina non trovata')).toHaveCSS('font-size', '36px');
+    await expect(notFoundHeading(page)).toHaveCSS('font-size', '36px');
   });
 
   test('a form sets its text without letter spacing', async ({ page }) => {
@@ -199,7 +222,7 @@ test.describe('the look carried over to Material', () => {
       await readable(page.locator('app-saved-category-badge.is-restaurant').first());
 
       await page.goto(`${REGION_PATH}/${POIS[0].id}`);
-      await readable(page.locator('app-italiapedia-poi .badge'));
+      await readable(placePage(page).locator('.badge'));
     });
   }
 
@@ -209,13 +232,14 @@ test.describe('the look carried over to Material', () => {
     const pill = (await page.getByRole('form', { name: 'Invia un messaggio' }).boundingBox())!;
 
     // Tried again as a whole: the shell's late move of the focus can follow the first tap.
-    for (const y of [pill.y + 2, pill.y + pill.height - 2]) {
+    const x = pill.x + pill.width * OVER_THE_FIELD;
+    for (const y of [pill.y + PILL_EDGE_INSET_PX, pill.y + pill.height - PILL_EDGE_INSET_PX]) {
       await expect(async () => {
         await composer(page).blur();
-        await page.mouse.click(pill.x + pill.width / 4, y);
+        await page.mouse.click(x, y);
 
-        await expect(composer(page)).toBeFocused({ timeout: 1000 });
-      }).toPass({ timeout: 5000 });
+        await expect(composer(page)).toBeFocused({ timeout: FOCUS_TIMEOUT_MS });
+      }).toPass({ timeout: TAP_RETRY_TIMEOUT_MS });
     }
   });
 
@@ -225,8 +249,7 @@ test.describe('the look carried over to Material', () => {
     const newChat = (await newChatButton(page).boundingBox())!;
     const account = (await accountMenuButton(page).boundingBox())!;
 
-    // A 40px button answers 4px beyond each of its edges.
-    expect(account.x - (newChat.x + newChat.width)).toBeGreaterThanOrEqual(8);
+    expect(account.x - (newChat.x + newChat.width)).toBeGreaterThanOrEqual(MIN_BUTTON_GAP_PX);
   });
 
   test('the region sheet keeps its text sizes and spacing', async ({ page }) => {
@@ -237,7 +260,7 @@ test.describe('the look carried over to Material', () => {
     const title = headings(picker(page));
     await expect(title).toHaveCSS('font-size', '17px');
     await expect(title).toHaveCSS('font-weight', '700');
-    const name = regionOption(page, OTHER_REGION).getByText(OTHER_REGION);
+    const name = regionName(regionOption(page, OTHER_REGION), OTHER_REGION);
     await expect(name).toHaveCSS('font-size', '15px');
     expect(await spacedText(page)).toEqual([]);
   });
@@ -248,7 +271,7 @@ test.describe('the look carried over to Material', () => {
     await openDeleteConfirmation(page);
 
     await expect(headings(confirmation(page))).toHaveCSS('font-weight', '700');
-    await expect(page.getByText(FAKE_USER.email!)).toHaveCSS('font-weight', '500');
+    await expect(accountEmail(page)).toHaveCSS('font-weight', '500');
     expect(await spacedText(page)).toEqual([]);
   });
 
@@ -273,8 +296,9 @@ test.describe('the look carried over to Material', () => {
     );
 
     await expect(cardActions(page)).toHaveCSS('background-color', tint);
-    await expect(cardActions(page).locator('.saved-action.is-maps')).toHaveCSS('font-size', '13px');
-    await expect(page.getByText(SAVED_ITEMS[0].address!)).toHaveCSS('font-weight', '400');
+    const map = mapLink(cardActions(page), SAVED_ITEMS[0].name);
+    await expect(map).toHaveCSS('font-size', '13px');
+    await expect(addressText(page, SAVED_ITEMS[0])).toHaveCSS('font-weight', '400');
   });
 
   test('icons are drawn as thin as before', async ({ page }) => {
@@ -292,7 +316,7 @@ test.describe('the look carried over to Material', () => {
     // The card's button lies over its name, so the click that lands there opens the detail.
     await firstSavedPlace(page).click({ force: true });
 
-    const blockTitle = dialogContainer(page).getByRole('heading', { level: 3 }).first();
+    const blockTitle = subsectionHeadings(dialogContainer(page)).first();
     await expect(blockTitle).toHaveCSS('font-weight', '600');
     await expect(page.locator('.cdk-overlay-backdrop')).toHaveCSS('backdrop-filter', 'blur(8px)');
   });
