@@ -33,21 +33,31 @@ type ApiRoute = [method: string, path: RegExp, reply: (call: ApiCall) => Reply];
 /** The localStorage key under which supabase-js keeps the session of this project. */
 export const SUPABASE_STORAGE_KEY = 'sb-ijvklvrpaogxmslmullb-auth-token';
 
-const SESSION_SECONDS = 3600;
+/** Lets the app read a reply that a spec serves itself in place of the fake backend's. */
+export const CORS = { 'access-control-allow-origin': '*' };
+
+/** How long a faked session lasts before it has to be refreshed. */
+export const SESSION_SECONDS = 3600;
 /** The most places one request gets, whatever it asks for, so that paging shows with few of them. */
 export const POI_PAGE_SIZE = 8;
 const RELATED_POI_COUNT = 3;
+const NEAREST_COMUNE_DISTANCE_KM = 1.2;
+const MS_PER_SECOND = 1000;
+const OK = 200;
+const CREATED = 201;
+const NO_CONTENT = 204;
+const NOT_FOUND = 404;
 
-const json = (payload: unknown, status = 200): Reply => ({
+const json = (payload: unknown, status = OK): Reply => ({
   status,
   contentType: 'application/json',
   body: JSON.stringify(payload),
 });
 
-const noContent = (): Reply => ({ status: 204 });
+const noContent = (): Reply => ({ status: NO_CONTENT });
 
 const chatStream = (): Reply => ({
-  status: 200,
+  status: OK,
   contentType: 'text/event-stream',
   body: `data: ${JSON.stringify({ type: 'complete', done: true, data: CHAT_ANSWER })}\n\n`,
 });
@@ -80,7 +90,7 @@ function poiStats(query: URLSearchParams): PoiStatItem[] {
 
 function poiById(id: string): Reply {
   const found = POI_CATALOGUE.find((poi) => poi.id === id);
-  return found ? json(found) : json({ message: 'Not found' }, 404);
+  return found ? json(found) : json({ message: 'Not found' }, NOT_FOUND);
 }
 
 function createdSavedItem(request: SaveItemRequest): SavedItem {
@@ -98,14 +108,18 @@ function createdSavedItem(request: SaveItemRequest): SavedItem {
 
 function nearestComune() {
   const [{ name, province, regionId }] = COMUNI;
-  return { name, province, regionId, distance_km: 1.2 };
+  return { name, province, regionId, distance_km: NEAREST_COMUNE_DISTANCE_KM };
 }
 
 // First match wins: `poi/stats` has to precede `poi/:id`.
 const API_ROUTES: ApiRoute[] = [
   ['GET', /^regions$/, () => json(REGIONS)],
   ['GET', /^saved-items$/, ({ query }) => json(pageOf(SAVED_ITEMS, query))],
-  ['POST', /^saved-items$/, ({ body }) => json(createdSavedItem(body() as SaveItemRequest), 201)],
+  [
+    'POST',
+    /^saved-items$/,
+    ({ body }) => json(createdSavedItem(body() as SaveItemRequest), CREATED),
+  ],
   ['DELETE', /^saved-items\/[^/]+$/, noContent],
   ['GET', /^poi$/, ({ query }) => json(poiPage(query))],
   ['GET', /^poi\/stats$/, ({ query }) => json(poiStats(query))],
@@ -127,7 +141,7 @@ function fakeSession() {
     refresh_token: 'e2e',
     token_type: 'bearer',
     expires_in: SESSION_SECONDS,
-    expires_at: Math.floor(Date.now() / 1000) + SESSION_SECONDS,
+    expires_at: Math.floor(Date.now() / MS_PER_SECOND) + SESSION_SECONDS,
     user: FAKE_USER,
   };
 }

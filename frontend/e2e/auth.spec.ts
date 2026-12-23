@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockBackend, SUPABASE_STORAGE_KEY } from './support/mock-backend';
+import { CORS, mockBackend, SESSION_SECONDS, SUPABASE_STORAGE_KEY } from './support/mock-backend';
 import { FAKE_USER, SAVED_ITEMS } from './support/mock-data';
 
-const CORS = { 'access-control-allow-origin': '*' };
 const UNAUTHORIZED = { status: 401, headers: CORS, json: { message: 'Unauthorized' } };
 const TOO_MANY_REQUESTS = 429;
 const BAD_REQUEST = 400;
@@ -12,7 +11,9 @@ const AUTHORIZE_REQUEST = /\/auth\/v1\/authorize/;
 const REFRESH_REQUEST = /\/auth\/v1\/token\?grant_type=refresh_token/;
 const SAVED_REQUEST = /\/api\/v1\/saved-items/;
 const ANY_API_REQUEST = /\/api\/v1\//;
-const SESSION_SECONDS = 3600;
+const EMAIL_ADDRESS = 'test@example.com';
+const NEW_PASSWORD = 'Password123!';
+const OTHER_PASSWORD = 'DifferentPassword!';
 // What Google's sign-in puts in the address when it sends the browser back to the app.
 const RETURNED_SESSION = `#access_token=e2e&refresh_token=e2e&expires_in=${SESSION_SECONDS}&token_type=bearer`;
 const RENEWED_SESSION = {
@@ -28,6 +29,7 @@ const PROTECTED_PAGES = [
 ];
 const GUEST_PAGES = ['/login', '/auth/forgot-password'];
 
+const mainContent = (page: Page) => page.getByRole('main');
 const googleButton = (page: Page) => page.getByRole('button', { name: 'Accedi con Google' });
 const emailField = (page: Page) => page.getByLabel('Email');
 const sendLinkButton = (page: Page) => page.getByRole('button', { name: 'Invia il link' });
@@ -103,15 +105,15 @@ test.describe('Forgot password flow', () => {
     await emailField(page).fill('nome');
     await emailField(page).blur();
     await expect(page.getByText('Indirizzo email non valido')).toBeVisible();
-    await emailField(page).fill('test@example.com');
+    await emailField(page).fill(EMAIL_ADDRESS);
     await sendLinkButton(page).click();
     await expect(page.getByRole('button', { name: 'Invio in corso…' })).toBeDisabled();
     releaseAnswer();
 
     await expect(
-      page
-        .getByRole('main')
-        .getByText('Controlla la posta: ti abbiamo inviato un link per reimpostare la password'),
+      mainContent(page).getByText(
+        'Controlla la posta: ti abbiamo inviato un link per reimpostare la password',
+      ),
     ).toBeVisible();
     await expect(sendLinkButton(page)).toBeHidden();
     await expect(page.getByRole('link', { name: "Torna all'accesso" })).toBeVisible();
@@ -124,7 +126,7 @@ test.describe('Forgot password flow', () => {
     );
 
     await page.goto('/auth/forgot-password');
-    await emailField(page).fill('test@example.com');
+    await emailField(page).fill(EMAIL_ADDRESS);
     await sendLinkButton(page).click();
 
     await expect(page.getByRole('alert')).toHaveText(
@@ -148,14 +150,14 @@ test.describe('Update password flow', () => {
     await mockBackend(page);
     await page.goto('/auth/update-password');
 
-    await newPasswordField(page).fill('Password123!');
-    await confirmPasswordField(page).fill('DifferentPassword!');
+    await newPasswordField(page).fill(NEW_PASSWORD);
+    await confirmPasswordField(page).fill(OTHER_PASSWORD);
     await updatePasswordButton(page).click();
 
     await expect(mismatchError(page)).toBeVisible();
 
     // Correcting either field has to clear the error, not only the confirmation
-    await newPasswordField(page).fill('DifferentPassword!');
+    await newPasswordField(page).fill(OTHER_PASSWORD);
     await expect(mismatchError(page)).toBeHidden();
     await expect(updatePasswordButton(page)).toBeEnabled();
   });
@@ -164,11 +166,11 @@ test.describe('Update password flow', () => {
     await mockBackend(page);
     await page.goto('/auth/update-password');
 
-    await newPasswordField(page).fill('Password123!');
-    await confirmPasswordField(page).fill('Password123!');
+    await newPasswordField(page).fill(NEW_PASSWORD);
+    await confirmPasswordField(page).fill(NEW_PASSWORD);
     await updatePasswordButton(page).click();
 
-    await expect(page.getByRole('main').getByText('Password aggiornata')).toBeVisible();
+    await expect(mainContent(page).getByText('Password aggiornata')).toBeVisible();
     await page.waitForURL('/');
   });
 
