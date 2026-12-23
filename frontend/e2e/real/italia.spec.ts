@@ -12,6 +12,7 @@ import {
   errorAlert,
   HOME_REGION,
   log,
+  mainContent,
   navigationLink,
   newChatButton,
   notice,
@@ -256,6 +257,8 @@ test.describe('desktop controls', () => {
   test.skip(({ isMobile }) => isMobile, 'Desktop only: these are in the sidebar');
   test.beforeEach(async ({ page }) => {
     await signIn(page);
+    // The shell takes focus just after loading, and would pull it off a control a test had focused.
+    await expect(mainContent(page)).toBeFocused();
   });
 
   test('a chosen region stays after a reload', async ({ page }) => {
