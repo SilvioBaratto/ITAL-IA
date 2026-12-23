@@ -41,7 +41,8 @@ svg {
 }
 
 .option-province {
-  color: var(--app-text-subtle);
+  // The third text level falls below 4.5:1 on the highlighted option.
+  color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-small);
   font-family: $mono-font;
   letter-spacing: $uppercase-tracking;

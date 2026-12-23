@@ -117,7 +117,8 @@
         </button>
       </div>
     } @else {
-      <ul class="saved-grid" aria-label="Elementi salvati">
+      <!-- WebKit stops announcing a list once its markers are removed. -->
+      <ul class="saved-grid" role="list" aria-label="Elementi salvati">
         @for (item of filteredItems(); track item.id) {
           <li>
             <mat-card appearance="outlined" class="saved-card">
