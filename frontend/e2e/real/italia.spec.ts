@@ -1,6 +1,30 @@
 import { expect, type Page } from '@playwright/test';
 import { environment } from '../../src/environments/environment';
 import {
+  chooseRegion,
+  closePickerButton,
+  composer,
+  DARK_CLASS,
+  documentRoot,
+  emptyChat,
+  HOME_REGION,
+  log,
+  navigationLink,
+  OTHER_REGION,
+  picker,
+  regionButton,
+  regionOption,
+  regionOptions,
+  regionSearch,
+  removeSavedButton,
+  saveButton,
+  savedHeading,
+  sendButton,
+  suggestedPrompt,
+  themeChoice,
+  themeControl,
+} from '../support/app-elements';
+import {
   HAS_TEST_ACCOUNT,
   NEEDS_TEST_ACCOUNT,
   signIn,
@@ -11,37 +35,16 @@ import {
 // Journeys of a signed-in user against the real backend and the real model, so nothing here may
 // depend on what an answer says.
 
-const SUGGESTED_PROMPT = 'Top cose da vedere a Trieste';
-const HOME_REGION = 'Friuli Venezia Giulia';
 const SAVE_BUTTON_NAME = /^Salva .+ nei preferiti$/;
 /** The most saved items the API returns at once. */
 const SAVED_PAGE_SIZE = 100;
-const DARK_CLASS = /\bdark\b/;
 
 test.skip(!HAS_TEST_ACCOUNT, NEEDS_TEST_ACCOUNT);
 // A trace would record the password that signs in.
 test.use({ trace: 'off' });
 
-const log = (page: Page) => page.getByRole('log', { name: 'Messaggi della chat' });
-const composer = (page: Page) => page.getByRole('textbox', { name: 'Messaggio' });
-const sendButton = (page: Page) => page.getByRole('button', { name: 'Invia messaggio' });
-const emptyChat = (page: Page, region = HOME_REGION) =>
-  log(page).getByRole('heading', { level: 1, name: `Scopri ${region}` });
 const userMessage = (page: Page, text: string) =>
   log(page).locator('.user-bubble', { hasText: text });
-const navigationLink = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Navigazione principale' }).getByRole('link', { name });
-const regionButton = (page: Page) => page.getByRole('button', { name: /cambia regione/i });
-const picker = (page: Page) => page.getByRole('dialog', { name: 'Scegli la regione' });
-const regionSearch = (page: Page) => picker(page).getByRole('searchbox', { name: 'Cerca regione' });
-const regionOptions = (page: Page) => picker(page).getByRole('option');
-const regionOption = (page: Page, name: string) => picker(page).getByRole('option', { name });
-
-async function chooseRegion(page: Page, name: string): Promise<void> {
-  await regionButton(page).click();
-  await regionOption(page, name).click();
-  await expect(picker(page)).toHaveCount(0);
-}
 
 /** Sends what `send` sends and waits until the model has finished answering it. */
 async function answerTo(page: Page, send: () => Promise<void>): Promise<void> {
@@ -92,10 +95,7 @@ async function saveAPlace(page: Page, session: Session): Promise<string> {
   const stored = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith('saved-items'),
   );
-  await log(page)
-    .getByRole('button', { name: `Salva ${name} nei preferiti` })
-    .first()
-    .click();
+  await saveButton(page, name!).first().click();
   expect((await stored).ok()).toBe(true);
   return name!;
 }
@@ -114,7 +114,7 @@ test.describe('chat', () => {
   test('answers a suggested question', async ({ page }) => {
     await signIn(page);
 
-    await answerTo(page, () => log(page).getByRole('button', { name: SUGGESTED_PROMPT }).click());
+    await answerTo(page, () => suggestedPrompt(page).click());
 
     await expect(log(page).locator('app-chat-answer')).toContainText(/\S{3,}/);
   });
@@ -157,8 +157,8 @@ test.describe('chat', () => {
     const question = 'Parlami di Trieste';
     await ask(page, question);
 
-    await chooseRegion(page, 'Toscana');
-    await expect(emptyChat(page, 'Toscana')).toBeVisible();
+    await chooseRegion(page, OTHER_REGION);
+    await expect(emptyChat(page, OTHER_REGION)).toBeVisible();
     await chooseRegion(page, HOME_REGION);
 
     await expect(emptyChat(page)).toBeVisible();
@@ -188,7 +188,7 @@ test.describe('saved places', () => {
     const name = await saveAPlace(page, session);
 
     await navigationLink(page, 'Salvati').click();
-    const remove = page.getByRole('button', { name: `Rimuovi ${name} dai salvati` });
+    const remove = removeSavedButton(page, name);
     const removed = page.waitForResponse((response) => response.request().method() === 'DELETE');
     await remove.first().click();
 
@@ -213,7 +213,7 @@ test.describe('navigation on a phone', () => {
 
   test('the bottom bar moves between Chat and Salvati', async ({ page }) => {
     await navigationLink(page, 'Salvati').click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Salvati' })).toBeVisible();
+    await expect(savedHeading(page)).toBeVisible();
     await navigationLink(page, 'Chat').click();
 
     await expect(page).toHaveURL('/');
@@ -225,7 +225,7 @@ test.describe('navigation on a phone', () => {
     await expect(regionSearch(page)).toBeVisible();
     await expect(regionOptions(page).first()).toBeVisible();
 
-    await picker(page).getByRole('button', { name: 'Chiudi' }).click();
+    await closePickerButton(page).click();
 
     await expect(picker(page)).toHaveCount(0);
   });
@@ -255,13 +255,13 @@ test.describe('desktop controls', () => {
 
   test('a chosen region stays after a reload', async ({ page }) => {
     await regionButton(page).click();
-    await regionSearch(page).fill('Toscana');
-    await regionOption(page, 'Toscana').click();
-    await expect(emptyChat(page, 'Toscana')).toBeVisible();
+    await regionSearch(page).fill(OTHER_REGION);
+    await regionOption(page, OTHER_REGION).click();
+    await expect(emptyChat(page, OTHER_REGION)).toBeVisible();
 
     await page.reload();
 
-    await expect(regionButton(page)).toContainText('Toscana');
+    await expect(regionButton(page)).toContainText(OTHER_REGION);
   });
 
   test('the picker is walked with the arrows and left with Escape', async ({ page }) => {
@@ -295,13 +295,13 @@ test.describe('desktop controls', () => {
   });
 
   test('the theme is chosen from the menu and remembered', async ({ page }) => {
-    await page.getByRole('button', { name: 'Tema: come il sistema' }).click();
-    await page.getByRole('menuitemradio', { name: 'Scuro' }).click();
-    await expect(page.locator('html')).toHaveClass(DARK_CLASS);
+    await themeControl(page, 'Tema: come il sistema').click();
+    await themeChoice(page, 'Scuro').click();
+    await expect(documentRoot(page)).toHaveClass(DARK_CLASS);
 
     await page.reload();
 
-    await expect(page.locator('html')).toHaveClass(DARK_CLASS);
-    await expect(page.getByRole('button', { name: 'Tema: scuro' })).toBeVisible();
+    await expect(documentRoot(page)).toHaveClass(DARK_CLASS);
+    await expect(themeControl(page, 'Tema: scuro')).toBeVisible();
   });
 });

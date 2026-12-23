@@ -1,13 +1,10 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { environment } from '../../../src/environments/environment';
+import { SUPABASE_STORAGE_KEY } from '../../support/mock-backend';
 
 /** Whether the run was given an account to sign in with. */
 export const HAS_TEST_ACCOUNT = Boolean(process.env['TEST_EMAIL'] && process.env['TEST_PASSWORD']);
 export const NEEDS_TEST_ACCOUNT = 'Needs TEST_EMAIL and TEST_PASSWORD, and the API on :3005';
-
-const SUPABASE_PROJECT = new URL(environment.supabaseUrl).hostname.split('.')[0];
-/** The localStorage key under which supabase-js keeps the session. */
-export const SUPABASE_STORAGE_KEY = `sb-${SUPABASE_PROJECT}-auth-token`;
 
 const NO_CONTENT = 204;
 const NOT_FOUND = 404;
@@ -54,13 +51,21 @@ export async function signIn(page: Page): Promise<Session> {
   return session;
 }
 
+/**
+ * Builds the headers that let the app read a reply a spec serves in place of the real one.
+ *
+ * @param baseURL - the address of the app under test
+ * @returns CORS headers for the app's origin, credentials included
+ */
+export const corsHeaders = (baseURL: string) => ({
+  'access-control-allow-origin': new URL(baseURL).origin,
+  'access-control-allow-credentials': 'true',
+});
+
 // Whatever would change the account for good or send mail is answered here, so that it never
 // reaches Supabase or the API.
-async function answerAccountChanges(page: Page, appOrigin: string): Promise<void> {
-  const headers = {
-    'access-control-allow-origin': appOrigin,
-    'access-control-allow-credentials': 'true',
-  };
+async function answerAccountChanges(page: Page, baseURL: string): Promise<void> {
+  const headers = corsHeaders(baseURL);
 
   await page.route(/\/auth\/v1\/user(\?.*)?$/, (route) =>
     route.request().method() === 'PUT'
@@ -107,7 +112,7 @@ async function removeSavedPlaces(page: Page, places: SavedPlace[]): Promise<void
 export const test = base.extend<{ accountKeptAsFound: void }>({
   accountKeptAsFound: [
     async ({ page, baseURL }, use) => {
-      await answerAccountChanges(page, new URL(baseURL!).origin);
+      await answerAccountChanges(page, baseURL!);
       const saved = recordSavedPlaces(page);
       await use();
       await removeSavedPlaces(page, await Promise.all(saved));

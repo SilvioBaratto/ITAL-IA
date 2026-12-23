@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { PoiCategory, PoiStatItem } from '../../src/app/models/poi.model';
 import type { SaveItemRequest, SavedItem } from '../../src/app/models/saved-item.model';
+import { environment } from '../../src/environments/environment';
 import { CHAT_ANSWER, COMUNI, FAKE_USER, POI_CATALOGUE, REGIONS, SAVED_ITEMS } from './mock-data';
 
 /** How the faked browser presents itself to the app. */
@@ -30,8 +31,9 @@ interface ApiCall {
 
 type ApiRoute = [method: string, path: RegExp, reply: (call: ApiCall) => Reply];
 
+const SUPABASE_PROJECT = new URL(environment.supabaseUrl).hostname.split('.')[0];
 /** The localStorage key under which supabase-js keeps the session of this project. */
-export const SUPABASE_STORAGE_KEY = 'sb-ijvklvrpaogxmslmullb-auth-token';
+export const SUPABASE_STORAGE_KEY = `sb-${SUPABASE_PROJECT}-auth-token`;
 
 /** Lets the app read a reply that a spec serves itself in place of the fake backend's. */
 export const CORS = { 'access-control-allow-origin': '*' };

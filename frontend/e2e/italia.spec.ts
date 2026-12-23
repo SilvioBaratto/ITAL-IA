@@ -1,15 +1,35 @@
 import { expect, test, type Page } from '@playwright/test';
+import {
+  chooseRegion,
+  closePickerButton,
+  composer,
+  DARK_CLASS,
+  documentRoot,
+  emptyChat,
+  HOME_REGION,
+  log,
+  navigationLink,
+  OTHER_REGION,
+  picker,
+  regionButton,
+  regionOption,
+  regionOptions,
+  regionSearch,
+  removeSavedButton,
+  saveButton,
+  savedHeading,
+  sendButton,
+  suggestedPrompt,
+  themeChoice,
+  themeControl,
+} from './support/app-elements';
 import { mockBackend } from './support/mock-backend';
 import { CHAT_ANSWER } from './support/mock-data';
 
 // The journeys that every visitor makes, run by both the desktop and the phone project.
 
 const QUESTION = 'Quali vini bianchi mi consigli?';
-const SUGGESTED_PROMPT = 'Top cose da vedere a Trieste';
-const HOME_REGION = 'Friuli Venezia Giulia';
-const OTHER_REGION = 'Toscana';
 const THEME_KEY = 'italia-theme';
-const DARK_CLASS = /\bdark\b/;
 
 const [SOURCE] = CHAT_ANSWER.sources;
 const [PLACE] = CHAT_ANSWER.map_links;
@@ -18,20 +38,8 @@ const [PICTURE] = CHAT_ANSWER.images;
 const [TABLE] = CHAT_ANSWER.tables;
 
 const mainContent = (page: Page) => page.locator('#main-content');
-const log = (page: Page) => page.getByRole('log', { name: 'Messaggi della chat' });
-const composer = (page: Page) => page.getByRole('textbox', { name: 'Messaggio' });
-const emptyChat = (page: Page, region = HOME_REGION) =>
-  log(page).getByRole('heading', { level: 1, name: `Scopri ${region}` });
-const suggestedPrompt = (page: Page) => log(page).getByRole('button', { name: SUGGESTED_PROMPT });
 const answerSource = (page: Page) =>
   log(page).getByRole('listitem').filter({ hasText: SOURCE.title });
-const navigationLink = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Navigazione principale' }).getByRole('link', { name });
-const regionButton = (page: Page) => page.getByRole('button', { name: /cambia regione/i });
-const picker = (page: Page) => page.getByRole('dialog', { name: 'Scegli la regione' });
-const regionSearch = (page: Page) => picker(page).getByRole('searchbox', { name: 'Cerca regione' });
-const regionOptions = (page: Page) => picker(page).getByRole('option');
-const regionOption = (page: Page, name: string) => picker(page).getByRole('option', { name });
 
 async function openChat(page: Page): Promise<void> {
   await mockBackend(page);
@@ -44,14 +52,8 @@ async function openChat(page: Page): Promise<void> {
 
 async function askAQuestion(page: Page): Promise<void> {
   await composer(page).fill(QUESTION);
-  await page.getByRole('button', { name: 'Invia messaggio' }).click();
+  await sendButton(page).click();
   await expect(answerSource(page)).toBeVisible();
-}
-
-async function chooseRegion(page: Page, name: string): Promise<void> {
-  await regionButton(page).click();
-  await regionOption(page, name).click();
-  await expect(picker(page)).toHaveCount(0);
 }
 
 async function openPickerByKeyboard(page: Page): Promise<void> {
@@ -60,15 +62,13 @@ async function openPickerByKeyboard(page: Page): Promise<void> {
   await expect(regionSearch(page)).toBeFocused();
 }
 
-const themeChoice = (page: Page, name: string) => page.getByRole('menuitemradio', { name });
-
 /** The phone keeps the theme control in the account menu, wider windows in the side navigation. */
 async function openThemeMenu(page: Page, isMobile: boolean, control: string): Promise<void> {
   if (isMobile) {
     await page.getByRole('button', { name: 'Menu account' }).click();
     await page.getByRole('menuitem', { name: control }).click();
   } else {
-    await page.getByRole('button', { name: control }).click();
+    await themeControl(page, control).click();
   }
 }
 
@@ -88,7 +88,7 @@ test('the navigation moves between the chat and the saved places', async ({ page
 
   await navigationLink(page, 'Salvati').click();
   await expect(page).toHaveURL('/saved');
-  await expect(page.getByRole('heading', { level: 1, name: 'Salvati' })).toBeVisible();
+  await expect(savedHeading(page)).toBeVisible();
   await navigationLink(page, 'Chat').click();
 
   await expect(page).toHaveURL('/');
@@ -115,15 +115,11 @@ test('a place saved from the chat is listed under Salvati and can be removed', a
   await openChat(page);
   await askAQuestion(page);
 
-  await log(page)
-    .getByRole('button', { name: `Salva ${PLACE.place_name} nei preferiti` })
-    .click();
+  await saveButton(page, PLACE.place_name).click();
   await expect(page.locator('.app-toast')).toBeVisible();
   await navigationLink(page, 'Salvati').click();
 
-  const removeButton = page.getByRole('button', {
-    name: `Rimuovi ${PLACE.place_name} dai salvati`,
-  });
+  const removeButton = removeSavedButton(page, PLACE.place_name);
   await removeButton.click();
   await expect(removeButton).toHaveCount(0);
 });
@@ -151,7 +147,7 @@ test('the picker is a sheet on the phone, and Chiudi closes it', async ({ page, 
   await expect(page.locator(containerTag)).toBeVisible();
   await expect(regionSearch(page)).toBeFocused();
   await expect(regionOption(page, HOME_REGION)).toBeVisible();
-  await picker(page).getByRole('button', { name: 'Chiudi' }).click();
+  await closePickerButton(page).click();
 
   await expect(picker(page)).toHaveCount(0);
   await expect(regionButton(page)).toContainText(HOME_REGION);
@@ -216,25 +212,25 @@ test('a chosen theme stays when the system changes, until it follows the system 
   isMobile,
 }) => {
   await openChat(page);
-  const documentRoot = page.locator('html');
+  const root = documentRoot(page);
   const storedTheme = () => page.evaluate((key) => localStorage.getItem(key), THEME_KEY);
-  await expect(documentRoot).not.toHaveClass(DARK_CLASS);
+  await expect(root).not.toHaveClass(DARK_CLASS);
 
   await chooseTheme(page, isMobile, { control: 'Tema: come il sistema', choice: 'Chiaro' });
   expect(await storedTheme()).toBe('light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
   await expect(mainContent(page)).toBeFocused();
-  await expect(documentRoot).not.toHaveClass(DARK_CLASS);
+  await expect(root).not.toHaveClass(DARK_CLASS);
 
   await chooseTheme(page, isMobile, { control: 'Tema: chiaro', choice: 'Come il sistema' });
-  await expect(documentRoot).toHaveClass(DARK_CLASS);
+  await expect(root).toHaveClass(DARK_CLASS);
   expect(await storedTheme()).toBe('system');
 
   await chooseTheme(page, isMobile, { control: 'Tema: come il sistema', choice: 'Scuro' });
   expect(await storedTheme()).toBe('dark');
   await page.emulateMedia({ colorScheme: 'light' });
-  await expect(documentRoot).toHaveClass(DARK_CLASS);
+  await expect(root).toHaveClass(DARK_CLASS);
 });
 
 test('the theme menu checks the current choice, also by keyboard', async ({ page, isMobile }) => {
@@ -254,5 +250,5 @@ test('the theme menu checks the current choice, also by keyboard', async ({ page
   await page.keyboard.press('Enter');
 
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(page.locator('html')).toHaveClass(DARK_CLASS);
+  await expect(documentRoot(page)).toHaveClass(DARK_CLASS);
 });

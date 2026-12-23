@@ -1,50 +1,45 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CORS, mockBackend, SESSION_SECONDS, SUPABASE_STORAGE_KEY } from './support/mock-backend';
+import {
+  ANY_API_REQUEST,
+  BAD_REQUEST,
+  confirmPasswordField,
+  googleButton,
+  GUEST_PAGES,
+  mainLandmark,
+  mismatchError,
+  navigationLink,
+  NEW_PASSWORD,
+  newPasswordField,
+  newPasswordHeading,
+  OTHER_PASSWORD,
+  passwordUpdatedNotice,
+  REFRESH_REQUEST,
+  RENEWED_TOKEN,
+  renewedSession,
+  SAVED_REQUEST,
+  signOutButton,
+  storedSession,
+  UNAUTHORIZED_REPLY,
+  updatePasswordButton,
+} from './support/app-elements';
+import { CORS, mockBackend, SESSION_SECONDS } from './support/mock-backend';
 import { FAKE_USER, SAVED_ITEMS } from './support/mock-data';
 
-const UNAUTHORIZED = { status: 401, headers: CORS, json: { message: 'Unauthorized' } };
+const REFUSED = { ...UNAUTHORIZED_REPLY, headers: CORS };
 const TOO_MANY_REQUESTS = 429;
-const BAD_REQUEST = 400;
 const FOUND = 302;
 const RECOVER_REQUEST = /\/auth\/v1\/recover/;
 const AUTHORIZE_REQUEST = /\/auth\/v1\/authorize/;
-const REFRESH_REQUEST = /\/auth\/v1\/token\?grant_type=refresh_token/;
-const SAVED_REQUEST = /\/api\/v1\/saved-items/;
-const ANY_API_REQUEST = /\/api\/v1\//;
 const EMAIL_ADDRESS = 'test@example.com';
-const NEW_PASSWORD = 'Password123!';
-const OTHER_PASSWORD = 'DifferentPassword!';
 // What Google's sign-in puts in the address when it sends the browser back to the app.
 const RETURNED_SESSION = `#access_token=e2e&refresh_token=e2e&expires_in=${SESSION_SECONDS}&token_type=bearer`;
-const RENEWED_SESSION = {
-  access_token: 'renewed',
-  refresh_token: 'e2e',
-  token_type: 'bearer',
-  expires_in: SESSION_SECONDS,
-  user: FAKE_USER,
-};
 const PROTECTED_PAGES = [
   { path: '/saved', heading: 'Salvati' },
   { path: '/profile', heading: 'Profilo' },
 ];
-const GUEST_PAGES = ['/login', '/auth/forgot-password'];
 
-const mainContent = (page: Page) => page.getByRole('main');
-const googleButton = (page: Page) => page.getByRole('button', { name: 'Accedi con Google' });
 const emailField = (page: Page) => page.getByLabel('Email');
 const sendLinkButton = (page: Page) => page.getByRole('button', { name: 'Invia il link' });
-const newPasswordField = (page: Page) => page.getByLabel('Nuova password');
-const confirmPasswordField = (page: Page) => page.getByLabel('Conferma password');
-const updatePasswordButton = (page: Page) =>
-  page.getByRole('button', { name: 'Aggiorna la password' });
-const mismatchError = (page: Page) => page.getByText('Le password non coincidono');
-const chatLink = (page: Page) =>
-  page.getByRole('navigation', { name: 'Navigazione principale' }).getByRole('link', {
-    name: 'Chat',
-  });
-
-const storedSession = (page: Page) =>
-  page.evaluate((key) => localStorage.getItem(key), SUPABASE_STORAGE_KEY);
 
 /** Stands in for Google, which sends the browser back to the app already signed in. */
 async function answerGoogleSignIn(page: Page, baseURL: string): Promise<void> {
@@ -60,7 +55,7 @@ async function signOut(page: Page, isMobile: boolean): Promise<void> {
     await page.getByRole('button', { name: 'Menu account' }).click();
     await page.getByRole('menuitem', { name: 'Esci' }).click();
   } else {
-    await page.getByRole('button', { name: 'Esci' }).click();
+    await signOutButton(page).click();
   }
 }
 
@@ -111,7 +106,7 @@ test.describe('Forgot password flow', () => {
     releaseAnswer();
 
     await expect(
-      mainContent(page).getByText(
+      mainLandmark(page).getByText(
         'Controlla la posta: ti abbiamo inviato un link per reimpostare la password',
       ),
     ).toBeVisible();
@@ -140,7 +135,7 @@ test.describe('Update password flow', () => {
     await mockBackend(page);
     await page.goto('/auth/update-password');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Nuova password' })).toBeVisible();
+    await expect(newPasswordHeading(page)).toBeVisible();
     await expect(newPasswordField(page)).toBeVisible();
     await expect(confirmPasswordField(page)).toBeVisible();
     await expect(updatePasswordButton(page)).toBeVisible();
@@ -170,7 +165,7 @@ test.describe('Update password flow', () => {
     await confirmPasswordField(page).fill(NEW_PASSWORD);
     await updatePasswordButton(page).click();
 
-    await expect(mainContent(page).getByText('Password aggiornata')).toBeVisible();
+    await expect(passwordUpdatedNotice(page)).toBeVisible();
     await page.waitForURL('/');
   });
 
@@ -193,7 +188,7 @@ test.describe('Guarded pages', () => {
       await page.waitForURL(/\/login\?/);
       expect(new URL(page.url()).searchParams.get('returnUrl')).toBe(path);
       await googleButton(page).click();
-      await expect(chatLink(page)).toBeVisible();
+      await expect(navigationLink(page, 'Chat')).toBeVisible();
       await page.goto(path);
 
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
@@ -226,20 +221,20 @@ test.describe('Session', () => {
     expect(await storedSession(page)).toBeNull();
     await googleButton(page).click();
 
-    await expect(chatLink(page)).toBeVisible();
+    await expect(navigationLink(page, 'Chat')).toBeVisible();
     expect(await storedSession(page)).not.toBeNull();
   });
 
   test('a request refused for an old token is sent again with a new one', async ({ page }) => {
     await mockBackend(page);
     await page.route(REFRESH_REQUEST, (route) =>
-      route.fulfill({ headers: CORS, json: RENEWED_SESSION }),
+      route.fulfill({ headers: CORS, json: renewedSession(FAKE_USER) }),
     );
     // Every request with the old token is refused: the app may drop one and send another.
     await page.route(SAVED_REQUEST, (route) =>
-      route.request().headers()['authorization'] === `Bearer ${RENEWED_SESSION.access_token}`
+      route.request().headers()['authorization'] === `Bearer ${RENEWED_TOKEN}`
         ? route.fallback()
-        : route.fulfill(UNAUTHORIZED),
+        : route.fulfill(REFUSED),
     );
 
     await page.goto('/saved');
@@ -252,7 +247,7 @@ test.describe('Session', () => {
     await page.route(REFRESH_REQUEST, (route) =>
       route.fulfill({ status: BAD_REQUEST, headers: CORS, json: { error: 'invalid_grant' } }),
     );
-    await page.route(ANY_API_REQUEST, (route) => route.fulfill(UNAUTHORIZED));
+    await page.route(ANY_API_REQUEST, (route) => route.fulfill(REFUSED));
 
     await page.goto('/saved');
 
