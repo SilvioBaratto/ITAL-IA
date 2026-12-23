@@ -32,7 +32,8 @@ form {
   }
 }
 
-// As tall as the pill and its border: the negative margin takes it over the form's own padding.
+// A tap anywhere in the pill's height has to reach the field, its border included, so the field
+// takes over the form's own padding with a negative margin.
 .composer-field {
   display: flex;
   flex: 1;
