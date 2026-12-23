@@ -7,6 +7,8 @@ html {
   --app-gold: light-dark(#8a6508, #daa840);
   --app-info: light-dark(#1d4ed8, #60a5fa);
   --app-border-muted: light-dark(#f0ebe5, #332d28);
+  // For words set on a tint of the brand colour, where the brand colour itself falls below 4.5:1.
+  --app-primary-on-tint: color-mix(in srgb, var(--mat-sys-primary) 85%, var(--mat-sys-on-surface));
   // Fixed in both schemes: a photo under the text looks the same in light and dark.
   --app-on-image: #fff;
   --app-image-scrim: rgb(0 0 0 / 70%);

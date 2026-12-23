@@ -22,7 +22,7 @@ export const SAVED_CATEGORIES: Record<
   template: '{{ label() }}',
   styles: `
     :host {
-      --badge-color: var(--mat-sys-primary);
+      --badge-color: var(--app-primary-on-tint);
       display: inline-flex;
       padding: 2px 8px;
       border-radius: 9999px;

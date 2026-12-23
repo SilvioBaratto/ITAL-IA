@@ -4,7 +4,6 @@ $corner: 8px;
 $icon-size: 1rem;
 $zoom-duration: 200ms;
 $tint: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
-$tint-strong: color-mix(in srgb, var(--mat-sys-primary) 20%, transparent);
 
 :host {
   display: block;
@@ -96,13 +95,14 @@ img {
     min-height: $target-size;
     padding: 4px 6px 4px 12px;
     border-radius: var(--mat-sys-corner-full) 0 0 var(--mat-sys-corner-full);
-    color: var(--mat-sys-primary);
+    color: var(--app-primary-on-tint);
     font: var(--mat-sys-body-large);
     font-weight: 500;
     overflow-wrap: anywhere;
 
+    // Over the pill's own tint: a stronger one here would leave the words too faint.
     &:hover {
-      background: $tint-strong;
+      background: $tint;
     }
   }
 }

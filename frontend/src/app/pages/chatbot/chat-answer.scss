@@ -174,7 +174,7 @@ a {
   height: $source-number-size;
   border-radius: 50%;
   background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
-  color: var(--mat-sys-primary);
+  color: var(--app-primary-on-tint);
   font-size: var(--mat-sys-label-small-size);
   font-weight: 600;
 }

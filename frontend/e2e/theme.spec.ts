@@ -1,7 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   accountMenuButton,
+  answerLink,
   askAQuestion,
+  contrastOf,
   dialogContainer,
   emailField,
   firstSavedPlace,
@@ -20,16 +22,18 @@ import {
   regionButton,
   regionOption,
   smallText,
+  sourceNumber,
   spacedText,
 } from './support/app-elements';
 import { mockBackend } from './support/mock-backend';
-import { FAKE_USER, SAVED_ITEMS } from './support/mock-data';
+import { FAKE_USER, POIS, SAVED_ITEMS } from './support/mock-data';
 
 const PHONE = 390;
 const MEDIUM = 700;
 const DESKTOP = 1440;
 const EXPANDED_MIN_WIDTH = 840;
 const LAPTOP = 1024;
+const SMALL_TEXT_RATIO = 4.5;
 
 const confirmation = (page: Page) => page.getByRole('alertdialog');
 const cardActions = (page: Page) => page.locator('mat-card-actions').first();
@@ -172,6 +176,28 @@ test.describe('the look carried over to Material', () => {
 
     expect(await smallText(page)).toEqual([]);
   });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the brand colour stays readable on its own tint in ${theme}`, async ({ page }) => {
+      await mockBackend(page, { theme });
+      await page.setViewportSize({ width: DESKTOP, height: PHONE_HEIGHT });
+      const readable = (words: Locator) =>
+        expect.poll(() => contrastOf(words)).toBeGreaterThanOrEqual(SMALL_TEXT_RATIO);
+
+      await page.goto('/');
+      await askAQuestion(page);
+      await readable(sourceNumber(page));
+      await readable(answerLink(page));
+      await answerLink(page).hover();
+      await readable(answerLink(page));
+
+      await page.goto('/saved');
+      await readable(page.locator('app-saved-category-badge.is-restaurant').first());
+
+      await page.goto(`${REGION_PATH}/${POIS[0].id}`);
+      await readable(page.locator('app-italiapedia-poi .badge'));
+    });
+  }
 
   test('the region sheet keeps its text sizes and spacing', async ({ page }) => {
     await openAt(page, PHONE, '/');

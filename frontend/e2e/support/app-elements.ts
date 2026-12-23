@@ -127,6 +127,11 @@ export const suggestedPrompt = (page: Page) =>
 /** The first source that the faked answer lists. */
 export const answerSource = (page: Page) =>
   log(page).getByRole('listitem').filter({ hasText: CHAT_ANSWER.sources[0].title });
+/** The number that marks the first source the faked answer lists. */
+export const sourceNumber = (page: Page) => answerSource(page).locator('.source-number');
+/** The link to a web page that the faked answer suggests. */
+export const answerLink = (page: Page) =>
+  chatAnswer(page).getByRole('link', { name: CHAT_ANSWER.links![0].text });
 /** The button of an answer that saves `place`, or every button that saves some place. */
 export const saveButton = (page: Page, place?: string) =>
   log(page).getByRole('button', { name: place ? `Salva ${place} nei preferiti` : SAVE_LABEL });
@@ -153,6 +158,40 @@ export const removeSavedButton = (page: Page, place: string) =>
   page.getByRole('button', { name: `Rimuovi ${place} dai salvati` });
 /** The notice at the edge of the window, the undo of a removal included. */
 export const notice = (page: Page) => page.locator('.app-toast');
+
+/**
+ * Measures how far the words of an element stand out from what is painted behind them: the
+ * backgrounds of the element and of those around it, laid over one another.
+ *
+ * @param words - an element with a plain colour behind it, not a picture or a gradient
+ * @returns the WCAG contrast ratio, from 1 to 21
+ */
+export const contrastOf = (words: Locator) =>
+  words.evaluate((element) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    const paint = (colour: string) => {
+      context.fillStyle = colour;
+      context.fillRect(0, 0, 1, 1);
+    };
+    const luminance = () => {
+      const [red, green, blue] = Array.from(context.getImageData(0, 0, 1, 1).data, (value) => {
+        const share = value / 255;
+        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const paintBehind = (node: Element) => {
+      if (node.parentElement) paintBehind(node.parentElement);
+      paint(getComputedStyle(node).backgroundColor);
+    };
+    paintBehind(element);
+    const behind = luminance();
+    paint(getComputedStyle(element).color);
+    const [lighter, darker] = [luminance(), behind].sort((a, b) => b - a);
+    return (lighter + 0.05) / (darker + 0.05);
+  });
 
 const drawnText = (page: Page) =>
   page.evaluate(() =>

@@ -50,7 +50,7 @@ $tones: (
 }
 
 .badge {
-  --badge-color: var(--mat-sys-primary);
+  --badge-color: var(--app-primary-on-tint);
 
   padding: 2px 10px;
   border-radius: var(--mat-sys-corner-full);
