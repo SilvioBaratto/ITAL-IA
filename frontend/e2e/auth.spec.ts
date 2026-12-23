@@ -5,6 +5,7 @@ import {
   confirmPasswordField,
   emailField,
   errorAlert,
+  firstSavedPlace,
   FORGOT_PASSWORD_PATH,
   googleButton,
   GUEST_PAGES,
@@ -18,6 +19,7 @@ import {
   newPasswordField,
   newPasswordHeading,
   OTHER_PASSWORD,
+  pageHeading,
   passwordUpdatedNotice,
   RECOVER_REQUEST,
   REFRESH_REQUEST,
@@ -31,7 +33,7 @@ import {
   updatePasswordButton,
 } from './support/app-elements';
 import { CORS, mockBackend } from './support/mock-backend';
-import { FAKE_USER, SAVED_ITEMS } from './support/mock-data';
+import { FAKE_USER } from './support/mock-data';
 
 const REFUSED = { ...UNAUTHORIZED_REPLY, headers: CORS };
 const TOO_MANY_REQUESTS = 429;
@@ -71,7 +73,7 @@ test.describe('Sign-in screen', () => {
     await page.goto(LOGIN_PATH);
 
     await expect(page.getByText('ITAL-IA').first()).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: 'Bentornato' })).toBeVisible();
+    await expect(pageHeading(page, 'Bentornato')).toBeVisible();
     await expect(googleButton(page)).toBeVisible();
   });
 
@@ -99,9 +101,7 @@ test.describe('Forgot password flow', () => {
       await route.fallback();
     });
     await page.goto(FORGOT_PASSWORD_PATH);
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Reimposta la password' }),
-    ).toBeVisible();
+    await expect(pageHeading(page, 'Reimposta la password')).toBeVisible();
 
     await emailField(page).fill('nome');
     await emailField(page).blur();
@@ -195,7 +195,7 @@ test.describe('Guarded pages', () => {
       await expect(navigationLink(page, 'Chat')).toBeVisible();
       await page.goto(path);
 
-      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+      await expect(pageHeading(page, heading)).toBeVisible();
     });
   }
 
@@ -243,7 +243,7 @@ test.describe('Session', () => {
 
     await page.goto('/saved');
 
-    await expect(page.getByText(SAVED_ITEMS[0].name)).toBeVisible();
+    await expect(firstSavedPlace(page)).toBeVisible();
   });
 
   test('one that cannot be refreshed ends on the sign-in screen', async ({ page }) => {

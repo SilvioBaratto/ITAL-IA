@@ -14,6 +14,7 @@ import {
   HOME_REGION,
   log,
   mainContent,
+  menu,
   menuItem,
   navigationForm,
   navigationLink,
@@ -76,7 +77,7 @@ async function chooseTheme(
 ): Promise<void> {
   await openThemeMenu(page, isMobile, control);
   await themeChoice(page, choice).click();
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(menu(page)).toHaveCount(0);
 }
 
 test('the navigation moves between the chat and the saved places', async ({ page, isMobile }) => {
@@ -245,6 +246,6 @@ test('the theme menu checks the current choice, also by keyboard', async ({ page
   await themeChoice(page, 'Scuro').focus();
   await page.keyboard.press('Enter');
 
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(menu(page)).toHaveCount(0);
   await expect(documentRoot(page)).toHaveClass(DARK_CLASS);
 });

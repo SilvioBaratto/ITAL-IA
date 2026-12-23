@@ -9,6 +9,7 @@ import {
   dialogContainer,
   documentRoot,
   emptyChat,
+  firstSavedPlace,
   LOGIN_PATH,
   mainContent,
   mainNavigation,
@@ -19,6 +20,8 @@ import {
   newPasswordField,
   notice,
   PHONE_HEIGHT,
+  positionControl,
+  profileLink,
   REGION_PATH,
   regionButton,
   removeSavedButton,
@@ -249,12 +252,12 @@ test('the rail offers new chat, region, position, theme and profile', async ({ p
   for (const control of [
     newChatButton(rail),
     regionButton(rail),
-    rail.getByRole('button', { name: /Usa la mia posizione/ }),
+    positionControl(rail),
     themeControl(rail, /^Tema:/),
   ]) {
     await expect(control).toBeVisible();
   }
-  await rail.getByRole('link', { name: 'Profilo' }).click();
+  await profileLink(rail).click();
   await expect(page).toHaveURL('/profile');
 });
 
@@ -280,7 +283,7 @@ test('the position control is hidden when location is denied', async ({ page }) 
       Object.assign(new EventTarget(), { state: 'denied' }) as PermissionStatus;
   });
   await openAt(page, EXPANDED);
-  const position = page.getByRole('button', { name: /posizione/i });
+  const position = positionControl(page);
 
   await expect(navigationForm(page, 'sidebar')).toBeVisible();
   await expect(position).toHaveCount(0);
@@ -294,7 +297,7 @@ test('the position control is hidden when location is denied', async ({ page }) 
 
 test('the skip link moves focus to the main content without reloading', async ({ page }) => {
   await openAt(page, EXPANDED, '/saved');
-  await expect(page.getByText(SAVED_NAME)).toBeVisible();
+  await expect(firstSavedPlace(page)).toBeVisible();
   await page.evaluate(() => Object.assign(window, { sameDocument: true }));
 
   const skipLink = page.getByRole('link', { name: 'Vai al contenuto' });
@@ -320,7 +323,7 @@ test('announces the page that was opened', async ({ page }) => {
 for (const width of [MEDIUM, EXPANDED]) {
   test(`Escape leaves the side navigation in place at ${width}px`, async ({ page }) => {
     await openAt(page, width);
-    const profile = page.getByRole('link', { name: 'Profilo' });
+    const profile = profileLink(page);
     await profile.focus();
 
     await page.keyboard.press('Escape');
@@ -331,7 +334,7 @@ for (const width of [MEDIUM, EXPANDED]) {
 
 test('a short window keeps every rail control reachable', async ({ page }) => {
   await openAt(page, MEDIUM, '/', LANDSCAPE_PHONE_HEIGHT);
-  const profile = page.getByRole('link', { name: 'Profilo' });
+  const profile = profileLink(page);
 
   await profile.focus();
 

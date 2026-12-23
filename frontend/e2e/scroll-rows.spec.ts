@@ -27,11 +27,14 @@ const TABLE_COLUMNS = 8;
 const CODE_LINE_WORDS = 40;
 const [, SAVED_MUSEUM] = SAVED_ITEMS;
 const PLACE_PATH = `${REGION_PATH}/${POIS[0].id}`;
+const REGION_ROWS = '.region-row';
+const PLACE_ROWS = '.row';
+const SAVED_FILTER_ROWS = '.saved-filters';
 const ROW_PAGES = [
-  { name: 'Italiapedia', path: '/italiapedia', rows: '.region-row', count: 4 },
-  { name: 'a region', path: REGION_PATH, rows: '.row, .region-row', count: 2 },
-  { name: 'a place', path: PLACE_PATH, rows: '.row', count: 1 },
-  { name: 'the saved places', path: '/saved', rows: '.saved-filters', count: 2 },
+  { name: 'Italiapedia', path: '/italiapedia', rows: REGION_ROWS, count: 4 },
+  { name: 'a region', path: REGION_PATH, rows: `${PLACE_ROWS}, ${REGION_ROWS}`, count: 2 },
+  { name: 'a place', path: PLACE_PATH, rows: PLACE_ROWS, count: 1 },
+  { name: 'the saved places', path: '/saved', rows: SAVED_FILTER_ROWS, count: 2 },
 ];
 const ELSEWHERE: [region: string, category: SavedItemCategory][] = [
   ['toscana', 'WINE'],
@@ -54,7 +57,8 @@ const SPREAD_ITEMS: SavedItem[] = [
 // A headless browser hides scrollbars unless told otherwise, so none could be seen under test.
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
-const savedFilters = (page: Page) => page.locator('.saved-filters');
+const rowsMatching = (page: Page, selector: string) => page.locator(selector);
+const savedFilters = (page: Page) => rowsMatching(page, SAVED_FILTER_ROWS);
 const categoryFilters = (page: Page) => page.getByRole('listbox', { name: 'Filtra per categoria' });
 
 /** The room an element takes, what of it goes to scrollbars, and whether its content fits. */
@@ -110,7 +114,7 @@ test.describe('with a mouse', () => {
       page,
     }) => {
       await openNarrow(page, path);
-      const scrollingRows = page.locator(rows);
+      const scrollingRows = rowsMatching(page, rows);
       await expect(scrollingRows).toHaveCount(count);
 
       for (const row of await scrollingRows.all()) {
@@ -226,7 +230,7 @@ test.describe('on a touch screen', () => {
   for (const { name, path, rows, count } of ROW_PAGES) {
     test(`the rows of ${name} scroll without a bar`, async ({ page }) => {
       await openNarrow(page, path);
-      const scrollingRows = page.locator(rows);
+      const scrollingRows = rowsMatching(page, rows);
       await expect(scrollingRows).toHaveCount(count);
 
       for (const row of await scrollingRows.all()) {

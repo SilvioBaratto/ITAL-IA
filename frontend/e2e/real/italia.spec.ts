@@ -3,6 +3,7 @@ import { environment } from '../../src/environments/environment';
 import {
   bottomSheet,
   CHAT_STREAM_REQUEST,
+  chatAnswer,
   chooseRegion,
   closePickerButton,
   composer,
@@ -10,6 +11,7 @@ import {
   documentRoot,
   emptyChat,
   errorAlert,
+  followUpQuestions,
   HOME_REGION,
   log,
   mainContent,
@@ -30,6 +32,7 @@ import {
   suggestedPrompt,
   themeChoice,
   themeControl,
+  userMessage,
 } from '../support/app-elements';
 import {
   HAS_TEST_ACCOUNT,
@@ -49,9 +52,6 @@ test.skip(!HAS_TEST_ACCOUNT, NEEDS_TEST_ACCOUNT);
 // A trace would record the password that signs in.
 test.use({ trace: 'off' });
 
-const userMessage = (page: Page, text: string) =>
-  log(page).locator('.user-bubble', { hasText: text });
-
 /** Sends what `send` sends and waits until the model has finished answering it. */
 async function answerTo(page: Page, send: () => Promise<void>): Promise<void> {
   const stream = page.waitForResponse(CHAT_STREAM_REQUEST);
@@ -59,7 +59,7 @@ async function answerTo(page: Page, send: () => Promise<void>): Promise<void> {
   await (await stream).finished();
   await expect(log(page).locator('.typing, .cursor')).toHaveCount(0);
   await expect(errorAlert(log(page))).toHaveCount(0);
-  await expect(log(page).locator('app-chat-answer').last()).not.toBeEmpty();
+  await expect(chatAnswer(page).last()).not.toBeEmpty();
 }
 
 async function ask(page: Page, question: string): Promise<void> {
@@ -122,7 +122,7 @@ test.describe('chat', () => {
 
     await answerTo(page, () => suggestedPrompt(page).click());
 
-    await expect(log(page).locator('app-chat-answer')).toContainText(/\S{3,}/);
+    await expect(chatAnswer(page)).toContainText(/\S{3,}/);
   });
 
   test('an answer carries rich content', async ({ page }) => {
@@ -130,7 +130,7 @@ test.describe('chat', () => {
 
     await ask(page, 'Quali sono i migliori ristoranti di Trieste?');
 
-    const richContent = log(page).locator('app-chat-answer').locator('img, a[href], table');
+    const richContent = chatAnswer(page).locator('img, a[href], table');
     await expect(richContent.first()).toBeAttached();
   });
 
@@ -174,10 +174,7 @@ test.describe('chat', () => {
   test('a follow-up suggestion asks the next question', async ({ page }) => {
     await signIn(page);
     await ask(page, 'Parlami di Trieste');
-    const followUp = log(page)
-      .getByRole('group', { name: 'Domande suggerite' })
-      .getByRole('button')
-      .first();
+    const followUp = followUpQuestions(page).getByRole('button').first();
     const suggestion = (await followUp.textContent())!.trim();
 
     await followUp.click();

@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { RichChatResponse } from '../../src/app/models/chat.model';
 import { environment } from '../../src/environments/environment';
-import { CHAT_ANSWER } from './mock-data';
+import { CHAT_ANSWER, SAVED_ITEMS } from './mock-data';
 
 // What several specs or support modules share: the app's elements, and the values, requests and
 // replies that go with them. `mock-backend.ts` imports from here, never the other way round.
@@ -79,6 +79,9 @@ export const answerStream = (answer: RichChatResponse) => ({
 /** Where a locator looks: the whole page, or a part of it. */
 type Scope = Page | Locator;
 
+/** A first-level heading of `scope`, by the title it shows. */
+export const pageHeading = (scope: Scope, name: string) =>
+  scope.getByRole('heading', { level: 1, name });
 /** The `html` element, which carries the theme's class. */
 export const documentRoot = (page: Page) => page.locator('html');
 /** The page's main landmark. */
@@ -96,6 +99,10 @@ export const navigationLink = (page: Page, name: string) =>
 /** One of the three forms of the shell's navigation. */
 export const navigationForm = (page: Page, form: 'nav-bar' | 'nav-rail' | 'sidebar') =>
   page.getByTestId(form);
+/** The link to the profile, which the rail and the sidebar keep apart from the destinations. */
+export const profileLink = (scope: Scope) => scope.getByRole('link', { name: 'Profilo' });
+/** The control of the rail or the sidebar that shares the position, or names it once shared. */
+export const positionControl = (scope: Scope) => scope.getByRole('button', { name: /posizione/i });
 
 /** The chat's conversation, which holds the welcome screen while it is empty. */
 export const log = (page: Page) => page.getByRole('log', { name: 'Messaggi della chat' });
@@ -105,7 +112,15 @@ export const composer = (page: Page) => page.getByRole('textbox', { name: 'Messa
 export const sendButton = (page: Page) => page.getByRole('button', { name: 'Invia messaggio' });
 /** The heading of an empty conversation about `region`. */
 export const emptyChat = (page: Page, region = HOME_REGION) =>
-  log(page).getByRole('heading', { level: 1, name: `Scopri ${region}` });
+  pageHeading(log(page), `Scopri ${region}`);
+/** The answers of the model in the conversation, oldest first. */
+export const chatAnswer = (page: Page) => log(page).locator('app-chat-answer');
+/** The bubble of a question asked in the conversation. */
+export const userMessage = (page: Page, text: string) =>
+  log(page).locator('.user-bubble', { hasText: text });
+/** The questions that the latest answer suggests asking next. */
+export const followUpQuestions = (page: Page) =>
+  log(page).getByRole('group', { name: 'Domande suggerite' });
 /** The welcome screen's prompt that asks `SUGGESTED_PROMPT`. */
 export const suggestedPrompt = (page: Page) =>
   log(page).getByRole('button', { name: SUGGESTED_PROMPT });
@@ -130,8 +145,9 @@ export async function askAQuestion(page: Page): Promise<void> {
 }
 
 /** The title of the saved places page. */
-export const savedHeading = (page: Page) =>
-  page.getByRole('heading', { level: 1, name: 'Salvati' });
+export const savedHeading = (page: Page) => pageHeading(page, 'Salvati');
+/** The name of the first faked saved place, on the card that lists it. */
+export const firstSavedPlace = (page: Page) => page.getByText(SAVED_ITEMS[0].name);
 /** The button that removes `place` from the saved places. */
 export const removeSavedButton = (page: Page, place: string) =>
   page.getByRole('button', { name: `Rimuovi ${place} dai salvati` });
@@ -173,6 +189,8 @@ export async function chooseRegion(page: Page, name: string): Promise<void> {
 
 /** The phone's button that opens the account menu. */
 export const accountMenuButton = (page: Page) => page.getByRole('button', { name: 'Menu account' });
+/** An open menu, whichever control opened it. */
+export const menu = (page: Page) => page.getByRole('menu');
 /** The entries of an open menu, or the one called `name`. */
 export const menuItem = (page: Page, name?: string) => page.getByRole('menuitem', { name });
 /** The control that opens the theme menu; its name states the current choice. */
@@ -192,8 +210,7 @@ export const storedSession = (page: Page) =>
 /** The email field of the form that asks for a reset link. */
 export const emailField = (page: Page) => page.getByLabel('Email');
 /** The title of the page that sets a new password. */
-export const newPasswordHeading = (page: Page) =>
-  page.getByRole('heading', { level: 1, name: 'Nuova password' });
+export const newPasswordHeading = (page: Page) => pageHeading(page, 'Nuova password');
 /** The field for the new password. */
 export const newPasswordField = (page: Page) => page.getByLabel('Nuova password');
 /** The field that repeats the new password. */
