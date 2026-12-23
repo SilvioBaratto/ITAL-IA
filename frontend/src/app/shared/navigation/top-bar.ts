@@ -80,11 +80,7 @@ import { ThemeMenuComponent } from './theme-menu';
         class="account-menu-item"
         [matMenuTriggerFor]="themeMenu.menu()"
       >
-        <svg
-          matMenuItemIcon
-          [lucideIcon]="controls.isDark() ? icons.moon : icons.sun"
-          aria-hidden="true"
-        ></svg>
+        <svg matMenuItemIcon [lucideIcon]="controls.themeIcon()" aria-hidden="true"></svg>
         <span>{{ controls.themeLabel() }}</span>
       </button>
 

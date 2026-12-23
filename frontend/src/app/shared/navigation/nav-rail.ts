@@ -82,11 +82,7 @@ import { ThemeMenuComponent } from './theme-menu';
         matTooltipPosition="after"
         [matMenuTriggerFor]="themeMenu.menu()"
       >
-        <svg
-          matButtonIcon
-          [lucideIcon]="controls.isDark() ? icons.moon : icons.sun"
-          aria-hidden="true"
-        ></svg>
+        <svg matButtonIcon [lucideIcon]="controls.themeIcon()" aria-hidden="true"></svg>
       </button>
       <app-theme-menu #themeMenu />
 

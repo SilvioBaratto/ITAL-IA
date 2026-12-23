@@ -6,6 +6,7 @@ import { ChatActionsService } from '../../services/chat-actions.service';
 import { GeolocationService } from '../../services/geolocation.service';
 import { RegionService } from '../../services/region.service';
 import { ThemePreference, ThemeService } from '../../services/theme.service';
+import { icons } from '../icons';
 import { RegionPickerService } from '../region-picker/region-picker.service';
 
 const MAX_INITIALS = 2;
@@ -40,7 +41,8 @@ export class NavigationControlsService {
   /** Accessible name of the region button; it starts with the text that the button shows. */
   readonly regionButtonLabel = computed(() => `${this.regionName()}, cambia regione`);
 
-  readonly isDark = computed(() => this.themeService.isDark());
+  /** Icon of the theme control: a moon or a sun for the look on screen. */
+  readonly themeIcon = computed(() => (this.themeService.isDark() ? icons.moon : icons.sun));
   readonly themePreference = computed(() => this.themeService.theme());
   /** Names the current choice on the control that opens the theme menu. */
   readonly themeLabel = computed(() => {

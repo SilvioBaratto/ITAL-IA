@@ -67,7 +67,7 @@
   }
 
   <button type="button" class="sidebar-item" [matMenuTriggerFor]="themeMenu.menu()">
-    <svg [lucideIcon]="controls.isDark() ? icons.moon : icons.sun" aria-hidden="true"></svg>
+    <svg [lucideIcon]="controls.themeIcon()" aria-hidden="true"></svg>
     <span class="sidebar-item-text">{{ controls.themeLabel() }}</span>
   </button>
   <app-theme-menu #themeMenu />
