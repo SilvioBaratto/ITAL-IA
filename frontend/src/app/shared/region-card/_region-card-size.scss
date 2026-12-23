@@ -1,0 +1,12 @@
+@use 'breakpoints' as bp;
+
+/// The footprint of a region card, shared with the placeholders that stand in for one.
+@mixin size {
+  width: 11rem;
+  height: 13rem;
+
+  @include bp.up(expanded) {
+    width: 12rem;
+    height: 14rem;
+  }
+}

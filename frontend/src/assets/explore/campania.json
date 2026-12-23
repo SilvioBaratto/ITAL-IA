@@ -4,7 +4,6 @@
     {
       "id": "cosa-vedere",
       "label": "Cosa vedere",
-      "icon": "landmark",
       "prompts": [
         { "text": "Costiera Amalfitana", "fullPrompt": "Quali sono i borghi più belli della Costiera Amalfitana e come visitarli?" },
         { "text": "Scavi di Pompei", "fullPrompt": "Come organizzare la visita agli scavi di Pompei e cosa non perdere?" },
@@ -15,7 +14,6 @@
     {
       "id": "enogastronomia",
       "label": "Enogastronomia",
-      "icon": "utensils",
       "prompts": [
         { "text": "Pizza napoletana autentica", "fullPrompt": "Dove mangiare la migliore pizza napoletana a Napoli e qual è la sua storia?" },
         { "text": "Sfogliatella e pastiera", "fullPrompt": "Quali dolci tipici napoletani provare e dove trovare i migliori?" },
@@ -26,7 +24,6 @@
     {
       "id": "natura",
       "label": "Natura e outdoor",
-      "icon": "mountain",
       "prompts": [
         { "text": "Sentiero degli Dei", "fullPrompt": "Come percorrere il Sentiero degli Dei sulla Costiera Amalfitana?" },
         { "text": "Vesuvio e Cratere", "fullPrompt": "Come salire sul Vesuvio e cosa aspettarsi dalla visita al cratere?" },
@@ -37,7 +34,6 @@
     {
       "id": "cultura",
       "label": "Cultura e storia",
-      "icon": "book-open",
       "prompts": [
         { "text": "Museo Archeologico di Napoli", "fullPrompt": "Quali collezioni non perdere al Museo Archeologico Nazionale di Napoli?" },
         { "text": "Reggia di Caserta", "fullPrompt": "Come visitare la Reggia di Caserta e i suoi giardini reali?" },

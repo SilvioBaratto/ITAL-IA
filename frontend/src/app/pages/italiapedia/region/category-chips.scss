@@ -1,0 +1,18 @@
+@use 'chip-row';
+
+$mono-font: ('JetBrains Mono', ui-monospace, monospace);
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.row {
+  @include chip-row.row;
+}
+
+.count {
+  margin-inline-start: 6px;
+  font: var(--mat-sys-label-small);
+  font-family: $mono-font;
+}

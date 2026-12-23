@@ -1,7 +1,8 @@
 {
-  "name": "ITAL-IA — Discover Italy's Regions",
+  "name": "ITAL-IA — Scopri le regioni d'Italia",
   "short_name": "ITAL-IA",
-  "description": "AI-powered guide to discovering Italy's regions.",
+  "description": "La guida con intelligenza artificiale alla scoperta delle regioni d'Italia",
+  "lang": "it",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#faf8f5",

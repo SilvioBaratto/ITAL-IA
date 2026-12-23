@@ -1,0 +1,30 @@
+@use '@angular/material' as mat;
+@use '../auth-page';
+
+$logo-size: 16px;
+
+.auth-column {
+  text-align: center;
+}
+
+// Google's branding asks for a neutral surface and dark text around its mark.
+.google-button {
+  @include mat.button-overrides(
+    (
+      outlined-label-text-color: var(--mat-sys-on-surface),
+    )
+  );
+
+  width: 100%;
+  background: var(--mat-sys-surface-container);
+}
+
+.google-logo {
+  width: $logo-size;
+  height: $logo-size;
+  margin-inline-end: 8px;
+}
+
+.auth-error {
+  margin-top: 16px;
+}

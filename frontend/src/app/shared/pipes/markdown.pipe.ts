@@ -1,36 +1,79 @@
-import { inject, Pipe, PipeTransform } from '@angular/core';
-import { marked } from 'marked';
+import { inject, Pipe, PipeTransform, SecurityContext } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { marked } from 'marked';
 
-// Matches [N] where N is one or more digits, but NOT inside <a> tags or <code>/<pre> blocks.
-// Since marked.parse() already converts [text](url) to <a href="...">, remaining [N] are citations.
-const CITATION_PATTERN = /\[(\d+)\](?!<\/a>)/g;
+import { CITATION_ATTRIBUTE, CITATION_CLASS, citationKey } from '../citation';
 
-function inlineCitationLinks(html: string, msgId: string): string {
-  // Skip replacement inside <code> and <pre> blocks
-  const parts = html.split(/(<code[\s\S]*?<\/code>|<pre[\s\S]*?<\/pre>)/gi);
-  return parts.map((part, i) => {
-    // Odd indices are captured <code>/<pre> blocks — leave them untouched
-    if (i % 2 === 1) return part;
-    return part.replace(CITATION_PATTERN, (_, n: string) =>
-      `<sup class="citation-ref"><a data-citation="${msgId}-${n}" class="citation-link" role="link" tabindex="0" aria-label="Fonte ${n}">[${n}]</a></sup>`
-    );
-  }).join('');
+const CITATION_PATTERN = /\[(\d+)\]/g;
+// The sanitiser writes `<` and `>` as they are only around tags: inside text and attribute values
+// they become entities, so splitting here can never cut an attribute in two.
+const TAG_PATTERN = /(<[^>]*>)/;
+// A marker inside code is quoted text, and a button inside a link could not be pressed on its own.
+const VERBATIM_TAG_PATTERN = /^<(\/?)(?:a|code|pre)\b/;
+// marked ends a fenced block with a newline, which shows as an empty last line.
+const CODE_BLOCK_END_PATTERN = /\n(?=<\/code><\/pre>)/g;
+// The sanitiser keeps classes, and the app's styles are global: the overlay's alone would let an
+// answer lay a link over the whole window. A quote in text becomes an entity, so this only matches
+// inside tags.
+const CLASS_ATTRIBUTE_PATTERN = / class="[^"]*"/g;
+
+function citationButton(messageId: string, source: string): string {
+  const citation = `${CITATION_ATTRIBUTE}="${citationKey(messageId, source)}"`;
+  return (
+    `<sup class="citation-ref"><button type="button" ${citation} class="${CITATION_CLASS}" ` +
+    `aria-label="Fonte ${source}">[${source}]</button></sup>`
+  );
 }
 
+function verbatimDepthChange(tag: string): number {
+  const verbatim = VERBATIM_TAG_PATTERN.exec(tag);
+  if (!verbatim) return 0;
+  return verbatim[1] ? -1 : 1;
+}
+
+function addCitations(sanitised: string, messageId: string): string {
+  let verbatimDepth = 0;
+  const parts = sanitised.split(TAG_PATTERN).map((part, index) => {
+    // Splitting on a captured group puts the tags at the odd positions.
+    if (index % 2 === 1) {
+      verbatimDepth += verbatimDepthChange(part);
+      return part;
+    }
+    if (verbatimDepth > 0) return part;
+    return part.replace(CITATION_PATTERN, (_, source: string) => citationButton(messageId, source));
+  });
+  return parts.join('');
+}
+
+function wrapTables(sanitised: string): string {
+  return sanitised
+    .replaceAll('<table', '<div class="table-scroll"><table')
+    .replaceAll('</table>', '</table></div>');
+}
+
+/**
+ * Renders the markdown of a model's answer. The answer is untrusted: whatever HTML it holds or
+ * turns into is sanitised and loses its classes, and `[N]` markers in its text then become citation
+ * buttons.
+ */
 @Pipe({ name: 'markdown' })
 export class MarkdownPipe implements PipeTransform {
   private readonly sanitizer = inject(DomSanitizer);
 
-  transform(value: string | null | undefined, msgId?: string): SafeHtml {
+  /**
+   * @param value - the markdown; nothing gives an empty string
+   * @param messageId - tells the citations of one answer from those of another; characters that an
+   *   id cannot hold are left out
+   */
+  transform(value: string | null | undefined, messageId = ''): SafeHtml {
     if (!value) return '';
-    const html = marked.parse(value, { async: false }) as string;
-    const withCitations = inlineCitationLinks(html, msgId ?? '');
-    // Wrap tables in a horizontal-scroll container so wide tables never break
-    // the chat column layout (matches the Gemini-style overflow-x behaviour).
-    const withTables = withCitations
-      .replace(/<table>/g, '<div class="table-scroll"><table>')
-      .replace(/<\/table>/g, '</table></div>');
-    return this.sanitizer.bypassSecurityTrustHtml(withTables);
+    const parsed = marked.parse(value, { async: false }).replace(CODE_BLOCK_END_PATTERN, '');
+    const sanitised = (this.sanitizer.sanitize(SecurityContext.HTML, parsed) ?? '').replace(
+      CLASS_ATTRIBUTE_PATTERN,
+      '',
+    );
+    // Only fixed markup of our own may be added from here on: nothing sanitises it again.
+    const html = wrapTables(addCitations(sanitised, messageId));
+    return this.sanitizer.bypassSecurityTrustHtml(html);
   }
 }

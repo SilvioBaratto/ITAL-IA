@@ -1,0 +1,76 @@
+@use '@angular/material' as mat;
+
+$icon-size: 1rem;
+$icon-gap: 8px;
+$gap: 12px;
+// Tighter than inline, so that the three buttons share one line from 360px of width, also once
+// "Salva" has grown into "Salvato".
+$dock-gap: 8px;
+$dock-icon-gap: 4px;
+$dock-button-padding: 8px;
+$dock-inset: 12px;
+$dock-blur: 12px;
+// Translucent, so that the blurred page shows through.
+$dock-backdrop: color-mix(in srgb, var(--mat-sys-surface-container) 90%, transparent);
+
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $gap;
+}
+
+a,
+button {
+  @include mat.button-overrides(
+    (
+      outlined-label-text-color: var(--mat-sys-on-surface),
+    )
+  );
+}
+
+.is-maps {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--mat-sys-tertiary),
+      filled-label-text-color: var(--mat-sys-on-tertiary),
+      filled-state-layer-color: var(--mat-sys-on-tertiary),
+    )
+  );
+}
+
+button[aria-pressed='true'] svg {
+  color: var(--mat-sys-primary);
+}
+
+svg {
+  width: $icon-size;
+  height: $icon-size;
+  margin-inline-end: $icon-gap;
+}
+
+// Sticky rather than fixed, so that it takes its own room and rests on whatever is below the page.
+:host(.is-docked) {
+  position: sticky;
+  bottom: 0;
+  gap: $dock-gap;
+  padding: 8px $dock-inset;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  background: $dock-backdrop;
+  backdrop-filter: blur($dock-blur);
+
+  a,
+  button {
+    @include mat.button-overrides(
+      (
+        filled-horizontal-padding: $dock-button-padding,
+        outlined-horizontal-padding: $dock-button-padding,
+      )
+    );
+
+    flex: 1 1 auto;
+  }
+
+  svg {
+    margin-inline-end: $dock-icon-gap;
+  }
+}

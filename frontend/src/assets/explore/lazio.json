@@ -4,7 +4,6 @@
     {
       "id": "cosa-vedere",
       "label": "Cosa vedere",
-      "icon": "landmark",
       "prompts": [
         { "text": "Roma oltre il Colosseo", "fullPrompt": "Quali attrazioni meno turistiche di Roma meritano assolutamente una visita?" },
         { "text": "Musei Vaticani", "fullPrompt": "Come organizzare la visita ai Musei Vaticani e alla Cappella Sistina evitando le code?" },
@@ -15,7 +14,6 @@
     {
       "id": "enogastronomia",
       "label": "Enogastronomia",
-      "icon": "utensils",
       "prompts": [
         { "text": "Carbonara e amatriciana", "fullPrompt": "Dove mangiare la migliore carbonara e amatriciana a Roma?" },
         { "text": "Street food romano", "fullPrompt": "Quali sono i migliori cibi di strada romani e dove trovarli?" },
@@ -26,7 +24,6 @@
     {
       "id": "natura",
       "label": "Natura e outdoor",
-      "icon": "mountain",
       "prompts": [
         { "text": "Laghi del Lazio", "fullPrompt": "Quali laghi visitare nel Lazio tra Bolsena, Bracciano e il lago di Vico?" },
         { "text": "Monti Simbruini", "fullPrompt": "Quali sentieri e cascate esplorare nel Parco dei Monti Simbruini?" },
@@ -37,7 +34,6 @@
     {
       "id": "cultura",
       "label": "Cultura e storia",
-      "icon": "book-open",
       "prompts": [
         { "text": "Foro Romano e Palatino", "fullPrompt": "Come visitare il Foro Romano e il Palatino per capire la Roma antica?" },
         { "text": "Quartiere Trastevere", "fullPrompt": "Cosa rende Trastevere un quartiere unico e cosa vedere passeggiando?" },

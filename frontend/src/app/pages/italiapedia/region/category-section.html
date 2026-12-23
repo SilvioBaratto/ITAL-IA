@@ -1,0 +1,67 @@
+<div class="heading">
+  <h2>{{ section().label }}</h2>
+  @if (offersAll()) {
+    <button
+      matButton
+      type="button"
+      [attr.aria-label]="'Vedi tutti ' + section().count + ': ' + section().label"
+      (click)="seeAll.emit()"
+    >
+      Vedi tutti {{ section().count }}
+      <svg
+        matButtonIcon
+        iconPositionEnd
+        [lucideIcon]="icons.arrowRight"
+        strokeWidth="2"
+        aria-hidden="true"
+      ></svg>
+    </button>
+  }
+</div>
+
+@if (section().places.length > 0) {
+  <div class="places">
+    @for (poi of section().places; track poi.id) {
+      <app-poi-card [poi]="poi" />
+    }
+  </div>
+} @else if (section().loading) {
+  <div class="places" role="status">
+    <span class="sr-only">Caricamento dei luoghi</span>
+    @for (card of skeletonCards; track card) {
+      <app-skeleton [height]="cardSkeletonHeight" radius="var(--mat-sys-corner-large)" />
+    }
+  </div>
+}
+
+@if (section().failed) {
+  <app-load-error
+    class="below"
+    [message]="failure()"
+    [retryLabel]="'Riprova a caricare ' + section().label"
+    (retry)="retry.emit()"
+  />
+} @else if (hasMore()) {
+  <!-- Scrolling to it loads the next page; the button does the same for whoever would rather. -->
+  <div
+    class="below"
+    appOnVisible
+    [appOnVisibleDisabled]="section().loading"
+    (appOnVisible)="loadMore.emit()"
+  >
+    <button
+      matButton="tonal"
+      type="button"
+      [showProgress]="section().loading"
+      [disabled]="section().loading"
+      disabledInteractive
+      [attr.aria-label]="section().loading ? 'Carico altri…' : null"
+      (click)="loadMore.emit()"
+    >
+      <mat-progress-spinner progressIndicator mode="indeterminate" [diameter]="spinnerDiameter" />
+      Carica altri
+    </button>
+  </div>
+} @else if (section().paged && section().places.length > 0) {
+  <p class="below end">{{ section().total }} risultati — nessun altro da mostrare</p>
+}

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../environments/environment';
 import { RegionService } from './region.service';
@@ -13,15 +13,16 @@ describe('RegionService', () => {
 
   /** Sets up localStorage spies BEFORE the service is created, then injects it. */
   function setup(storedRegionId: string | null = null): void {
-    spyOn(localStorage, 'getItem').and.callFake((key: string) =>
+    // jsdom stores a property defined on a Storage instance as an item, so spy on the prototype.
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key: string) =>
       key === 'italia-region' ? storedRegionId : null,
     );
-    spyOn(localStorage, 'setItem');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
 
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
       ],
     });
@@ -32,6 +33,8 @@ describe('RegionService', () => {
   }
 
   afterEach(() => {
+    // Spies outlive their spec, and every spec file shares one global scope.
+    vi.restoreAllMocks();
     httpMock?.verify();
   });
 
@@ -71,17 +74,21 @@ describe('RegionService', () => {
 
   it('normalises group to lowercase from the API response', () => {
     setup(null);
-    httpMock.expectOne(ENDPOINT).flush([
-      { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: true },
-    ]);
+    httpMock
+      .expectOne(ENDPOINT)
+      .flush([
+        { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: true },
+      ]);
     expect(service.regions()[0].group).toBe('nord');
   });
 
   it('re-resolves selectedRegion.hasKB from the API response', () => {
     setup(null); // friuli-venezia-giulia, hasKB: true from static list
-    httpMock.expectOne(ENDPOINT).flush([
-      { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: false },
-    ]);
+    httpMock
+      .expectOne(ENDPOINT)
+      .flush([
+        { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: false },
+      ]);
     expect(service.selectedRegion().hasKB).toBe(false);
   });
 
@@ -105,12 +112,24 @@ describe('RegionService', () => {
 
   it('selectRegion does nothing for an unrecognised id', () => {
     setup(null);
-    httpMock.expectOne(ENDPOINT).flush([
-      { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: true },
-    ]);
+    httpMock
+      .expectOne(ENDPOINT)
+      .flush([
+        { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: true },
+      ]);
     service.selectRegion('nonexistent');
     expect(service.selectedRegion().id).toBe('friuli-venezia-giulia');
     expect(localStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('names a region by its id, and keeps an id it does not know', () => {
+    setup(null);
+    httpMock
+      .expectOne(ENDPOINT)
+      .flush([{ id: 'toscana', name: 'Toscana', group: 'CENTRO', hasKB: false }]);
+
+    expect(service.nameOf('toscana')).toBe('Toscana');
+    expect(service.nameOf('atlantide')).toBe('atlantide');
   });
 
   it('selectedRegionHasKB reflects the selected region', () => {

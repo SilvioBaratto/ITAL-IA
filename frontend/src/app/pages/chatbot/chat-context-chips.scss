@@ -1,0 +1,68 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+
+$chip-height: 28px;
+$icon-size: 0.75rem;
+
+:host {
+  display: none;
+
+  @include bp.up(medium) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+svg {
+  flex: none;
+  width: $icon-size;
+  height: $icon-size;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: $chip-height;
+  padding: 2px 10px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-full);
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.is-warning {
+  border-color: color-mix(in srgb, var(--app-warning) 30%, transparent);
+  background: color-mix(in srgb, var(--app-warning) 10%, transparent);
+  color: var(--app-warning);
+}
+
+.is-success {
+  border-color: color-mix(in srgb, var(--app-success) 30%, transparent);
+  background: color-mix(in srgb, var(--app-success) 10%, transparent);
+  color: var(--app-success);
+}
+
+button {
+  @include mat.button-overrides(
+    (
+      outlined-container-shape: 9999px,
+      outlined-container-height: $chip-height,
+      outlined-horizontal-padding: 10px,
+      outlined-label-text-color: var(--mat-sys-on-surface-variant),
+      outlined-label-text-size: var(--mat-sys-body-small-size),
+      outlined-label-text-weight: 400,
+      outlined-outline-color: var(--mat-sys-outline-variant),
+      outlined-state-layer-color: var(--mat-sys-primary),
+    )
+  );
+
+  background: var(--mat-sys-surface-container-highest);
+
+  svg {
+    margin-inline-end: 6px;
+  }
+}

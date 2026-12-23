@@ -1,0 +1,43 @@
+<mat-card appearance="outlined" role="region" aria-labelledby="region-title">
+  <h1 id="region-title">{{ name() }}</h1>
+  <p class="summary">
+    Scopri i luoghi più belli, le tradizioni locali e le eccellenze di {{ name() }}: musei,
+    ristoranti, parchi, monumenti e molto altro raccolti in un'unica guida.
+  </p>
+
+  @if (loading()) {
+    <div class="numbers">
+      @for (width of skeletonWidths; track width) {
+        <app-skeleton
+          [width]="width"
+          [height]="skeletonHeight"
+          radius="var(--mat-sys-corner-full)"
+        />
+      }
+    </div>
+  } @else if (failed()) {
+    <app-load-error
+      message="Impossibile caricare i numeri di questa regione"
+      retryLabel="Riprova a caricare i numeri"
+      (retry)="retry.emit()"
+    />
+  } @else {
+    <ul class="numbers" role="list" aria-label="Statistiche della regione">
+      <li>
+        <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
+        {{ placeCount() }} luoghi
+      </li>
+      @if (categoryCount() > 0) {
+        <li>
+          <svg [lucideIcon]="icons.layers" aria-hidden="true"></svg>
+          {{ categoryCount() }} categorie
+        </li>
+      }
+    </ul>
+  }
+
+  <button matButton="filled" type="button" (click)="chat.emit()">
+    <svg matButtonIcon [lucideIcon]="icons.messageCircle" aria-hidden="true"></svg>
+    Chatta su questa regione
+  </button>
+</mat-card>

@@ -1,0 +1,38 @@
+@use 'breakpoints' as bp;
+
+$height: 14rem;
+$height-wide: 18rem;
+
+// No box of its own, so that a photo left out leaves no gap behind.
+:host {
+  display: contents;
+}
+
+.frame {
+  position: relative;
+  flex: none;
+  height: $height;
+  overflow: hidden;
+  border-radius: var(--mat-sys-corner-large);
+  background: var(--mat-sys-surface-container-highest);
+
+  @include bp.up(medium) {
+    height: $height-wide;
+  }
+}
+
+app-skeleton,
+img {
+  position: absolute;
+  inset: 0;
+}
+
+img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+
+  &.is-loading {
+    opacity: 0;
+  }
+}

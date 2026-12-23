@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-Full-stack Italy regional discovery chatbot. NestJS 11 backend, Angular 21 frontend, Supabase (PostgreSQL + Auth), Qdrant vector DB, LangChain/LangGraph for LLM integration. Currently covers Friuli Venezia Giulia. No local database — everything hits hosted Supabase.
+Full-stack Italy regional discovery chatbot. NestJS 11 backend, Angular 22 frontend (Angular Material 3), Supabase (PostgreSQL + Auth), Qdrant vector DB, LangChain/LangGraph for LLM integration. Currently covers Friuli Venezia Giulia. No local database — everything hits hosted Supabase.
 
 Live at [italia.silviobaratto.com](https://italia.silviobaratto.com).
 
@@ -37,6 +37,8 @@ npx prisma studio                    # Visual DB editor
 cd frontend
 ng serve                             # Dev server on :4200
 ng build --configuration=production
+npm test -- --watch=false            # Vitest unit tests
+npm run format                       # Prettier over sources and browser tests
 npx playwright test                  # E2E tests (desktop + mobile)
 ```
 
@@ -72,7 +74,7 @@ Path aliases in `tsconfig.json`: `@/*` -> `src/*`, `@generated/prisma`, `@genera
 
 ## Frontend architecture (`frontend/`)
 
-Angular 21 with standalone components, signals, OnPush change detection, zoneless (`provideZonelessChangeDetection`).
+Angular 22 with Angular Material 3, standalone components, signals, OnPush change detection, zoneless (`provideZonelessChangeDetection`). The interface is in Italian (`<html lang="it">`).
 
 ### State management
 
@@ -88,20 +90,31 @@ All state lives in signals. No external state library. Services hold shared stat
 - **region** — holds 20 hardcoded regions as initial state, refreshes `hasKb` from API. Persists selected region to localStorage.
 - **explore** — loads per-region quick-prompt JSON from `assets/explore/`. Falls back to `_default.json`.
 - **saved-items** — signal-based store backed by API. Optimistic updates with rollback.
-- **theme** — light/dark/system. Persisted to localStorage, applies `.dark` class to `<html>`.
-- **mobile-chat-bridge** — decouples bottom tab bar from chatbot component. Suppresses nav auto-hide during programmatic scroll.
+- **theme** — the user chooses system (the default), light or dark from a menu; a chosen light or dark stays when the OS changes. Persisted to localStorage, applies `.dark` class to `<html>`.
+- **chat-actions** — the composer draft, and requests for a new chat from outside the chat page.
+- **italiapedia** — places, comuni and category counts for the Italiapedia pages.
+- **account**, **geolocation**, **toast** — account deletion, the user's position, snack bar notices.
 
 ### Routing
 
-Auth-protected shell (`LayoutComponent`) wraps `/` (chatbot), `/saved`, `/profile`. Guest routes: `/login`, `/auth/forgot-password`, `/auth/update-password`. Catch-all 404.
+Auth-protected shell (`LayoutComponent`) wraps `/` (chatbot), `/italiapedia` (with `/:regionId` and `/:regionId/:poiId`), `/saved`, `/profile`. Guest routes: `/login`, `/auth/forgot-password`. `/auth/update-password` has no guard. Catch-all 404.
+
+The shell shows a top bar and bottom navigation bar below 600px, a navigation rail from 600px and a sidebar from 840px.
 
 ### Styling
 
-Tailwind CSS v4, mobile-first. The `markdown.pipe.ts` transforms markdown to SafeHtml using `marked`, injecting `[N]` citation patterns as clickable `<sup>` links.
+`src/theme.scss` (the Material 3 theme) is the only global stylesheet; it uses the partials in `src/styles/`. Component styles are SCSS that reads `--mat-sys-*` and `--app-*` tokens, with no colour literals. Breakpoints are 600, 840, 1200 and 1600px (`styles/_breakpoints.scss`). Scrollbars are hidden by default; a container that scrolls, up and down or sideways, carries `.scroll-pane` to show a thin bar to a mouse (`appHorizontalScroll` adds it to its host, and markdown code blocks use the mixin of `styles/_thin-scrollbar.scss`). Icons come from Lucide.
+
+`markdown.pipe.ts` renders a model's answer with `marked`, sanitises it and turns `[N]` markers into citation buttons.
 
 ### E2E tests
 
-Playwright in `e2e/`. Tests desktop (1280x720) and mobile (Pixel 5). Run with `npx playwright test`.
+Playwright in `e2e/`, on desktop (1280x720) and mobile (Pixel 5) projects. The API and Supabase Auth are faked (`e2e/support/mock-backend.ts`), so no backend or account is needed. Run with `npx playwright test`.
+
+The specs in `e2e/real/` are the exception: they sign in to a real account and use the real backend and model, and skip unless `TEST_EMAIL` and `TEST_PASSWORD` are set. To run them, start the API on :3005 (`cd api && npm run start:dev`), set the two variables in the environment, and run `npx playwright test e2e/real --workers=1` — one at a time, since they share the account and the API's request limit. The API accepts the app from port 4200 or 4300 unless `CORS_ORIGINS` says otherwise. Password changes, mail, sign-out and account deletion are faked, and a place a test saves is removed again (`e2e/real/support/account.ts`).
+
+- `E2E_PORT` — port of the app under test (default 4200). Set it when another checkout already serves 4200.
+- `SHOTS_SET` — folder name under `e2e-screenshots/`; `visual.spec.ts` takes screenshots only when it is set.
 
 ## Environment variables (`api/.env`)
 
@@ -174,7 +187,7 @@ On a local (non-Supabase) Postgres where the user has CREATE DATABASE privileges
 
 ## Conventions
 
-- Angular: standalone components (don't set `standalone: true`, it's the default), `inject()` not constructor injection, `input()`/`output()` not decorators, native control flow (`@if`, `@for`, `@switch`), `ChangeDetectionStrategy.OnPush` on every component
+- Angular: standalone components (don't set `standalone: true`, it's the default), `inject()` not constructor injection, `input()`/`output()` not decorators, native control flow (`@if`, `@for`, `@switch`), `ChangeDetectionStrategy.OnPush` on every component, `host` object instead of host decorators, `class`/`style` bindings instead of `ngClass`/`ngStyle`
 - DTOs: `Create<Entity>Dto`, `Update<Entity>Dto`, `<Entity>ResponseDto` pattern, Zod-based via nestjs-zod
 - API routes: all under `/api/v1`, protected by default, opt-out with `@Public()`
 - Frontend npm: use `--legacy-peer-deps` flag

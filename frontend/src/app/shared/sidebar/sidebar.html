@@ -1,107 +1,79 @@
-<aside
-  class="fixed left-0 top-0 z-50 h-dvh w-64 bg-surface-raised border-r border-border flex flex-col transition-transform duration-200 motion-reduce:transition-none md:z-30 md:translate-x-0"
-  [class.translate-x-0]="showSidebar()" [class.-translate-x-full]="!showSidebar()">
+<div class="sidebar-brand">
+  <span class="sidebar-wordmark">ITAL-IA</span>
+  <span class="sidebar-tagline">Scopri le regioni d'Italia</span>
+</div>
 
-  <!-- Header -->
-  <div class="hidden md:flex flex-col justify-center h-16 px-5 border-b border-border">
-    <span class="font-display font-bold text-text tracking-tight">ITAL-IA</span>
-    <span class="text-[10px] text-text-tertiary -mt-0.5">Discover Italy's Regions</span>
-  </div>
+<div class="sidebar-group sidebar-region">
+  <button
+    type="button"
+    class="sidebar-item"
+    [attr.aria-label]="controls.regionButtonLabel()"
+    (click)="controls.chooseRegion()"
+  >
+    <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
+    <span class="sidebar-item-text">{{ controls.regionName() }}</span>
+    <svg [lucideIcon]="icons.chevronDown" strokeWidth="2" aria-hidden="true"></svg>
+  </button>
+</div>
 
-  <!-- Mobile close -->
-  <div class="flex items-center justify-between h-14 px-4 border-b border-border md:hidden">
-    <div>
-      <span class="font-display font-bold text-text tracking-tight">ITAL-IA</span>
-      <span class="text-[10px] text-text-tertiary block -mt-0.5">Discover Italy's Regions</span>
-    </div>
-    <button (click)="closeSidebar.emit()"
-      class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-inset transition-colors"
-      aria-label="Close menu">
-      <svg lucideX class="w-4 h-4" aria-hidden="true"></svg>
-    </button>
-  </div>
+<div class="sidebar-group">
+  <button type="button" class="sidebar-item" (click)="controls.newChat()">
+    <svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>
+    <span class="sidebar-item-text">Nuova chat</span>
+  </button>
+</div>
 
-  <!-- Region Selector (desktop only) -->
-  <div class="hidden md:block px-2 py-2 border-b border-border">
-    <app-region-selector />
-  </div>
-
-  <!-- New Chat -->
-  <div class="px-3 pt-3">
-    <button (click)="onNewChat()"
-      class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-md text-sm font-medium text-text-secondary hover:text-text hover:bg-surface-inset transition-colors motion-reduce:transition-none min-h-11"
-      aria-label="Start a new chat">
-      <svg lucidePlus class="w-4 h-4" aria-hidden="true"></svg>
-      <span>New chat</span>
-    </button>
-  </div>
-
-  <!-- Navigation -->
-  <nav class="flex-1 px-3 py-3">
-    @for (item of navItems; track item.route) {
-    <a [routerLink]="item.route" routerLinkActive="bg-primary-light text-primary"
+<nav class="sidebar-group sidebar-destinations" aria-label="Navigazione principale">
+  @for (item of navItems; track item.route) {
+    <a
+      class="sidebar-item"
+      [routerLink]="item.route"
+      routerLinkActive="is-active"
+      ariaCurrentWhenActive="page"
       [routerLinkActiveOptions]="{ exact: item.exact }"
-      class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-sm text-text-secondary hover:text-text hover:bg-surface-inset transition-colors mb-0.5"
-      (click)="onNavClick()">
-      @switch (item.icon) {
-      @case ('chat') {
-      <svg lucideMessageCircle class="w-4 h-4" aria-hidden="true"></svg>
-      }
-      @case ('italiapedia') {
-      <svg lucideBookOpen class="w-4 h-4" aria-hidden="true"></svg>
-      }
-      @case ('saved') {
-      <svg lucideBookmark class="w-4 h-4" aria-hidden="true"></svg>
-      }
-      }
-      <span>{{ item.sidebarLabel }}</span>
+    >
+      <svg [lucideIcon]="item.icon" aria-hidden="true"></svg>
+      <span class="sidebar-item-text">{{ item.label }}</span>
     </a>
-    }
-  </nav>
+  }
+</nav>
 
-  <!-- Footer actions: profile + theme toggle + logout -->
-  <div class="px-3 py-3 border-t border-border space-y-0.5">
-    <!-- Profile -->
-    <a routerLink="/profile" routerLinkActive="bg-primary-light text-primary"
-      class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-sm text-text-secondary hover:text-text hover:bg-surface-inset transition-colors motion-reduce:transition-none min-h-11"
-      (click)="onNavClick()">
-      <svg lucideUser class="w-4 h-4" aria-hidden="true"></svg>
-      <span>Profilo</span>
-    </a>
+<div class="sidebar-group sidebar-footer">
+  <a
+    class="sidebar-item"
+    routerLink="/profile"
+    routerLinkActive="is-active"
+    ariaCurrentWhenActive="page"
+  >
+    <svg [lucideIcon]="icons.user" aria-hidden="true"></svg>
+    <span class="sidebar-item-text">Profilo</span>
+  </a>
 
-    <!-- Position -->
-    @if (geoService.isAvailable() && !geoService.isDenied()) {
-    <button (click)="requestLocation()" [disabled]="geoService.loading()"
-      class="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-md text-sm text-text-secondary hover:text-text hover:bg-surface-inset transition-colors motion-reduce:transition-none min-h-11 disabled:opacity-50"
-      [attr.aria-label]="geoService.hasPosition() ? geoService.displayLocation() : 'Usa la mia posizione'">
-      @if (geoService.loading()) {
-      <svg lucideLoader class="w-4 h-4 animate-spin shrink-0" aria-hidden="true"></svg>
-      } @else {
-      <svg lucideLocate class="w-4 h-4 shrink-0" [class.text-success]="geoService.hasPosition()" aria-hidden="true"></svg>
-      }
-      <span class="truncate">{{ geoService.hasPosition() ? (geoService.comuneName() || 'Posizione attiva') : 'Posizione' }}</span>
+  @if (controls.location(); as location) {
+    <button
+      type="button"
+      class="sidebar-item"
+      [class.is-located]="location.hasPosition"
+      [disabled]="location.loading"
+      (click)="controls.locate()"
+    >
+      <svg
+        [lucideIcon]="location.loading ? icons.loader : icons.locate"
+        [class]="location.loading ? 'app-spin' : ''"
+        aria-hidden="true"
+      ></svg>
+      <span class="sidebar-item-text">{{ location.label }}</span>
     </button>
-    }
+  }
 
-    <!-- Theme toggle -->
-    <button (click)="themeService.toggleTheme()"
-      class="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-md text-sm text-text-secondary hover:text-text hover:bg-surface-inset transition-colors motion-reduce:transition-none min-h-11"
-      [attr.aria-label]="themeService.isDark() ? 'Passa alla modalità chiara' : 'Passa alla modalità scura'"
-      [attr.aria-pressed]="themeService.isDark()">
-      @if (themeService.isDark()) {
-      <svg lucideSun class="w-4 h-4" aria-hidden="true"></svg>
-      <span>Modalità chiara</span>
-      } @else {
-      <svg lucideMoon class="w-4 h-4" aria-hidden="true"></svg>
-      <span>Modalità scura</span>
-      }
-    </button>
+  <button type="button" class="sidebar-item" [matMenuTriggerFor]="themeMenu.menu()">
+    <svg [lucideIcon]="controls.themeIcon()" aria-hidden="true"></svg>
+    <span class="sidebar-item-text">{{ controls.themeLabel() }}</span>
+  </button>
+  <app-theme-menu #themeMenu />
 
-    <!-- Logout -->
-    <button (click)="onLogout()"
-      class="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-md text-sm text-text-secondary hover:text-text hover:bg-surface-inset transition-colors">
-      <svg lucideLogOut class="w-4 h-4" aria-hidden="true"></svg>
-      <span>Sign out</span>
-    </button>
-  </div>
-</aside>
+  <button type="button" class="sidebar-item" (click)="controls.signOut()">
+    <svg [lucideIcon]="icons.logOut" aria-hidden="true"></svg>
+    <span class="sidebar-item-text">Esci</span>
+  </button>
+</div>

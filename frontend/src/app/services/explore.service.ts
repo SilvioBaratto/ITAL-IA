@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ExploreCategory, ExploreData } from '../models/explore.model';
 import { RegionService } from './region.service';
@@ -18,8 +18,6 @@ export class ExploreService {
   readonly prompts = this.categoriesSignal.asReadonly();
   readonly loading = this.loadingSignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
-
-  readonly hasPrompts = computed(() => this.categoriesSignal().length > 0);
 
   constructor() {
     effect(() => {

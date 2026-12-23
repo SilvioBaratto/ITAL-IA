@@ -104,3 +104,6 @@ uses [SemVer](https://semver.org/) once a first tagged release exists.
   (now run with coverage enforcement). The `lint` script's glob was also
   fixed — it pointed at a `test/` directory that doesn't exist in this
   project, so it silently linted nothing before.
+- `mysql2`, which Prisma pins at a version open to SQL injection
+  ([GHSA-f763-mv98-7rv9](https://github.com/advisories/GHSA-f763-mv98-7rv9)),
+  is overridden to 3.27.0. The API itself connects to PostgreSQL.

@@ -5,7 +5,8 @@
   "private": true,
   "license": "MIT",
   "overrides": {
-    "effect": "3.22.6"
+    "effect": "3.22.6",
+    "mysql2": "3.27.0"
   },
   "scripts": {
     "build": "nest build",

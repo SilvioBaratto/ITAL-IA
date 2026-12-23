@@ -1,0 +1,34 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { LucideDynamicIcon } from '@lucide/angular';
+
+import { icons } from '../../../shared/icons';
+
+/** Says that a part of the page could not be loaded, and offers to try again. */
+@Component({
+  selector: 'app-load-error',
+  imports: [MatButton, LucideDynamicIcon],
+  template: `
+    <p role="alert">{{ message() }}</p>
+    <button
+      matButton="outlined"
+      type="button"
+      [attr.aria-label]="retryLabel()"
+      (click)="retry.emit()"
+    >
+      <svg matButtonIcon [lucideIcon]="icons.rotateCcw" aria-hidden="true"></svg>
+      Riprova
+    </button>
+  `,
+  styleUrl: './load-error.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LoadErrorComponent {
+  protected readonly icons = icons;
+
+  /** What could not be loaded. */
+  readonly message = input.required<string>();
+  /** The button's full name, which tells it apart from other retries; it starts with "Riprova". */
+  readonly retryLabel = input.required<string>();
+  readonly retry = output<void>();
+}

@@ -1,0 +1,47 @@
+$code-size: 8rem;
+$code-opacity: 0.2;
+$text-width: 24rem;
+$icon-size: 1rem;
+
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.not-found-code {
+  margin-bottom: 8px;
+  color: var(--mat-sys-primary);
+  font-family: var(--mat-sys-headline-large-font);
+  font-size: $code-size;
+  font-weight: 800;
+  line-height: 1;
+  opacity: $code-opacity;
+  user-select: none;
+}
+
+h1 {
+  font: var(--mat-sys-headline-large);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.not-found-text {
+  max-width: $text-width;
+  margin-top: 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+a {
+  margin-top: 32px;
+
+  svg {
+    width: $icon-size;
+    height: $icon-size;
+    margin-inline-end: 8px;
+  }
+}

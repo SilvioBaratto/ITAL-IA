@@ -5,6 +5,10 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 
 const STORAGE_KEY = 'italia-theme';
 
+// Has to match the duration of the `html.theme-transitioning` rule in `styles/_base.scss`: removing
+// the class sooner would cut the colour fade short.
+const THEME_TRANSITION_MS = 150;
+
 function readStoredPreference(): ThemePreference {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -23,12 +27,10 @@ function readStoredPreference(): ThemePreference {
 export class ThemeService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly osDark = signal(
-    this.isBrowser ? window.matchMedia('(prefers-color-scheme: dark)').matches : false
+    this.isBrowser ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
   );
 
-  readonly theme = signal<ThemePreference>(
-    this.isBrowser ? readStoredPreference() : 'system'
-  );
+  readonly theme = signal<ThemePreference>(this.isBrowser ? readStoredPreference() : 'system');
 
   readonly isDark = computed(() => {
     const preference = this.theme();
@@ -50,19 +52,21 @@ export class ThemeService {
     }
   }
 
-  toggleTheme(): void {
-    const current = this.theme();
-    const next: ThemePreference =
-      current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system';
-
+  /**
+   * Applies a theme choice and remembers it.
+   *
+   * @param preference - `light` or `dark` holds that look whatever the OS does; `system` follows
+   *   the OS
+   */
+  setTheme(preference: ThemePreference): void {
     if (this.isBrowser) {
       const html = document.documentElement;
       html.classList.add('theme-transitioning');
-      setTimeout(() => html.classList.remove('theme-transitioning'), 150);
-      localStorage.setItem(STORAGE_KEY, next);
+      setTimeout(() => html.classList.remove('theme-transitioning'), THEME_TRANSITION_MS);
+      localStorage.setItem(STORAGE_KEY, preference);
     }
 
-    this.theme.set(next);
+    this.theme.set(preference);
   }
 
   private applyTheme(dark: boolean): void {

@@ -7,6 +7,8 @@ import {
   untracked,
   OnInit,
 } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatCard } from '@angular/material/card';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { RegionService } from '../../../services/region.service';
@@ -15,8 +17,27 @@ import { GeolocationService } from '../../../services/geolocation.service';
 import { RegionCardComponent } from '../../../shared/region-card/region-card';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { Region, RegionGroup } from '../../../models/region.model';
-import { LucideArrowRight, LucideMapPin } from '@lucide/angular';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { icons } from '../../../shared/icons';
+import { SkeletonComponent } from '../../../shared/skeleton/skeleton';
 import { HorizontalScrollDirective } from '../../../shared/utils/horizontal-scroll.directive';
+import {
+  WindowSizeClass,
+  WindowSizeClassService,
+} from '../../../shared/layout/window-size-class.service';
+
+// Cards of a row in view without scrolling it, whole or in part.
+const CARDS_IN_VIEW: Record<WindowSizeClass, number> = {
+  compact: 2,
+  medium: 3,
+  expanded: 4,
+  large: 5,
+  extraLarge: 5,
+};
+
+// Enough placeholders to fill the screen as the four macro-areas would.
+const SKELETON_ROW_COUNT = 4;
+const SKELETON_CARDS_PER_ROW = 4;
 
 const GROUP_ORDER: RegionGroup[] = ['nord', 'centro', 'sud', 'isole'];
 
@@ -34,6 +55,7 @@ const GROUP_ARIA_LABELS: Record<RegionGroup, string> = {
   isole: 'Isole',
 };
 
+/** The regions of one macro-area, with the names the area goes by on screen. */
 export interface RegionGroupEntry {
   group: RegionGroup;
   label: string;
@@ -41,30 +63,44 @@ export interface RegionGroupEntry {
   regions: Region[];
 }
 
+/** The Italiapedia home: the featured region, then every region by macro-area. */
 @Component({
   selector: 'app-italiapedia-landing',
   templateUrl: './italiapedia-landing.html',
+  styleUrl: './italiapedia-landing.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // Match the chatbot layout contract: the page host is a flex child of
-  // the layout's main element (`flex-1 flex flex-col min-h-0`), so it
-  // must itself own its scrolling. Without this the host grows to its
-  // content height, overflows the `h-dvh overflow-hidden` layout root
-  // on mobile, and scroll is dead.
-  host: { style: 'flex:1; min-height:0; display:block; overflow-y:auto' },
+  host: { class: 'scroll-pane' },
   imports: [
     RouterLink,
+    MatButton,
+    MatCard,
     RegionCardComponent,
     BreadcrumbComponent,
-    LucideArrowRight,
-    LucideMapPin,
+    SkeletonComponent,
+    LucideDynamicIcon,
     HorizontalScrollDirective,
   ],
 })
 export class ItaliapediaLandingComponent implements OnInit {
+  protected readonly icons = icons;
+  protected readonly skeletonRows = Array.from({ length: SKELETON_ROW_COUNT }, (_, row) => row);
+  protected readonly skeletonCards = Array.from(
+    { length: SKELETON_CARDS_PER_ROW },
+    (_, card) => card,
+  );
   private readonly regionService = inject(RegionService);
   private readonly italiapediaService = inject(ItaliapediaService);
   private readonly geoService = inject(GeolocationService);
   private readonly titleService = inject(Title);
+
+  // Chosen once: NgOptimizedImage forbids a later change of priority, and the API reorders cards.
+  protected readonly priorityRegionIds: ReadonlySet<string> = new Set(
+    this.regionService
+      .regions()
+      .filter((region) => region.group === GROUP_ORDER[0])
+      .slice(0, CARDS_IN_VIEW[inject(WindowSizeClassService).current()])
+      .map((region) => region.id),
+  );
 
   constructor() {
     // Warm the user's location the moment we know permission is already
@@ -78,36 +114,34 @@ export class ItaliapediaLandingComponent implements OnInit {
     });
   }
 
-  readonly loading = this.italiapediaService.statsLoading;
+  protected readonly loading = this.italiapediaService.statsLoading;
 
-  readonly breadcrumbs: BreadcrumbItem[] = [{ label: 'Italiapedia' }];
+  protected readonly statsError = this.italiapediaService.statsError;
 
-  readonly featuredRegion = computed<Region | null>(() => {
-    return this.regionService.regions().find((r) => r.hasKB) ?? null;
+  protected readonly breadcrumbs: BreadcrumbItem[] = [{ label: 'Italiapedia' }];
+
+  protected readonly featuredRegion = computed<Region | null>(() => {
+    return this.regionService.regions().find((region) => region.hasKB) ?? null;
   });
 
   // Counts derive from the `/stats` aggregate (one row per category, with a
   // full region-wide count each) — the same source the region detail page
   // uses. Counting `pois().length` instead capped the hero at the POI fetch's
   // pagination limit (100), so the landing under-reported the real total.
-  readonly featuredPoiCount = computed(() =>
-    this.italiapediaService.stats().reduce((acc, s) => acc + s.count, 0),
+  protected readonly featuredPoiCount = computed(() =>
+    this.italiapediaService.stats().reduce((total, { count }) => total + count, 0),
   );
 
-  readonly featuredCategoryCount = computed(
-    () => this.italiapediaService.stats().length,
-  );
+  protected readonly featuredCategoryCount = computed(() => this.italiapediaService.stats().length);
 
-  readonly regionGroups = computed<RegionGroupEntry[]>(() => {
-    const all = this.regionService.regions();
-    return GROUP_ORDER
-      .map((group) => ({
-        group,
-        label: GROUP_LABELS[group],
-        ariaLabel: GROUP_ARIA_LABELS[group],
-        regions: all.filter((r) => r.group === group),
-      }))
-      .filter((entry) => entry.regions.length > 0);
+  protected readonly regionGroups = computed<RegionGroupEntry[]>(() => {
+    const regions = this.regionService.regions();
+    return GROUP_ORDER.map((group) => ({
+      group,
+      label: GROUP_LABELS[group],
+      ariaLabel: GROUP_ARIA_LABELS[group],
+      regions: regions.filter((region) => region.group === group),
+    })).filter((entry) => entry.regions.length > 0);
   });
 
   ngOnInit(): void {
@@ -116,5 +150,9 @@ export class ItaliapediaLandingComponent implements OnInit {
     if (featured) {
       this.italiapediaService.fetchStats(featured.id);
     }
+  }
+
+  protected retryStats(regionId: string): void {
+    this.italiapediaService.fetchStats(regionId);
   }
 }

@@ -1,0 +1,51 @@
+@use '@angular/material' as mat;
+@use 'account-avatar';
+
+$rail-gap: 12px;
+$icon-size: 1.25rem;
+
+// A minimum, not a fixed height: a short window scrolls the rail instead of cutting it off.
+:host {
+  @include mat.icon-button-overrides(
+    (
+      icon-size: $icon-size,
+    )
+  );
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $rail-gap;
+  min-height: 100%;
+  padding: $rail-gap 0;
+}
+
+.rail-new-chat {
+  flex: none;
+}
+
+nav {
+  flex-direction: column;
+  align-self: stretch;
+}
+
+.rail-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+}
+
+.is-located {
+  color: var(--app-success);
+}
+
+.rail-avatar {
+  @include account-avatar.circle;
+}
+
+.is-active .rail-avatar {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}

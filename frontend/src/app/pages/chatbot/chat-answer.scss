@@ -1,0 +1,214 @@
+$target-size: 48px;
+$answer-inset: 16px;
+$dot-size: 8px;
+$dot-delay: 150ms;
+$cursor-width: 6px;
+$cursor-height: 16px;
+$column-max-width: 22rem;
+$source-number-size: 1rem;
+$source-icon-size: 0.625rem;
+$highlight-duration: 1.5s;
+
+:host {
+  display: block;
+  min-width: 0;
+  padding: 10px $answer-inset;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+.typing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 4px;
+
+  span {
+    width: $dot-size;
+    height: $dot-size;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--mat-sys-primary) 60%, transparent);
+  }
+}
+
+.cursor {
+  display: inline-block;
+  width: $cursor-width;
+  height: $cursor-height;
+  margin-left: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--mat-sys-primary) 70%, transparent);
+  vertical-align: text-bottom;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .typing span {
+    animation: typing-bounce 1s infinite;
+
+    @for $dot from 2 through 3 {
+      &:nth-child(#{$dot}) {
+        animation-delay: $dot-delay * ($dot - 1);
+      }
+    }
+  }
+
+  .cursor {
+    animation: cursor-pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes typing-bounce {
+    0%,
+    100% {
+      transform: translateY(-25%);
+    }
+
+    50% {
+      transform: none;
+    }
+  }
+
+  @keyframes cursor-pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+}
+
+// Out to the edges of the answer, so that a wide table scrolls under them.
+.table-scroll {
+  margin: 12px (-$answer-inset) 0;
+  padding-inline: $answer-inset;
+  overflow-x: auto;
+  scrollbar-color: var(--mat-sys-outline-variant) transparent;
+  scrollbar-width: thin;
+}
+
+table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font: var(--mat-sys-body-large);
+}
+
+caption {
+  padding-bottom: 6px;
+  font: var(--mat-sys-title-medium);
+  font-weight: 600;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 6px 12px;
+  text-align: left;
+}
+
+th {
+  background: color-mix(in srgb, var(--mat-sys-surface-container-highest) 60%, transparent);
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+td {
+  max-width: $column-max-width;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--mat-sys-surface-container-highest) 30%, transparent);
+}
+
+.sources {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--app-border-muted);
+}
+
+.sources-label {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  border-radius: var(--mat-sys-corner-small);
+}
+
+a {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: $target-size;
+  color: var(--mat-sys-on-surface-variant);
+  text-decoration: none;
+
+  &:hover .source-chip {
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-primary);
+  }
+}
+
+.source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--mat-sys-surface-container-highest);
+  font: var(--mat-sys-body-small);
+}
+
+.source-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: $source-number-size;
+  height: $source-number-size;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+  color: var(--app-primary-on-tint);
+  font-size: var(--mat-sys-label-small-size);
+  font-weight: 600;
+}
+
+svg {
+  flex: none;
+  width: $source-icon-size;
+  height: $source-icon-size;
+}
+
+.source-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Set from the answer's text when a citation is pressed. The fill stays put without motion.
+.citation-target-active {
+  background: var(--mat-sys-primary-container);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .citation-target-active {
+    animation: citation-highlight $highlight-duration ease-out;
+  }
+
+  @keyframes citation-highlight {
+    from {
+      background: var(--mat-sys-primary-container);
+    }
+
+    to {
+      background: transparent;
+    }
+  }
+}

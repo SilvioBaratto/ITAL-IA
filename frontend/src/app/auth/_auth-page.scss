@@ -1,0 +1,117 @@
+@use '@angular/material' as mat;
+
+// The layout the sign-in and password screens share.
+
+$column-width: 24rem;
+$badge-size: 40px;
+$badge-icon-size: 20px;
+$page-wash: 30%;
+$badge-tint: 10%;
+
+.auth-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--mat-sys-primary-container) $page-wash, transparent),
+    var(--mat-sys-surface)
+  );
+}
+
+.auth-column {
+  width: 100%;
+  max-width: $column-width;
+}
+
+.auth-header {
+  margin-bottom: 32px;
+
+  h1 {
+    @include mat.typography-headline-small;
+
+    font-family: var(--mat-sys-body-large-font);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+
+  p {
+    @include mat.typography-body-medium;
+
+    margin-top: 4px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.auth-brand {
+  @include mat.typography-headline-medium;
+
+  margin-bottom: 12px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.auth-card {
+  @include mat.card-overrides(
+    (
+      outlined-container-color: var(--mat-sys-surface-container),
+      outlined-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
+
+  padding: 24px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.auth-error {
+  @include mat.typography-body-medium;
+
+  margin-bottom: 8px;
+  color: var(--mat-sys-error);
+}
+
+.auth-outcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+
+  p {
+    @include mat.typography-body-medium;
+  }
+
+  .auth-hint {
+    @include mat.typography-body-small;
+
+    color: var(--app-text-subtle);
+  }
+}
+
+.auth-badge {
+  display: grid;
+  place-items: center;
+  width: $badge-size;
+  height: $badge-size;
+  border-radius: var(--mat-sys-corner-full);
+  background: color-mix(in srgb, var(--app-success) $badge-tint, transparent);
+  color: var(--app-success);
+
+  svg {
+    width: $badge-icon-size;
+    height: $badge-icon-size;
+  }
+}
+
+.auth-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}

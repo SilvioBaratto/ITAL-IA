@@ -25,7 +25,20 @@ export interface SourceCitation {
   url: string;
 }
 
-export type ChatItemCategory = 'RESTAURANT' | 'MUSEUM' | 'EVENT' | 'WINE' | 'EXPERIENCE' | 'PLACE';
+/** The API refuses a whole request whose question is longer than this. */
+export const QUESTION_MAX_LENGTH = 2000;
+
+/** The categories an answer may give to what it names. */
+export const CHAT_ITEM_CATEGORIES = [
+  'RESTAURANT',
+  'MUSEUM',
+  'EVENT',
+  'WINE',
+  'EXPERIENCE',
+  'PLACE',
+] as const;
+
+export type ChatItemCategory = (typeof CHAT_ITEM_CATEGORIES)[number];
 
 export interface ItemCategoryEntry {
   name: string;
@@ -64,7 +77,6 @@ export interface ChatMessage {
   richContent?: RichContent;
   isStreaming?: boolean;
   isError?: boolean;
-  lang?: string;
   suggestions?: string[];
 }
 

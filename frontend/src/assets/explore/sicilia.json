@@ -4,7 +4,6 @@
     {
       "id": "cosa-vedere",
       "label": "Cosa vedere",
-      "icon": "landmark",
       "prompts": [
         { "text": "Valle dei Templi", "fullPrompt": "Come visitare la Valle dei Templi di Agrigento e qual è la sua importanza storica?" },
         { "text": "Taormina e il Teatro Greco", "fullPrompt": "Cosa vedere a Taormina tra il Teatro Greco e le spiagge di Isola Bella?" },
@@ -15,7 +14,6 @@
     {
       "id": "enogastronomia",
       "label": "Enogastronomia",
-      "icon": "utensils",
       "prompts": [
         { "text": "Street food di Palermo", "fullPrompt": "Quali cibi di strada provare nei mercati di Palermo tra arancine, panelle e sfincione?" },
         { "text": "Cannoli e granita siciliana", "fullPrompt": "Dove gustare i migliori cannoli e la granita con brioche in Sicilia?" },
@@ -26,7 +24,6 @@
     {
       "id": "natura",
       "label": "Natura e outdoor",
-      "icon": "mountain",
       "prompts": [
         { "text": "Escursione sull'Etna", "fullPrompt": "Come organizzare un'escursione sull'Etna e quali crateri visitare?" },
         { "text": "Scala dei Turchi", "fullPrompt": "Come visitare la Scala dei Turchi e quali spiagge vicine esplorare?" },
@@ -37,7 +34,6 @@
     {
       "id": "cultura",
       "label": "Cultura e storia",
-      "icon": "book-open",
       "prompts": [
         { "text": "Mosaici di Piazza Armerina", "fullPrompt": "Cosa raccontano i mosaici della Villa Romana del Casale a Piazza Armerina?" },
         { "text": "Siracusa e Ortigia", "fullPrompt": "Cosa vedere a Siracusa tra il Parco Archeologico e l'isola di Ortigia?" },

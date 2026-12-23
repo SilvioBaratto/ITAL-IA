@@ -1,0 +1,100 @@
+$brand-height: 64px;
+$target-size: 48px;
+$icon-size: 1rem;
+
+// A minimum, not a fixed height: a short window scrolls the sidebar instead of cutting it off.
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.sidebar-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: $brand-height;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.sidebar-wordmark {
+  font: var(--mat-sys-title-medium);
+  font-family: var(--mat-sys-title-large-font);
+  font-weight: 700;
+  color: var(--mat-sys-on-surface);
+}
+
+.sidebar-tagline {
+  font: var(--mat-sys-label-small);
+  color: var(--app-text-subtle);
+}
+
+.sidebar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+}
+
+.sidebar-region {
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.sidebar-destinations {
+  flex: 1;
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: $target-size;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--mat-sys-corner-small);
+  background: transparent;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+
+  svg {
+    flex: none;
+    width: $icon-size;
+    height: $icon-size;
+  }
+
+  &:hover {
+    background: var(--mat-sys-surface-container-highest);
+    color: var(--mat-sys-on-surface);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  &.is-active {
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+
+  &.is-located svg {
+    color: var(--app-success);
+  }
+}
+
+.sidebar-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

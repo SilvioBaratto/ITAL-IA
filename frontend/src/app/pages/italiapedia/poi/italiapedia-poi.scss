@@ -1,0 +1,164 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+
+$column-width: 42rem;
+$title-tracking: -0.025em;
+$pin-size: 0.875rem;
+$icon-size: 1rem;
+$icon-gap: 8px;
+$badge-tint: 10%;
+$ask-outline: color-mix(in srgb, var(--mat-sys-primary) 20%, transparent);
+// What each badge other than the primary one is tinted with.
+$tones: (
+  'tertiary': var(--mat-sys-tertiary),
+  'success': var(--app-success),
+  'gold': var(--app-gold),
+  'info': var(--app-info),
+  'warning': var(--app-warning),
+);
+
+// The shell clips what overflows it, so the page has to scroll itself. It is a column so that the
+// docked actions rest at the bottom even under a short page.
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.place {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: $column-width;
+  margin-inline: auto;
+  padding: 24px 16px;
+
+  @include bp.up(medium) {
+    padding: 32px 24px;
+  }
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.badge {
+  --badge-color: var(--app-primary-on-tint);
+
+  padding: 2px 10px;
+  border-radius: var(--mat-sys-corner-full);
+  background: color-mix(in srgb, var(--badge-color) #{$badge-tint}, var(--mat-sys-surface));
+  color: var(--badge-color);
+  font: var(--mat-sys-label-medium);
+
+  @each $tone, $color in $tones {
+    &[data-tone='#{$tone}'] {
+      --badge-color: #{$color};
+    }
+  }
+}
+
+h1 {
+  font: var(--mat-sys-headline-medium);
+  font-weight: 700;
+  letter-spacing: $title-tracking;
+  overflow-wrap: anywhere;
+
+  @include bp.up(medium) {
+    font-size: var(--mat-sys-headline-large-size);
+    line-height: var(--mat-sys-headline-large-line-height);
+  }
+}
+
+.address {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
+
+  svg {
+    flex: none;
+    width: $pin-size;
+    height: $pin-size;
+    color: var(--app-text-subtle);
+  }
+}
+
+mat-card {
+  @include mat.card-overrides(
+    (
+      outlined-container-color: var(--mat-sys-surface-container),
+      outlined-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
+
+  gap: 12px;
+  padding: 20px;
+}
+
+h2 {
+  font: var(--mat-sys-title-medium);
+  font-family: var(--mat-sys-title-large-font);
+  font-weight: 600;
+}
+
+.text {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
+}
+
+dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+dt {
+  color: var(--app-text-subtle);
+  font: var(--mat-sys-label-medium);
+}
+
+dd {
+  min-width: 0;
+  font: var(--mat-sys-body-medium);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.ask {
+  @include mat.card-overrides(
+    (
+      outlined-container-color: var(--mat-sys-primary-container),
+      outlined-outline-color: $ask-outline,
+    )
+  );
+
+  h2 {
+    color: var(--mat-sys-primary);
+  }
+
+  p {
+    font-style: italic;
+  }
+
+  button {
+    align-self: flex-start;
+  }
+
+  svg {
+    width: $icon-size;
+    height: $icon-size;
+    margin-inline-start: $icon-gap;
+  }
+}

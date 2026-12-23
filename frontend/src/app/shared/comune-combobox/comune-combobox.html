@@ -1,0 +1,64 @@
+<!-- The label stays on the outline, where it does not cover a narrow field. -->
+<mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
+  <mat-label>Comune</mat-label>
+  <span matIconPrefix class="search-icon">
+    <svg [lucideIcon]="icons.search" strokeWidth="2" aria-hidden="true"></svg>
+  </span>
+  <input
+    #field
+    matInput
+    type="text"
+    [formControl]="search"
+    [matAutocomplete]="list"
+    placeholder="Cerca comune…"
+    (focus)="pointedAt = false"
+    (blur)="restoreSelection()"
+    (keydown.escape)="discardTyping()"
+  />
+  @if (selected() || query()) {
+    <!-- The pointer must not take focus from the field, or a click would first close the list. -->
+    <button
+      matIconSuffix
+      matIconButton
+      type="button"
+      aria-label="Rimuovi il filtro comune"
+      (mousedown)="$event.preventDefault()"
+      (click)="clear($event)"
+    >
+      <svg [lucideIcon]="icons.x" strokeWidth="2" aria-hidden="true"></svg>
+    </button>
+  }
+
+  <mat-autocomplete
+    #list="matAutocomplete"
+    autoActiveFirstOption
+    class="comune-panel"
+    [panelWidth]="panelWidth"
+    [displayWith]="nameOf"
+    (optionSelected)="pick($event)"
+  >
+    @for (comune of results(); track comune.id) {
+      <mat-option [value]="comune" (pointerdown)="pointedAt = true">
+        <span class="option-line">
+          <span class="option-name">{{ comune.name }}</span>
+          <span class="option-province">{{ comune.province }}</span>
+        </span>
+      </mat-option>
+    }
+    <!-- An empty list would close the panel, which looks like the search having failed. -->
+    @if (results().length === 0 && query().trim()) {
+      <mat-option disabled>Nessun comune trovato</mat-option>
+    }
+    @if (crossRegionHint(); as hint) {
+      <mat-option [value]="hint" (pointerdown)="pointedAt = true">
+        <span class="option-hint">
+          <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+          <span>
+            Ti trovi a <strong>{{ hint.name }}</strong> ({{ hint.province }}) —
+            <span class="hint-action">vai alla regione</span>
+          </span>
+        </span>
+      </mat-option>
+    }
+  </mat-autocomplete>
+</mat-form-field>

@@ -1,15 +1,24 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { ErrorHandler, provideZonelessChangeDetection, signal } from '@angular/core';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { SavedItemsService } from './saved-items.service';
 import { RegionService } from './region.service';
 import { Region } from '../models/region.model';
-import { PaginatedSavedItemsResponse, SaveItemRequest, SavedItem } from '../models/saved-item.model';
+import {
+  PaginatedSavedItemsResponse,
+  SaveItemRequest,
+  SavedItem,
+} from '../models/saved-item.model';
 import { environment } from '../../environments/environment';
 
 const ENDPOINT = `${environment.apiUrl}saved-items`;
-const FRIULI: Region = { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'nord', hasKB: true };
+const FRIULI: Region = {
+  id: 'friuli-venezia-giulia',
+  name: 'Friuli Venezia Giulia',
+  group: 'nord',
+  hasKB: true,
+};
 const TOSCANA: Region = { id: 'toscana', name: 'Toscana', group: 'centro', hasKB: false };
 
 function makeItem(id: string, name = 'Item', region = 'friuli-venezia-giulia'): SavedItem {
@@ -44,7 +53,7 @@ describe('SavedItemsService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: RegionService, useValue: fakeRegionService },
       ],
@@ -52,7 +61,7 @@ describe('SavedItemsService', () => {
 
     service = TestBed.inject(SavedItemsService);
     httpMock = TestBed.inject(HttpTestingController);
-    TestBed.flushEffects(); // flush constructor effect so initial HTTP request is queued
+    TestBed.tick(); // flush constructor effect so initial HTTP request is queued
   }
 
   /** Flush the initial load request triggered by the constructor effect. */
@@ -99,8 +108,6 @@ describe('SavedItemsService', () => {
     expect(service.loading()).toBe(false);
   });
 
-  // ── isSaved / getSavedItem ────────────────────────────────────────────────
-
   it('isSaved returns true for a loaded item', () => {
     setup();
     flushInitialLoad([makeItem('1')]);
@@ -111,12 +118,6 @@ describe('SavedItemsService', () => {
     setup();
     flushInitialLoad();
     expect(service.isSaved('Unknown', 'friuli-venezia-giulia', 'RESTAURANT')).toBe(false);
-  });
-
-  it('getSavedItem returns the correct item', () => {
-    setup();
-    flushInitialLoad([makeItem('1', 'Trattoria')]);
-    expect(service.getSavedItem('Trattoria', 'friuli-venezia-giulia', 'RESTAURANT')?.id).toBe('1');
   });
 
   // ── hasMore ───────────────────────────────────────────────────────────────
@@ -160,9 +161,7 @@ describe('SavedItemsService', () => {
       httpMock
         .expectOne((r) => r.url === ENDPOINT && r.method === 'POST')
         .flush(makeItem('server-id', 'Trattoria'));
-      expect(service.getSavedItem('Trattoria', 'friuli-venezia-giulia', 'RESTAURANT')?.id).toBe(
-        'server-id',
-      );
+      expect(service.savedItems().map(({ id }) => id)).toEqual(['server-id']);
     });
 
     it('rolls back the optimistic addition on HTTP error', () => {
@@ -208,11 +207,98 @@ describe('SavedItemsService', () => {
       setup();
       flushInitialLoad();
       let completed = false;
-      service
-        .unsave('Unknown', 'friuli-venezia-giulia', 'RESTAURANT')
-        .subscribe({ complete: () => { completed = true; } });
+      service.unsave('Unknown', 'friuli-venezia-giulia', 'RESTAURANT').subscribe({
+        complete: () => {
+          completed = true;
+        },
+      });
       expect(completed).toBe(true);
       httpMock.expectNone((r) => r.method === 'DELETE');
+    });
+  });
+
+  // ── After a removal ───────────────────────────────────────────────────────
+
+  describe('after a removal', () => {
+    const request: SaveItemRequest = {
+      name: 'Item',
+      category: 'RESTAURANT',
+      region: FRIULI.id,
+      description: 'Desc',
+    };
+
+    function removeFromList(item = makeItem('1')) {
+      flushInitialLoad([item]);
+      service.unsave(item.name, item.region, item.category).subscribe({ error: () => {} });
+      return httpMock.expectOne((r) => r.method === 'DELETE');
+    }
+
+    function restore(item = request) {
+      service.restore(item).subscribe();
+      return httpMock.expectOne((r) => r.method === 'POST');
+    }
+
+    function chooseToscana(): void {
+      regionSignal.set(TOSCANA);
+      TestBed.tick();
+      flushInitialLoad();
+    }
+
+    function expectNothingListed(): void {
+      expect(service.savedItems()).toEqual([]);
+      expect(service.total()).toBe(0);
+    }
+
+    it('restores the item into the list it was taken from', () => {
+      setup();
+      removeFromList().flush(null);
+
+      restore().flush(makeItem('2'));
+
+      expect(service.savedItems().map(({ id }) => id)).toEqual(['2']);
+      expect(service.total()).toBe(1);
+    });
+
+    it('restores nothing into the list of a region chosen since', () => {
+      setup();
+      removeFromList().flush(null);
+      chooseToscana();
+
+      restore().flush(makeItem('2'));
+
+      expectNothingListed();
+    });
+
+    it('restores nothing into a region chosen before the server answered', () => {
+      setup();
+      removeFromList().flush(null);
+      const restoring = restore();
+      chooseToscana();
+
+      restoring.flush(makeItem('2'));
+
+      expectNothingListed();
+    });
+
+    // "Carica altri" without a region filter brings places of other regions into the list.
+    it('restores an item of another region that the list held', () => {
+      setup();
+      removeFromList(makeItem('1', 'Item', TOSCANA.id)).flush(null);
+
+      restore({ ...request, region: TOSCANA.id }).flush(makeItem('2', 'Item', TOSCANA.id));
+
+      expect(service.savedItems()).toHaveLength(1);
+      expect(service.total()).toBe(1);
+    });
+
+    it('keeps a refused removal out of the list of a region chosen since', () => {
+      setup();
+      const removal = removeFromList();
+      chooseToscana();
+
+      removal.error(new ErrorEvent('error'));
+
+      expectNothingListed();
     });
   });
 
@@ -235,6 +321,41 @@ describe('SavedItemsService', () => {
     expect(service.loadingMore()).toBe(false);
   });
 
+  describe('reload()', () => {
+    function failInitialLoad(): void {
+      httpMock.expectOne((req) => req.url === ENDPOINT).error(new ErrorEvent('network error'));
+    }
+
+    it('clears the error and loads the selected region again', () => {
+      setup();
+      failInitialLoad();
+
+      service.reload();
+
+      expect(service.loading()).toBe(true);
+      expect(service.error()).toBe(false);
+      const request = httpMock.expectOne((req) => req.url === ENDPOINT);
+      expect(request.request.params.get('region')).toBe('friuli-venezia-giulia');
+      request.flush(paginatedOf([makeItem('1')]));
+      expect(service.loading()).toBe(false);
+      expect(service.error()).toBe(false);
+      expect(service.savedItems()).toHaveLength(1);
+    });
+
+    it('reports a second failure and shows the error again', () => {
+      setup();
+      failInitialLoad();
+      const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockReturnValue();
+
+      service.reload();
+      failInitialLoad();
+
+      expect(service.error()).toBe(true);
+      expect(service.loading()).toBe(false);
+      expect(report).toHaveBeenCalledTimes(1);
+    });
+  });
+
   // ── Region change ─────────────────────────────────────────────────────────
 
   it('region change triggers a new load and resets the map', () => {
@@ -243,7 +364,7 @@ describe('SavedItemsService', () => {
     expect(service.savedItems().length).toBe(1);
 
     regionSignal.set(TOSCANA);
-    TestBed.flushEffects();
+    TestBed.tick();
 
     const req = httpMock.expectOne((r) => r.url === ENDPOINT);
     expect(req.request.params.get('region')).toBe('toscana');

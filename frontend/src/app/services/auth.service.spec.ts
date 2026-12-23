@@ -22,45 +22,36 @@ function makeMockSupabase(opts: MockSupabaseSetup = {}) {
   let authStateCallback: ((event: string, session: Session | null) => void) | null = null;
 
   const auth = {
-    getSession: jasmine.createSpy('getSession').and.returnValue(
-      opts.getSessionRejects
-        ? Promise.reject(new Error('Supabase error'))
-        : Promise.resolve({ data: { session: opts.session ?? null }, error: null }),
-    ),
-    onAuthStateChange: jasmine
-      .createSpy('onAuthStateChange')
-      .and.callFake((cb: (event: string, session: Session | null) => void) => {
+    getSession: vi
+      .fn()
+      .mockReturnValue(
+        opts.getSessionRejects
+          ? Promise.reject(new Error('Supabase error'))
+          : Promise.resolve({ data: { session: opts.session ?? null }, error: null }),
+      ),
+    onAuthStateChange: vi
+      .fn()
+      .mockImplementation((cb: (event: string, session: Session | null) => void) => {
         authStateCallback = cb;
-        return { data: { subscription: { unsubscribe: jasmine.createSpy('unsubscribe') } } };
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
       }),
-    signInWithPassword: jasmine
-      .createSpy('signInWithPassword')
-      .and.returnValue(Promise.resolve({ error: null })),
-    signUp: jasmine
-      .createSpy('signUp')
-      .and.returnValue(Promise.resolve({ error: null })),
-    signOut: jasmine
-      .createSpy('signOut')
-      .and.returnValue(Promise.resolve({ error: null })),
-    refreshSession: jasmine
-      .createSpy('refreshSession')
-      .and.returnValue(Promise.resolve({ data: { session: makeSession() }, error: null })),
-    resetPasswordForEmail: jasmine
-      .createSpy('resetPasswordForEmail')
-      .and.returnValue(Promise.resolve({ error: null })),
-    updateUser: jasmine
-      .createSpy('updateUser')
-      .and.returnValue(Promise.resolve({ error: null })),
-    signInWithOAuth: jasmine
-      .createSpy('signInWithOAuth')
-      .and.returnValue(Promise.resolve({ error: null })),
+    signInWithPassword: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    signUp: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    signOut: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    refreshSession: vi
+      .fn()
+      .mockReturnValue(Promise.resolve({ data: { session: makeSession() }, error: null })),
+    resetPasswordForEmail: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    updateUser: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
+    signInWithOAuth: vi.fn().mockReturnValue(Promise.resolve({ error: null })),
   };
 
   const client = { auth };
 
   return {
     client,
-    triggerAuthChange: (event: string, session: Session | null) => authStateCallback?.(event, session),
+    triggerAuthChange: (event: string, session: Session | null) =>
+      authStateCallback?.(event, session),
   };
 }
 
@@ -71,10 +62,7 @@ describe('AuthService', () => {
     const { client, triggerAuthChange } = makeMockSupabase(opts);
 
     TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        { provide: SUPABASE_CLIENT, useValue: client },
-      ],
+      providers: [provideZonelessChangeDetection(), { provide: SUPABASE_CLIENT, useValue: client }],
     });
 
     const service = TestBed.inject(AuthService);
@@ -135,42 +123,75 @@ describe('AuthService', () => {
     expect(service.isPasswordRecovery()).toBe(true);
   });
 
-  // ── login ─────────────────────────────────────────────────────────────────
+  // ── email and password ────────────────────────────────────────────────────
 
-  it('login returns { success: true } on success', async () => {
+  it('login sends the email and password and reports success in Italian', async () => {
     const { service, authSpy } = setup();
-    authSpy.signInWithPassword.and.returnValue(Promise.resolve({ error: null }));
     const result = await service.login('a@b.com', 'pass');
-    expect(result.success).toBe(true);
+    expect(authSpy.signInWithPassword).toHaveBeenCalledWith({
+      email: 'a@b.com',
+      password: 'pass',
+    });
+    expect(result).toEqual({ success: true, message: 'Accesso effettuato' });
   });
 
-  it('login returns { success: false, message } on error', async () => {
+  it('login reports a refusal without its English wording', async () => {
     const { service, authSpy } = setup();
-    authSpy.signInWithPassword.and.returnValue(
-      Promise.resolve({ error: { message: 'Invalid credentials' } }),
+    authSpy.signInWithPassword.mockReturnValue(
+      Promise.resolve({ error: { message: 'Invalid login credentials' } }),
     );
     const result = await service.login('a@b.com', 'wrong');
-    expect(result.success).toBe(false);
-    expect(result.message).toBe('Invalid credentials');
+    expect(result).toEqual({ success: false, message: 'Qualcosa è andato storto. Riprova' });
   });
 
-  // ── signup ────────────────────────────────────────────────────────────────
-
-  it('signup returns { success: true } on success', async () => {
+  it('signup sends the email and password and asks to confirm the account', async () => {
     const { service, authSpy } = setup();
-    authSpy.signUp.and.returnValue(Promise.resolve({ error: null }));
     const result = await service.signup('a@b.com', 'pass');
-    expect(result.success).toBe(true);
+    expect(authSpy.signUp).toHaveBeenCalledWith({ email: 'a@b.com', password: 'pass' });
+    expect(result).toEqual({
+      success: true,
+      message: 'Controlla la posta per confermare il tuo account',
+    });
   });
 
-  it('signup returns { success: false, message } on error', async () => {
+  it('signup reports a Supabase error in Italian', async () => {
     const { service, authSpy } = setup();
-    authSpy.signUp.and.returnValue(
-      Promise.resolve({ error: { message: 'Email taken' } }),
+    authSpy.signUp.mockReturnValue(
+      Promise.resolve({ error: { message: 'Password should be at least 6 characters.' } }),
     );
-    const result = await service.signup('a@b.com', 'pass');
-    expect(result.success).toBe(false);
-    expect(result.message).toBe('Email taken');
+    const result = await service.signup('a@b.com', '123');
+    expect(result).toEqual({
+      success: false,
+      message: 'La password deve avere almeno 6 caratteri',
+    });
+  });
+
+  it('loginWithGoogle rejects with the error Supabase returns', async () => {
+    const { service, authSpy } = setup();
+    const error = { message: 'Provider is not enabled' };
+    authSpy.signInWithOAuth.mockReturnValue(Promise.resolve({ error }));
+    await expect(service.loginWithGoogle()).rejects.toBe(error);
+  });
+
+  it('forgotPassword reports the sent link in Italian', async () => {
+    const { service } = setup();
+    const result = await service.forgotPassword('a@b.com');
+    expect(result).toEqual({
+      success: true,
+      message: 'Controlla la posta: ti abbiamo inviato un link per reimpostare la password',
+    });
+  });
+
+  it('forgotPassword reports a Supabase error in Italian', async () => {
+    const { service, authSpy } = setup();
+    authSpy.resetPasswordForEmail.mockReturnValue(
+      Promise.resolve({ error: { message: 'Email rate limit exceeded' } }),
+    );
+    const result = await service.forgotPassword('a@b.com');
+    expect(result).toEqual({
+      success: false,
+      message: 'Troppi tentativi. Riprova tra qualche minuto',
+    });
   });
 
   // ── logout ────────────────────────────────────────────────────────────────
@@ -178,7 +199,7 @@ describe('AuthService', () => {
   it('logout resets all signals regardless of signOut result', async () => {
     const { service, authSpy } = setup({ session: makeSession() });
     await service.waitUntilInitialized();
-    authSpy.signOut.and.returnValue(Promise.resolve({ error: { message: 'already signed out' } }));
+    authSpy.signOut.mockReturnValue(Promise.resolve({ error: { message: 'already signed out' } }));
     await service.logout();
     expect(service.isAuthenticated()).toBe(false);
     expect(service.currentUser()).toBeNull();
@@ -190,7 +211,7 @@ describe('AuthService', () => {
 
   it('refreshSession returns the new access token and updates the cache', async () => {
     const { service, authSpy } = setup();
-    authSpy.refreshSession.and.returnValue(
+    authSpy.refreshSession.mockReturnValue(
       Promise.resolve({ data: { session: makeSession('u1', 'fresh-token') }, error: null }),
     );
     const token = await service.refreshSession();
@@ -200,7 +221,7 @@ describe('AuthService', () => {
 
   it('refreshSession returns null on error', async () => {
     const { service, authSpy } = setup();
-    authSpy.refreshSession.and.returnValue(
+    authSpy.refreshSession.mockReturnValue(
       Promise.resolve({ data: { session: null }, error: { message: 'expired' } }),
     );
     expect(await service.refreshSession()).toBeNull();
@@ -214,19 +235,21 @@ describe('AuthService', () => {
     triggerAuthChange('PASSWORD_RECOVERY', makeSession());
     expect(service.isPasswordRecovery()).toBe(true);
 
-    authSpy.updateUser.and.returnValue(Promise.resolve({ error: null }));
+    authSpy.updateUser.mockReturnValue(Promise.resolve({ error: null }));
     const result = await service.updatePassword('newpass123');
-    expect(result.success).toBe(true);
+    expect(result).toEqual({ success: true, message: 'Password aggiornata' });
     expect(service.isPasswordRecovery()).toBe(false);
   });
 
-  it('updatePassword returns { success: false } on error', async () => {
+  it('updatePassword reports a Supabase error in Italian', async () => {
     const { service, authSpy } = setup();
-    authSpy.updateUser.and.returnValue(
-      Promise.resolve({ error: { message: 'Too weak' } }),
+    authSpy.updateUser.mockReturnValue(
+      Promise.resolve({ error: { message: 'Password should be at least 6 characters.' } }),
     );
     const result = await service.updatePassword('123');
-    expect(result.success).toBe(false);
-    expect(result.message).toBe('Too weak');
+    expect(result).toEqual({
+      success: false,
+      message: 'La password deve avere almeno 6 caratteri',
+    });
   });
 });

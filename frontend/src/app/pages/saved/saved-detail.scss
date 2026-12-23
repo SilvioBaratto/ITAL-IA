@@ -1,0 +1,175 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+@use './saved-actions' as actions;
+
+$sheet-max-height: 85dvh;
+$handle-width: 40px;
+$handle-height: 4px;
+$image-height-compact: 11rem;
+$image-height: 12rem;
+$inline-icon-size: 1rem;
+$block-radius: 12px;
+
+// Unencapsulated: every selector here has to start from the detail, its dialog or its sheet.
+
+// Behind the centred dialog only: the sheet leaves the page it slides over sharp.
+.saved-detail-backdrop {
+  backdrop-filter: blur(8px);
+}
+
+// The raised surface of the cards it opens from, against which its own blocks are set.
+.saved-detail-dialog {
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--mat-sys-surface-container),
+    )
+  );
+}
+
+// Material already leaves the dialog surface a flex column; the sheet has to be made one.
+.saved-detail-sheet .mat-bottom-sheet-container {
+  display: flex;
+  flex-direction: column;
+  max-height: $sheet-max-height;
+  padding: 0 0 env(safe-area-inset-bottom);
+  overflow: hidden;
+  border-radius: var(--mat-sys-corner-large) var(--mat-sys-corner-large) 0 0;
+}
+
+app-saved-detail,
+app-saved-detail .saved-detail-swipe {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+app-saved-detail {
+  @include actions.buttons;
+
+  .saved-detail-handle {
+    flex: none;
+    align-self: center;
+    width: $handle-width;
+    height: $handle-height;
+    margin-top: 12px;
+    border-radius: calc(#{$handle-height} / 2);
+    background: var(--mat-sys-outline-variant);
+  }
+
+  svg {
+    flex: none;
+  }
+
+  .saved-detail-header {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 20px 12px 12px 20px;
+  }
+
+  .saved-detail-title {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+
+    h2 {
+      margin: 0;
+      font: var(--mat-sys-headline-small);
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    // Focused on opening so that it is announced; it does nothing that a ring would promise.
+    h2:focus {
+      outline: none;
+    }
+  }
+
+  .saved-detail-region,
+  .saved-detail-address {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+
+    svg {
+      width: $inline-icon-size;
+      height: $inline-icon-size;
+      margin-top: 2px;
+    }
+  }
+
+  .saved-detail-region {
+    color: var(--app-text-subtle);
+    font: var(--mat-sys-body-small);
+  }
+
+  .saved-detail-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+    padding: 0 20px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    // Without it a short window squeezes the blocks instead of scrolling them.
+    > * {
+      flex: none;
+    }
+  }
+
+  .saved-detail-image {
+    width: 100%;
+    height: $image-height-compact;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: $block-radius;
+    object-fit: cover;
+
+    @include bp.up(medium) {
+      height: $image-height;
+    }
+  }
+
+  .saved-detail-block {
+    padding: 16px;
+    border: 1px solid var(--app-border-muted);
+    border-radius: $block-radius;
+    background: var(--mat-sys-surface);
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-medium);
+
+    h3 {
+      margin: 0 0 8px;
+      color: var(--app-text-subtle);
+      font: var(--mat-sys-label-small);
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    p {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .saved-detail-actions {
+    display: flex;
+    gap: 8px;
+
+    .saved-action {
+      @include mat.button-overrides(
+        (
+          tonal-horizontal-padding: 8px,
+        )
+      );
+
+      flex: 1 1 auto;
+    }
+  }
+}

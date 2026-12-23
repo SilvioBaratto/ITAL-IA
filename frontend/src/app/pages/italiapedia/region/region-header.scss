@@ -1,0 +1,84 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+
+$title-tracking: -0.025em;
+$summary-width: 65ch;
+$icon-size: 1rem;
+$card-outline: color-mix(in srgb, var(--mat-sys-outline-variant) 60%, transparent);
+$card-tint: color-mix(in srgb, var(--mat-sys-primary) 5%, var(--mat-sys-surface));
+
+:host {
+  display: block;
+}
+
+mat-card {
+  @include mat.card-overrides(
+    (
+      outlined-outline-color: $card-outline,
+    )
+  );
+
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px;
+  background: linear-gradient(to bottom right, $card-tint, var(--mat-sys-surface));
+
+  @include bp.up(medium) {
+    padding: 32px;
+  }
+}
+
+h1 {
+  font: var(--mat-sys-headline-medium);
+  font-weight: 700;
+  letter-spacing: $title-tracking;
+  overflow-wrap: anywhere;
+
+  @include bp.up(medium) {
+    font-size: var(--mat-sys-headline-large-size);
+    line-height: var(--mat-sys-headline-large-line-height);
+  }
+}
+
+.summary {
+  max-width: $summary-width;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+
+  @include bp.up(medium) {
+    font: var(--mat-sys-body-large);
+  }
+}
+
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border: 1px solid var(--app-border-muted);
+    border-radius: var(--mat-sys-corner-full);
+    background: var(--mat-sys-surface-container);
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-medium);
+  }
+
+  svg {
+    flex: none;
+    width: $icon-size;
+    height: $icon-size;
+    color: var(--mat-sys-primary);
+  }
+}
+
+button svg {
+  width: $icon-size;
+  height: $icon-size;
+  margin-inline-end: 8px;
+}

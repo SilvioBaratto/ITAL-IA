@@ -1,0 +1,92 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+
+$line-height: 24px;
+$max-height: 168px;
+$pill-radius: 28px;
+$send-icon-size: 1.25rem;
+
+:host {
+  display: block;
+
+  // Below this width the bottom navigation bar is underneath and pads for the home indicator.
+  @include bp.up(medium) {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 4px 4px 4px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: $pill-radius;
+  background: var(--mat-sys-surface-container-highest);
+  box-shadow: var(--mat-sys-level1);
+
+  // On the whole pill: the field inside it has no edge of its own.
+  &:has(textarea:focus) {
+    border-color: var(--mat-sys-primary);
+    box-shadow: 0 0 0 1px var(--mat-sys-primary);
+  }
+}
+
+// A tap anywhere in the pill's height has to reach the field, its border included, so the field
+// takes over the form's own padding with a negative margin.
+.composer-field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin: -4px 0;
+  padding: 12px 0;
+  cursor: text;
+}
+
+// Without padding of its own: the autosize measures the text without any.
+textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: $max-height;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  // The global reduced-motion rule gives every element a transition duration, and a transitioning
+  // padding is still at its old value when the autosize measures, leaving the field too short.
+  transition-property: none;
+  background: transparent;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-large);
+  line-height: $line-height;
+
+  &::placeholder {
+    color: var(--app-text-subtle);
+  }
+}
+
+// In line with the text of the field above it.
+.limit-hint {
+  margin: 4px 0 0;
+  padding-inline: 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.composer-send {
+  @include mat.icon-button-overrides(
+    (
+      icon-size: $send-icon-size,
+      icon-color: var(--mat-sys-on-primary),
+      disabled-icon-color: var(--mat-sys-on-primary),
+      state-layer-color: var(--mat-sys-on-primary),
+    )
+  );
+
+  flex: none;
+  background: var(--mat-sys-primary);
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}

@@ -1,0 +1,23 @@
+@use 'sass:map';
+
+/// Lower bound of each window size class; below `medium` a window is compact.
+$widths: (
+  medium: 600px,
+  expanded: 840px,
+  large: 1200px,
+  extra-large: 1600px,
+);
+
+/// Applies the content from a window size class upwards.
+///
+/// @param {String} $class - a key of `$widths`; any other name fails the build, because a media
+///   query with an empty width would be dropped by the browser without a word
+@mixin up($class) {
+  @if not map.has-key($widths, $class) {
+    @error 'Unknown window size class "#{$class}", expected one of #{map.keys($widths)}';
+  }
+
+  @media (min-width: map.get($widths, $class)) {
+    @content;
+  }
+}

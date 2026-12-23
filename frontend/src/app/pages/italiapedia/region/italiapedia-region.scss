@@ -1,0 +1,128 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+@use 'place-grid';
+@use '../../../shared/region-card/region-row';
+
+$column-width: 56rem;
+$comune-width: 11rem;
+$comune-width-wide: 15rem;
+$gutter: 16px;
+$gutter-wide: 32px;
+$message-height: 12rem;
+$field-height: 48px;
+$field-padding: 12px;
+// Above the cards that scroll under the filters.
+$filters-layer: 2;
+$filters-blur: 12px;
+$filters-divider: color-mix(in srgb, var(--mat-sys-outline-variant) 40%, transparent);
+// Translucent, so that the blurred page shows through.
+$filters-backdrop: color-mix(in srgb, var(--mat-sys-surface) 85%, transparent);
+
+// The shell clips what overflows it, so the page has to scroll itself.
+:host {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+// `content-box`, so that the column's width does not include the page's padding.
+.region-page {
+  box-sizing: content-box;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: $column-width;
+  margin-inline: auto;
+  padding: 24px $gutter;
+
+  @include bp.up(medium) {
+    padding: $gutter-wide;
+  }
+}
+
+.filters {
+  @include mat.form-field-overrides(
+    (
+      container-height: $field-height,
+      container-vertical-padding: $field-padding,
+    )
+  );
+
+  position: sticky;
+  top: 0;
+  z-index: $filters-layer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline: (-$gutter);
+  padding: 12px $gutter;
+  border-bottom: 1px solid $filters-divider;
+  background: $filters-backdrop;
+  backdrop-filter: blur($filters-blur);
+
+  @include bp.up(medium) {
+    margin-inline: (-$gutter-wide);
+    padding-inline: $gutter-wide;
+  }
+
+  app-comune-combobox {
+    flex: none;
+    width: $comune-width;
+
+    @include bp.up(medium) {
+      width: $comune-width-wide;
+    }
+  }
+
+  app-category-chips {
+    flex: 1;
+  }
+}
+
+.categories {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.pending {
+  @include place-grid.grid;
+}
+
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: $message-height;
+  text-align: center;
+
+  p {
+    flex-basis: 100%;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-medium);
+    overflow-wrap: anywhere;
+  }
+}
+
+.related {
+  margin-top: 16px;
+}
+
+.related h2 {
+  margin-bottom: 16px;
+  font: var(--mat-sys-title-medium);
+  font-family: var(--mat-sys-title-large-font);
+  font-weight: 600;
+
+  @include bp.up(expanded) {
+    font-size: var(--mat-sys-title-large-size);
+  }
+}
+
+.region-row {
+  @include region-row.row;
+}

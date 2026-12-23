@@ -1,0 +1,241 @@
+@use 'thin-scrollbar';
+
+$line-ratio: 1.5;
+$tab-size: 4;
+// iOS zooms the page when a focused field is set smaller than this.
+$zoom-safe-field-size: 16px;
+// Narrower windows may be phones or small tablets, so their fields hold that size up to here.
+$zoom-safe-fields-below: 768px;
+$small-size: 80%;
+$script-size: 75%;
+$subscript-drop: -0.25em;
+$superscript-rise: -0.5em;
+$focus-ring-width: 2px;
+$focus-ring-radius: 4px;
+$entry-rise: 8px;
+$entry-duration: 0.3s;
+$spin-period: 1s;
+// `ThemeService` removes the class that starts this transition after the same time.
+$theme-transition: 150ms;
+
+// Layered so that component and Material styles always win, however low their specificity: the
+// reset only takes away the browser's defaults, so that each component states what it shows.
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    tab-size: $tab-size;
+  }
+
+  body {
+    background-color: var(--mat-sys-surface);
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-body-large);
+    // The shorthand's line height is a length, which every descendant would inherit unchanged. A
+    // ratio keeps the line box of smaller text, such as badges and tab labels, in proportion.
+    line-height: $line-ratio;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  ol,
+  ul,
+  menu {
+    list-style: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  table {
+    border-color: inherit;
+    border-collapse: collapse;
+    text-indent: 0;
+  }
+
+  img,
+  svg,
+  video,
+  canvas,
+  iframe {
+    display: block;
+    max-width: 100%;
+    vertical-align: middle;
+  }
+
+  img,
+  video {
+    height: auto;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    border-radius: 0;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    opacity: 1;
+  }
+
+  // Carried over from normalize.css, so that iOS Safari lets a button be styled at all.
+  button {
+    appearance: button;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  // Safari draws its own rounded field around a search input otherwise.
+  ::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
+
+  // Model answers may carry these as raw HTML; the browser's offsets would spread the lines apart.
+  small {
+    font-size: $small-size;
+  }
+
+  sub,
+  sup {
+    position: relative;
+    font-size: $script-size;
+    line-height: 0;
+    vertical-align: baseline;
+  }
+
+  sub {
+    bottom: $subscript-drop;
+  }
+
+  sup {
+    top: $superscript-rise;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  // `!important` in a layer also outranks component styles, which would otherwise win and bring the
+  // zoom back.
+  @media (width < $zoom-safe-fields-below) {
+    input,
+    select,
+    textarea {
+      font-size: $zoom-safe-field-size !important;
+    }
+  }
+
+  :focus-visible {
+    outline: $focus-ring-width solid var(--mat-sys-primary);
+    outline-offset: $focus-ring-width;
+    border-radius: $focus-ring-radius;
+  }
+
+  // Everything still scrolls; scroll panes opt back into a bar further down.
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scroll-pane {
+    @include thin-scrollbar.bar;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes fade-in-up {
+      from {
+        opacity: 0;
+        transform: translateY($entry-rise);
+      }
+
+      to {
+        opacity: 1;
+        // Not `translateY(0)`: a leftover transform becomes the containing block of any
+        // `position: fixed` descendant, such as a modal.
+        transform: none;
+      }
+    }
+
+    // `backwards`, not `both`: a forwards fill would keep a transform on the element and trap its
+    // `position: fixed` descendants.
+    .animate-fade-in-up {
+      animation: fade-in-up $entry-duration ease-out backwards;
+    }
+
+    @keyframes app-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .app-spin {
+      animation: app-spin $spin-period linear infinite;
+    }
+
+    // The class is on `<html>` only while the colour scheme is being toggled.
+    html.theme-transitioning,
+    html.theme-transitioning *,
+    html.theme-transitioning *::before,
+    html.theme-transitioning *::after {
+      transition:
+        background-color $theme-transition ease,
+        color $theme-transition ease,
+        border-color $theme-transition ease !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

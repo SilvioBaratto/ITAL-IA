@@ -1,323 +1,266 @@
-import { test, expect } from '@playwright/test';
-import { loginViaApi, SUPABASE_STORAGE_KEY } from './helpers/auth';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  accountMenuButton,
+  ANY_API_REQUEST,
+  confirmPasswordField,
+  emailField,
+  errorAlert,
+  firstSavedPlace,
+  FORGOT_PASSWORD_PATH,
+  googleButton,
+  GUEST_PAGES,
+  INVALID_GRANT_REPLY,
+  LOGIN_PATH,
+  LOGIN_URL,
+  mainLandmark,
+  menuItem,
+  mismatchError,
+  navigationLink,
+  NEW_PASSWORD,
+  newPasswordField,
+  newPasswordHeading,
+  OTHER_PASSWORD,
+  pageHeading,
+  passwordUpdatedNotice,
+  PROFILE_PATH,
+  RECOVER_REQUEST,
+  REFRESH_REQUEST,
+  RENEWED_TOKEN,
+  renewedSession,
+  SAVED_PATH,
+  SAVED_REQUEST,
+  SENDING_LINK_LABEL,
+  sendLinkButton,
+  SESSION_SECONDS,
+  signOutButton,
+  storedSession,
+  UNAUTHORIZED_REPLY,
+  UPDATE_PASSWORD_PATH,
+  updatePasswordButton,
+} from './support/app-elements';
+import { mockBackend } from './support/mock-backend';
+import { FAKE_USER } from './support/mock-data';
+import { CORS, heldAnswer } from './support/spec-replies';
 
-// ---------------------------------------------------------------------------
-// Test 17: Signup Flow
-// ---------------------------------------------------------------------------
-test.describe('Signup flow', () => {
-  test('signup route not yet implemented', async ({ page: _page }) => {
-    test.skip(true, 'Signup route /auth/signup not yet implemented — requires issue #32');
+const REFUSED = { ...UNAUTHORIZED_REPLY, headers: CORS };
+const TOO_MANY_REQUESTS = 429;
+const FOUND = 302;
+const AUTHORIZE_REQUEST = /\/auth\/v1\/authorize/;
+const EMAIL_ADDRESS = 'test@example.com';
+// What Google's sign-in puts in the address when it sends the browser back to the app.
+const RETURNED_SESSION = `#access_token=e2e&refresh_token=e2e&expires_in=${SESSION_SECONDS}&token_type=bearer`;
+const PROTECTED_PAGES = [
+  { path: SAVED_PATH, heading: 'Salvati' },
+  { path: PROFILE_PATH, heading: 'Profilo' },
+];
+
+/** Stands in for Google, which sends the browser back to the app already signed in. */
+async function answerGoogleSignIn(page: Page, baseURL: string): Promise<void> {
+  const location = `${new URL(baseURL).origin}/${RETURNED_SESSION}`;
+  await page.route(AUTHORIZE_REQUEST, (route) =>
+    route.fulfill({ status: FOUND, headers: { location } }),
+  );
+}
+
+/** The phone keeps the sign-out in the account menu, wider windows in the side navigation. */
+async function signOut(page: Page, isMobile: boolean): Promise<void> {
+  if (isMobile) {
+    await accountMenuButton(page).click();
+    await menuItem(page, 'Esci').click();
+  } else {
+    await signOutButton(page).click();
+  }
+}
+
+test.describe('Sign-in screen', () => {
+  test('greets in Italian and offers Google sign-in', async ({ page }) => {
+    await mockBackend(page, { signedIn: false });
+    await page.goto(LOGIN_PATH);
+
+    await expect(page.getByText('ITAL-IA').first()).toBeVisible();
+    await expect(pageHeading(page, 'Bentornato')).toBeVisible();
+    await expect(googleButton(page)).toBeVisible();
+  });
+
+  test('pressing the button starts the Google sign-in', async ({ page, baseURL }) => {
+    await mockBackend(page, { signedIn: false });
+    await page.goto(LOGIN_PATH);
+
+    const authorization = page.waitForRequest(AUTHORIZE_REQUEST);
+    await googleButton(page).click();
+
+    const query = new URL((await authorization).url()).searchParams;
+    expect(query.get('provider')).toBe('google');
+    expect(query.get('redirect_to')).toBe(new URL(baseURL!).origin);
   });
 });
 
-// ---------------------------------------------------------------------------
-// Test 18: Forgot Password Flow
-// ---------------------------------------------------------------------------
 test.describe('Forgot password flow', () => {
   test('renders form, submits email, and shows confirmation message', async ({ page }) => {
-    // Mock the Supabase recover endpoint to avoid real emails and rate limits
-    await page.route(/\/auth\/v1\/recover/, async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    await mockBackend(page, { signedIn: false });
+    // Held back so that the busy button can be inspected before the answer arrives.
+    const answer = heldAnswer();
+    await page.route(RECOVER_REQUEST, async (route) => {
+      await answer.released;
+      await route.fallback();
     });
+    await page.goto(FORGOT_PASSWORD_PATH);
+    await expect(pageHeading(page, 'Reimposta la password')).toBeVisible();
 
-    await page.goto('/auth/forgot-password');
+    await emailField(page).fill('nome');
+    await emailField(page).blur();
+    await expect(page.getByText('Indirizzo email non valido')).toBeVisible();
+    await emailField(page).fill(EMAIL_ADDRESS);
+    await sendLinkButton(page).click();
+    await expect(sendLinkButton(page)).toHaveAccessibleName(SENDING_LINK_LABEL);
+    await expect(sendLinkButton(page)).toBeDisabled();
+    answer.release();
 
-    await expect(page.locator('h1', { hasText: 'Reset password' })).toBeVisible();
-    await expect(page.getByLabel('Email')).toBeVisible();
-    await expect(page.getByRole('button', { name: /send reset link/i })).toBeVisible();
-
-    await page.getByLabel('Email').fill('test@example.com');
-    await page.getByRole('button', { name: /send reset link/i }).click();
-
-    // Success state — form replaces with confirmation message
     await expect(
-      page.getByText('Check your email for a reset link.'),
-    ).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByRole('button', { name: /send reset link/i })).not.toBeVisible();
+      mainLandmark(page).getByText(
+        'Controlla la posta: ti abbiamo inviato un link per reimpostare la password',
+      ),
+    ).toBeVisible();
+    await expect(sendLinkButton(page)).toBeHidden();
+    await expect(page.getByRole('link', { name: "Torna all'accesso" })).toBeVisible();
   });
 
-  test('guestGuard redirects authenticated user to home', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
+  test('shows a Supabase refusal in Italian', async ({ page }) => {
+    await mockBackend(page, { signedIn: false });
+    await page.route(RECOVER_REQUEST, (route) =>
+      route.fulfill({ status: TOO_MANY_REQUESTS, json: { msg: 'email rate limit exceeded' } }),
+    );
 
-    await loginViaApi(page);
-    await page.goto('/auth/forgot-password');
-    await page.waitForURL('/', { timeout: 10_000 });
+    await page.goto(FORGOT_PASSWORD_PATH);
+    await emailField(page).fill(EMAIL_ADDRESS);
+    await sendLinkButton(page).click();
+
+    await expect(errorAlert(page)).toHaveText('Troppi tentativi. Riprova tra qualche minuto');
   });
 });
 
-// ---------------------------------------------------------------------------
-// Test 19: Update Password Flow
-// ---------------------------------------------------------------------------
 test.describe('Update password flow', () => {
   test('shows form when user is authenticated', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
+    await mockBackend(page);
+    await page.goto(UPDATE_PASSWORD_PATH);
 
-    await loginViaApi(page);
-    await page.goto('/auth/update-password');
-
-    // Authenticated users can use the form — condition is !isPasswordRecovery() && !isAuthenticated()
-    await expect(page.locator('h1', { hasText: 'Update password' })).toBeVisible();
-    await expect(page.getByLabel('New password')).toBeVisible();
-    await expect(page.getByLabel('Confirm password')).toBeVisible();
-    await expect(page.getByRole('button', { name: /update password/i })).toBeVisible();
+    await expect(newPasswordHeading(page)).toBeVisible();
+    await expect(newPasswordField(page)).toBeVisible();
+    await expect(confirmPasswordField(page)).toBeVisible();
+    await expect(updatePasswordButton(page)).toBeVisible();
   });
 
-  test('shows error when passwords do not match', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
+  test('mismatched passwords say so in Italian', async ({ page }) => {
+    await mockBackend(page);
+    await page.goto(UPDATE_PASSWORD_PATH);
 
-    await loginViaApi(page);
-    await page.goto('/auth/update-password');
+    await newPasswordField(page).fill(NEW_PASSWORD);
+    await confirmPasswordField(page).fill(OTHER_PASSWORD);
+    await updatePasswordButton(page).click();
 
-    await page.getByLabel('New password').fill('Password123!');
-    await page.getByLabel('Confirm password').fill('DifferentPassword!');
-    await page.getByRole('button', { name: /update password/i }).click();
+    await expect(mismatchError(page)).toBeVisible();
 
-    await expect(page.getByText('Passwords do not match.')).toBeVisible();
+    // Correcting either field has to clear the error, not only the confirmation
+    await newPasswordField(page).fill(OTHER_PASSWORD);
+    await expect(mismatchError(page)).toBeHidden();
+    await expect(updatePasswordButton(page)).toBeEnabled();
   });
 
   test('shows success message and redirects to home after update', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
+    await mockBackend(page);
+    await page.goto(UPDATE_PASSWORD_PATH);
 
-    await loginViaApi(page);
+    await newPasswordField(page).fill(NEW_PASSWORD);
+    await confirmPasswordField(page).fill(NEW_PASSWORD);
+    await updatePasswordButton(page).click();
 
-    // Mock the Supabase updateUser endpoint — avoids actually changing the password
-    await page.route(/\/auth\/v1\/user$/, async (route) => {
-      if (route.request().method() === 'PUT') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ id: 'mock-user-id', email }),
-        });
-      } else {
-        await route.continue();
-      }
+    await expect(passwordUpdatedNotice(page)).toBeVisible();
+    await page.waitForURL('/');
+  });
+
+  test('says there is no recovery session when visited signed out', async ({ page }) => {
+    await mockBackend(page, { signedIn: false });
+    await page.goto(UPDATE_PASSWORD_PATH);
+
+    await expect(page.getByText('Nessuna sessione di recupero trovata')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Reimposta la password' })).toBeVisible();
+  });
+});
+
+test.describe('Guarded pages', () => {
+  for (const { path, heading } of PROTECTED_PAGES) {
+    test(`${path} asks a visitor to sign in, and opens afterwards`, async ({ page, baseURL }) => {
+      await mockBackend(page, { signedIn: false });
+      await answerGoogleSignIn(page, baseURL!);
+
+      await page.goto(path);
+      await page.waitForURL(/\/login\?/);
+      expect(new URL(page.url()).searchParams.get('returnUrl')).toBe(path);
+      await googleButton(page).click();
+      await expect(navigationLink(page, 'Chat')).toBeVisible();
+      await page.goto(path);
+
+      await expect(pageHeading(page, heading)).toBeVisible();
     });
+  }
 
-    await page.goto('/auth/update-password');
+  for (const path of GUEST_PAGES) {
+    test(`${path} sends a signed-in user to the chat`, async ({ page }) => {
+      await mockBackend(page);
 
-    const newPassword = `TestPass${Date.now()}!`;
-    await page.getByLabel('New password').fill(newPassword);
-    await page.getByLabel('Confirm password').fill(newPassword);
-    await page.getByRole('button', { name: /update password/i }).click();
+      await page.goto(path);
 
-    await expect(page.getByText('Password updated successfully.')).toBeVisible({ timeout: 5_000 });
-    // Component auto-redirects to / after 2 s
-    await page.waitForURL('/', { timeout: 5_000 });
-  });
+      await expect(page).toHaveURL('/');
+    });
+  }
 });
 
-// ---------------------------------------------------------------------------
-// Test 20: Direct URL to /auth/update-password Without Recovery Session
-// ---------------------------------------------------------------------------
-test.describe('Update password without recovery session', () => {
-  test('shows no-session error when visiting directly without auth', async ({ page }) => {
-    // Navigate first to establish the origin, then clear any leftover session and reload
-    await page.goto('/auth/update-password');
-    await page.evaluate((key: string) => localStorage.removeItem(key), SUPABASE_STORAGE_KEY);
-    await page.reload();
+test.describe('Session', () => {
+  test('signing out clears it, and Google sign-in brings it back', async ({
+    page,
+    baseURL,
+    isMobile,
+  }) => {
+    await mockBackend(page);
+    await answerGoogleSignIn(page, baseURL!);
+    await page.goto('/');
 
-    await expect(
-      page.getByText('No password recovery session found.'),
-    ).toBeVisible({ timeout: 5_000 });
-    // Link to reset-password page is present
-    await expect(page.getByRole('link', { name: /reset password/i })).toBeVisible();
+    await signOut(page, isMobile);
+    await expect(page).toHaveURL(LOGIN_PATH);
+    expect(await storedSession(page)).toBeNull();
+    await googleButton(page).click();
+
+    await expect(navigationLink(page, 'Chat')).toBeVisible();
+    expect(await storedSession(page)).not.toBeNull();
   });
-});
 
-// ---------------------------------------------------------------------------
-// Test 21: Logout → Re-Login Flow
-// ---------------------------------------------------------------------------
-test.describe('Logout and re-login flow', () => {
-  test('logout clears session, then re-login restores access', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
-    test.skip(test.info().project.name !== 'desktop', 'Desktop only — logout button in sidebar');
-
-    await loginViaApi(page);
-    await expect(page.getByRole('button', { name: /sign out/i })).toBeVisible();
-
-    // Click the sidebar logout button
-    await page.getByRole('button', { name: /sign out/i }).click();
-    await page.waitForURL('/login', { timeout: 10_000 });
-
-    // Supabase session must be cleared from localStorage
-    const storedSession = await page.evaluate(
-      (key: string) => localStorage.getItem(key),
-      SUPABASE_STORAGE_KEY,
+  test('a request refused for an old token is sent again with a new one', async ({ page }) => {
+    await mockBackend(page);
+    await page.route(REFRESH_REQUEST, (route) =>
+      route.fulfill({ headers: CORS, json: renewedSession(FAKE_USER) }),
     );
-    expect(storedSession).toBeNull();
+    // Every request with the old token is refused: the app may drop one and send another.
+    await page.route(SAVED_REQUEST, (route) =>
+      route.request().headers()['authorization'] === `Bearer ${RENEWED_TOKEN}`
+        ? route.fallback()
+        : route.fulfill(REFUSED),
+    );
 
-    // Login page renders
-    await expect(page.getByText('ITAL-IA').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /sign in with google/i })).toBeVisible();
+    await page.goto(SAVED_PATH);
 
-    // Re-login via API — verifies the session flow works end-to-end after logout
-    await loginViaApi(page);
-    await expect(page.getByRole('button', { name: /sign out/i })).toBeVisible();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Test 22: Protected Route Access Without Auth (authGuard)
-// ---------------------------------------------------------------------------
-test.describe('Protected route access without auth', () => {
-  test('redirects to /login with returnUrl when accessing /saved unauthenticated', async ({
-    page,
-  }) => {
-    // Fresh browser context — no localStorage session
-    await page.goto('/saved');
-    await page.waitForURL(/\/login/, { timeout: 10_000 });
-    expect(new URL(page.url()).searchParams.get('returnUrl')).toBe('/saved');
+    await expect(firstSavedPlace(page)).toBeVisible();
   });
 
-  test('redirects to /login with returnUrl when accessing /profile unauthenticated', async ({
-    page,
-  }) => {
-    await page.goto('/profile');
-    await page.waitForURL(/\/login/, { timeout: 10_000 });
-    expect(new URL(page.url()).searchParams.get('returnUrl')).toBe('/profile');
-  });
+  test('one that cannot be refreshed ends on the sign-in screen', async ({ page }) => {
+    await mockBackend(page);
+    await page.route(REFRESH_REQUEST, (route) =>
+      route.fulfill({ ...INVALID_GRANT_REPLY, headers: CORS }),
+    );
+    await page.route(ANY_API_REQUEST, (route) => route.fulfill(REFUSED));
 
-  test('allows access to protected route after authentication', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
+    await page.goto(SAVED_PATH);
 
-    // Confirm the redirect happens first
-    await page.goto('/saved');
-    await page.waitForURL(/\/login\?returnUrl=/, { timeout: 10_000 });
-
-    // Authenticate and navigate directly to the protected route
-    await loginViaApi(page);
-    await page.goto('/saved');
-    await page.waitForURL('/saved', { timeout: 10_000 });
-    await expect(page.locator('h1', { hasText: 'Salvati' })).toBeVisible();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Test 23: 401 Mid-Session Handling (token expiry → auto-refresh → retry)
-// ---------------------------------------------------------------------------
-test.describe('401 mid-session token refresh', () => {
-  test('interceptor refreshes token and retries the failed request', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
-
-    await loginViaApi(page);
-
-    let savedItemsCallCount = 0;
-    let refreshCalled = false;
-
-    // Mock token refresh — returns a new mock session
-    await page.route(/\/auth\/v1\/token\?grant_type=refresh_token/, async (route) => {
-      refreshCalled = true;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          access_token: 'new_mock_access_token',
-          refresh_token: 'new_mock_refresh_token',
-          token_type: 'bearer',
-          expires_in: 3600,
-          user: { id: 'mock-user-id', email },
-        }),
-      });
-    });
-
-    // Mock saved-items API: 401 on first call, success on retry
-    await page.route(/\/api\/v1\/saved-items/, async (route) => {
-      savedItemsCallCount++;
-      if (savedItemsCallCount === 1) {
-        await route.fulfill({
-          status: 401,
-          contentType: 'application/json',
-          body: JSON.stringify({ message: 'Unauthorized' }),
-        });
-      } else {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ data: [], total: 0, page: 1, limit: 20 }),
-        });
-      }
-    });
-
-    await page.goto('/saved');
-    await page.waitForURL('/saved', { timeout: 10_000 });
-    await expect(page.locator('h1', { hasText: 'Salvati' })).toBeVisible({ timeout: 10_000 });
-
-    expect(refreshCalled).toBe(true);
-    expect(savedItemsCallCount).toBe(2);
-  });
-
-  test('redirects to /login when token refresh fails', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
-
-    await loginViaApi(page);
-
-    // Mock token refresh to fail
-    await page.route(/\/auth\/v1\/token\?grant_type=refresh_token/, async (route) => {
-      await route.fulfill({
-        status: 400,
-        contentType: 'application/json',
-        body: JSON.stringify({ error: 'invalid_grant', error_description: 'Token is expired' }),
-      });
-    });
-
-    // Mock Supabase signOut so logout completes quickly
-    await page.route(/\/auth\/v1\/logout/, async (route) => {
-      await route.fulfill({ status: 204, body: '' });
-    });
-
-    // Mock all backend API calls with 401
-    await page.route(/\/api\/v1\//, async (route) => {
-      await route.fulfill({
-        status: 401,
-        contentType: 'application/json',
-        body: JSON.stringify({ message: 'Unauthorized' }),
-      });
-    });
-
-    await page.goto('/saved');
-    await page.waitForURL(/\/login/, { timeout: 15_000 });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Test 24: Guest Guard — Authenticated Users Redirected From Auth Pages
-// ---------------------------------------------------------------------------
-test.describe('Guest guard redirects authenticated users', () => {
-  test('redirects from /login to / when already authenticated', async ({ page }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
-
-    await loginViaApi(page);
-    await page.goto('/login');
-    await page.waitForURL('/', { timeout: 10_000 });
-  });
-
-  test('redirects from /auth/forgot-password to / when already authenticated', async ({
-    page,
-  }) => {
-    const email = process.env['TEST_EMAIL'];
-    const password = process.env['TEST_PASSWORD'];
-    test.skip(!email || !password, 'TEST_EMAIL / TEST_PASSWORD env vars required');
-
-    await loginViaApi(page);
-    await page.goto('/auth/forgot-password');
-    await page.waitForURL('/', { timeout: 10_000 });
+    await expect(page).toHaveURL(LOGIN_URL);
+    await expect(googleButton(page)).toBeVisible();
   });
 });

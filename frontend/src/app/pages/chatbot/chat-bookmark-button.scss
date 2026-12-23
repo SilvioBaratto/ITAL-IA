@@ -1,0 +1,41 @@
+@use '@angular/material' as mat;
+
+$pop-duration: 0.2s;
+
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+button {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-on-surface-variant),
+      state-layer-color: var(--mat-sys-primary),
+    )
+  );
+}
+
+svg {
+  width: var(--bookmark-icon-size, 1rem);
+  height: var(--bookmark-icon-size, 1rem);
+}
+
+.is-saved svg {
+  color: var(--mat-sys-primary);
+  // Over the outline icon's own attributes, so that the saved one is solid.
+  fill: currentColor;
+  stroke-width: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bookmark-pop {
+    animation: bookmark-pop $pop-duration ease-out;
+  }
+
+  @keyframes bookmark-pop {
+    50% {
+      transform: scale(1.3);
+    }
+  }
+}

@@ -1,0 +1,84 @@
+@use '@angular/material' as mat;
+@use 'account-avatar';
+
+$bar-height: 56px;
+$target-size: 48px;
+$icon-size: 1rem;
+$action-icon-size: 1.25rem;
+
+:host {
+  display: block;
+  flex: none;
+}
+
+header {
+  @include mat.icon-button-overrides(
+    (
+      icon-size: $action-icon-size,
+    )
+  );
+
+  display: flex;
+  align-items: center;
+  // Keeps the 48px tap targets of the two 40px buttons at the end from overlapping.
+  gap: 8px;
+  height: $bar-height;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container);
+}
+
+.top-bar-wordmark {
+  flex: none;
+  font: var(--mat-sys-title-medium);
+  font-family: var(--mat-sys-title-large-font);
+  font-weight: 700;
+}
+
+// The only part that gives way: a long region name is cut short, never the actions.
+.top-bar-region {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: $target-size;
+  margin-inline: 0 auto;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--mat-sys-corner-small);
+  background: transparent;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+
+  &:active {
+    background: var(--mat-sys-surface-container-highest);
+  }
+
+  svg {
+    flex: none;
+    width: $icon-size;
+    height: $icon-size;
+  }
+}
+
+.top-bar-region-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-bar-avatar {
+  @include account-avatar.circle;
+}
+
+.account-menu-item svg {
+  flex: none;
+  width: $action-icon-size;
+  height: $action-icon-size;
+  margin-right: 12px;
+}
+
+.account-menu-item.is-located svg {
+  color: var(--app-success);
+}

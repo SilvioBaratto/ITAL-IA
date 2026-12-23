@@ -1,330 +1,219 @@
-<main class="flex flex-col gap-6 px-4 py-6 md:px-8 md:py-8 max-w-4xl mx-auto w-full animate-fade-in-up" lang="it" aria-label="Elementi salvati">
-
-  <!-- Screen reader live region for filter/count changes -->
-  <div class="sr-only" role="status" aria-live="polite">
-    @if (loading()) {
-    Caricamento elementi salvati...
-    } @else if (!error()) {
-    {{ filteredItems().length }} {{ filteredItems().length === 1 ? 'elemento salvato' : 'elementi salvati' }}
-    @if (selectedCategory()) { nella categoria {{ getCategoryLabel(selectedCategory()!) }} }
+<div class="sr-only" role="status" aria-live="polite">
+  @if (loading()) {
+    Caricamento elementi salvati…
+  } @else if (!error()) {
+    {{ filteredItems().length }}
+    {{ filteredItems().length === 1 ? 'elemento salvato' : 'elementi salvati' }}
+    @if (categoryFilter(); as category) {
+      @if (category !== allValue) {
+        nella categoria {{ categories[category].label }}
+      }
     }
-  </div>
+  }
+</div>
 
+<div class="saved-page animate-fade-in-up">
+  <h1 class="sr-only">Salvati</h1>
   <app-breadcrumb [crumbs]="breadcrumbs" />
 
-      <!-- ── LOADING ─────────────────────────────────────────────────────── -->
-      @if (loading()) {
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-hidden="true">
-        @for (i of skeletonItems; track i) {
-        <div class="bg-surface-raised border border-border rounded-2xl p-4 animate-fade-in-up">
-          <div class="shimmer-bg h-4 w-3/4 rounded mb-3"></div>
-          <div class="shimmer-bg h-3 w-1/3 rounded mb-4"></div>
-          <div class="shimmer-bg h-3 w-full rounded mb-2"></div>
-          <div class="shimmer-bg h-3 w-5/6 rounded"></div>
+  @if (loading()) {
+    <div class="saved-grid" aria-hidden="true">
+      @for (card of skeletonCards; track card) {
+        <div class="saved-skeleton">
+          <app-skeleton width="75%" />
+          <app-skeleton width="33%" height="0.75rem" />
+          <app-skeleton height="0.75rem" />
+          <app-skeleton width="83%" height="0.75rem" />
         </div>
-        }
-      </div>
       }
+    </div>
+  } @else if (error()) {
+    <div class="saved-message" role="alert">
+      <svg class="saved-message-icon" [lucideIcon]="icons.triangleAlert" aria-hidden="true"></svg>
+      <h2>Impossibile caricare i salvati</h2>
+      <p>Verifica la connessione e riprova</p>
+      <button matButton="filled" type="button" (click)="retryLoad()">
+        <svg matButtonIcon [lucideIcon]="icons.rotateCcw" aria-hidden="true"></svg>
+        Riprova
+      </button>
+    </div>
+  } @else if (!hasSavedItems()) {
+    <div class="saved-message">
+      <span class="saved-message-emoji" aria-hidden="true">🔖</span>
+      <h2>Non hai ancora salvato nulla</h2>
+      <p>
+        Chiedi alla chat di consigliarti ristoranti, musei, esperienze e molto altro. Poi salva i
+        preferiti qui.
+      </p>
+      <a matButton="filled" routerLink="/">
+        <svg matButtonIcon [lucideIcon]="icons.messageCircle" aria-hidden="true"></svg>
+        Vai alla chat
+      </a>
+    </div>
+  } @else {
+    <p class="saved-stats">
+      <svg [lucideIcon]="icons.bookmark" aria-hidden="true"></svg>
+      <span class="saved-total">{{ total() }} {{ total() === 1 ? 'luogo' : 'luoghi' }}</span>
+      <span aria-hidden="true">·</span>
+      <span>
+        {{ availableCategories().length }}
+        {{ availableCategories().length === 1 ? 'categoria' : 'categorie' }}
+      </span>
+      <span aria-hidden="true">·</span>
+      <span>
+        {{ availableRegions().length }}
+        {{ availableRegions().length === 1 ? 'regione' : 'regioni' }}
+      </span>
+    </p>
 
-      <!-- ── ERROR ───────────────────────────────────────────────────────── -->
-      @else if (error()) {
-      <div class="flex flex-col items-center justify-center min-h-75 px-6 text-center animate-fade-in-up" role="alert">
-        <div class="w-12 h-12 rounded-full bg-danger/10 flex items-center justify-center mb-4">
-          <svg lucideTriangleAlert class="w-6 h-6 text-danger" aria-hidden="true"></svg>
-        </div>
-        <h2 class="font-display font-semibold text-text mb-2">Impossibile caricare i salvati</h2>
-        <p class="text-sm text-text-secondary mb-6">Verifica la connessione e riprova.</p>
-        <button type="button" (click)="retryLoad()"
-          class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-hover transition-colors min-h-11">
-          <svg lucideRotateCcw class="w-4 h-4" aria-hidden="true"></svg>
-          Riprova
-        </button>
-      </div>
-      }
-
-      <!-- ── EMPTY (nothing saved at all) ─────────────────────────────────── -->
-      @else if (!hasSavedItems()) {
-      <div class="flex flex-col items-center justify-center min-h-75 px-6 text-center animate-fade-in-up">
-        <div class="text-4xl mb-3" aria-hidden="true">🔖</div>
-        <h2 class="font-display font-semibold text-text mb-2">Non hai ancora salvato nulla</h2>
-        <p class="text-sm text-text-secondary mb-6 max-w-xs">
-          Chiedi alla chat di consigliarti ristoranti, musei, esperienze e molto altro. Poi salva i preferiti qui.
-        </p>
-        <a routerLink="/"
-          class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-hover transition-colors min-h-11">
-          <svg lucideMessageCircle class="w-4 h-4" aria-hidden="true"></svg>
-          Vai alla chat
-        </a>
-      </div>
-      }
-
-      <!-- ── POPULATED ───────────────────────────────────────────────────── -->
-      @else {
-
-      <!-- Stats strip -->
-      <div class="flex items-center gap-2 text-sm text-text-secondary flex-wrap">
-        <svg lucideBookmark class="w-4 h-4 text-primary shrink-0" aria-hidden="true"></svg>
-        <span class="font-medium text-text">{{ total() }} {{ total() === 1 ? 'luogo' : 'luoghi' }}</span>
-        <span class="text-text-tertiary" aria-hidden="true">·</span>
-        <span>{{ statCategories() }} {{ statCategories() === 1 ? 'categoria' : 'categorie' }}</span>
-        <span class="text-text-tertiary" aria-hidden="true">·</span>
-        <span>{{ statRegions() }} {{ statRegions() === 1 ? 'regione' : 'regioni' }}</span>
-      </div>
-
-      <!-- Region pills (only when items span more than one region) -->
-      @if (availableRegions().length > 1) {
-      <div class="flex items-center gap-2 overflow-x-auto filter-pills-scroll -mx-1 px-1" role="group"
-        aria-label="Filtra per regione">
-        <button type="button" (click)="selectRegion('all')"
-          class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors min-h-11"
-          [class.bg-accent]="regionFilter() === 'all'" [class.border-accent]="regionFilter() === 'all'"
-          [class.text-white]="regionFilter() === 'all'" [class.bg-surface-raised]="regionFilter() !== 'all'"
-          [class.border-border]="regionFilter() !== 'all'" [class.text-text-secondary]="regionFilter() !== 'all'"
-          [attr.aria-pressed]="regionFilter() === 'all'">
-          <svg lucideMapPin class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg>
-          Tutte
-        </button>
-        @for (r of availableRegions(); track r.id) {
-        <button type="button" (click)="selectRegion(r.id)"
-          class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors min-h-11"
-          [class.bg-accent]="regionFilter() === r.id" [class.border-accent]="regionFilter() === r.id"
-          [class.text-white]="regionFilter() === r.id" [class.bg-surface-raised]="regionFilter() !== r.id"
-          [class.border-border]="regionFilter() !== r.id" [class.text-text-secondary]="regionFilter() !== r.id"
-          [attr.aria-pressed]="regionFilter() === r.id">
-          {{ r.name }}
-        </button>
-        }
-      </div>
-      }
-
-      <!-- Category pills -->
-      <div class="flex items-center gap-2 overflow-x-auto filter-pills-scroll -mx-1 px-1" role="group"
-        aria-label="Filtra per categoria">
-        <button type="button" (click)="selectCategory(null)"
-          class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors min-h-11"
-          [class.bg-primary]="selectedCategory() === null" [class.border-primary]="selectedCategory() === null"
-          [class.text-white]="selectedCategory() === null" [class.shadow-sm]="selectedCategory() === null"
-          [class.bg-surface-raised]="selectedCategory() !== null" [class.border-border]="selectedCategory() !== null"
-          [class.text-text-secondary]="selectedCategory() !== null" [attr.aria-pressed]="selectedCategory() === null">
-          Tutti
-        </button>
-        @for (cat of availableCategories(); track cat.value) {
-        <button type="button" (click)="selectCategory(cat.value)"
-          class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors min-h-11"
-          [class.bg-primary]="selectedCategory() === cat.value" [class.border-primary]="selectedCategory() === cat.value"
-          [class.text-white]="selectedCategory() === cat.value" [class.shadow-sm]="selectedCategory() === cat.value"
-          [class.bg-surface-raised]="selectedCategory() !== cat.value"
-          [class.border-border]="selectedCategory() !== cat.value"
-          [class.text-text-secondary]="selectedCategory() !== cat.value"
-          [attr.aria-pressed]="selectedCategory() === cat.value">
-          @switch (cat.value) {
-            @case ('RESTAURANT') { <svg lucideUtensils class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
-            @case ('MUSEUM') { <svg lucideLandmark class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
-            @case ('EVENT') { <svg lucideCalendar class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
-            @case ('PLACE') { <svg lucideMapPin class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
-            @case ('WINE') { <svg lucideWine class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
-            @case ('EXPERIENCE') { <svg lucideStar class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg> }
+    @if (availableRegions().length > 1) {
+      <div appHorizontalScroll class="saved-filters">
+        <mat-chip-listbox
+          class="saved-regions"
+          aria-label="Filtra per regione"
+          hideSingleSelectionIndicator
+          [value]="regionFilter()"
+          (change)="selectRegion($event)"
+        >
+          <mat-chip-option [value]="allValue">
+            <!-- The icon rewrites its own class attribute, which would drop the ones that hide
+                 a chip's icon behind its checkmark. -->
+            <span matChipLeadingIcon class="saved-chip-icon">
+              <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
+            </span>
+            Tutte
+          </mat-chip-option>
+          @for (region of availableRegions(); track region.id) {
+            <mat-chip-option [value]="region.id">{{ region.name }}</mat-chip-option>
           }
-          {{ cat.label }}
-        </button>
-        }
+        </mat-chip-listbox>
       </div>
+    }
 
-      <!-- Empty filter result -->
-      @if (filteredItems().length === 0) {
-      <div class="flex flex-col items-center justify-center min-h-50 px-6 text-center animate-fade-in-up">
-        <p class="text-sm text-text-secondary mb-4">Nessun elemento con questi filtri.</p>
-        <button type="button" (click)="selectCategory(null); selectRegion('all')"
-          class="px-4 py-2 rounded-lg bg-surface-inset text-text-secondary text-sm font-medium hover:bg-border transition-colors min-h-11">
+    <div appHorizontalScroll class="saved-filters">
+      <mat-chip-listbox
+        aria-label="Filtra per categoria"
+        hideSingleSelectionIndicator
+        [value]="categoryFilter()"
+        (change)="selectCategory($event)"
+      >
+        <mat-chip-option [value]="allValue">Tutti</mat-chip-option>
+        @for (category of availableCategories(); track category) {
+          <mat-chip-option [value]="category">
+            <span matChipLeadingIcon class="saved-chip-icon">
+              <svg [lucideIcon]="categories[category].icon" aria-hidden="true"></svg>
+            </span>
+            {{ categories[category].label }}
+          </mat-chip-option>
+        }
+      </mat-chip-listbox>
+    </div>
+
+    @if (filteredItems().length === 0) {
+      <div class="saved-message is-filtered-out">
+        <p>Nessun elemento con questi filtri</p>
+        <button matButton="tonal" type="button" class="saved-action" (click)="resetFilters()">
           Azzera filtri
         </button>
       </div>
-      }
-
-      <!-- ── CARD GRID ─────────────────────────────────────────────────────
-           One responsive grid for every breakpoint (no master-detail split).
-      ──────────────────────────────────────────────────────────────────── -->
-      @else {
-      <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 list-none" aria-label="Elementi salvati">
+    } @else {
+      <!-- WebKit stops announcing a list once its markers are removed. -->
+      <ul class="saved-grid" role="list" aria-label="Elementi salvati">
         @for (item of filteredItems(); track item.id) {
-        <li
-          class="bg-surface-raised border border-border/60 rounded-2xl flex flex-col animate-fade-in-up shadow-sm hover:shadow-md transition-shadow cursor-pointer active:bg-surface-inset/40 focus-visible:outline-2 focus-visible:outline-primary"
-          role="button" tabindex="0" (click)="openDetail(item)" (keydown.enter)="openDetail(item)"
-          (keydown.space)="$event.preventDefault(); openDetail(item)"
-          [attr.aria-label]="'Vedi dettagli di ' + item.name">
-
-          <!-- Content -->
-          <div class="flex flex-col gap-3 p-4 flex-1">
-            <div class="flex items-start justify-between gap-2">
-              <div class="flex-1 min-w-0">
-                <h3 class="font-semibold text-text text-sm leading-snug line-clamp-2">{{ item.name }}</h3>
-                <div class="flex items-center gap-2 mt-1.5 flex-wrap">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium"
-                    [class]="getCategoryBadgeClass(item.category)">
-                    {{ getCategoryLabel(item.category) }}
-                  </span>
-                  @if (regionFilter() === 'all') {
-                  <span class="text-[11px] text-text-tertiary flex items-center gap-1">
-                    <svg lucideMapPin class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
-                    {{ regionName(item.region) }}
-                  </span>
-                  }
+          <li>
+            <mat-card appearance="outlined" class="saved-card">
+              <div class="saved-card-content">
+                <div class="saved-card-heading">
+                  <div class="saved-card-title">
+                    <h2>{{ item.name }}</h2>
+                    <div class="saved-card-tags">
+                      <app-saved-category-badge [category]="item.category" />
+                      @if (regionFilter() === allValue) {
+                        <span class="saved-card-region">
+                          <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
+                          {{ regionName(item.region) }}
+                        </span>
+                      }
+                    </div>
+                  </div>
+                  <svg
+                    class="saved-card-chevron"
+                    [lucideIcon]="icons.chevronRight"
+                    aria-hidden="true"
+                  ></svg>
                 </div>
+
+                <p class="saved-card-description">{{ item.description }}</p>
+
+                @if (item.address) {
+                  <p class="saved-card-address">
+                    <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
+                    <span>{{ item.address }}</span>
+                  </p>
+                }
+
+                <!-- Laid over the content rather than around it: a button's content is read as
+                     its name, and the actions below cannot sit inside another button. -->
+                <button
+                  type="button"
+                  class="saved-card-open"
+                  aria-haspopup="dialog"
+                  [attr.aria-label]="'Vedi dettagli di ' + item.name"
+                  (click)="openDetail(item)"
+                ></button>
               </div>
-              <svg lucideChevronRight class="w-4 h-4 text-text-tertiary shrink-0 mt-0.5" aria-hidden="true"></svg>
-            </div>
 
-            <p class="text-[13px] text-text-secondary leading-relaxed line-clamp-3">{{ item.description }}</p>
-
-            @if (item.address) {
-            <p class="text-[11px] text-text-tertiary flex items-start gap-1.5 leading-snug mt-auto">
-              <svg lucideMapPin class="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true"></svg>
-              <span class="line-clamp-2">{{ item.address }}</span>
-            </p>
-            }
-          </div>
-
-          <!-- Actions — stop propagation so they don't open the dialog -->
-          <div class="flex items-center gap-2 px-4 py-3 border-t border-border-muted bg-surface-inset/50 rounded-b-2xl">
-            @if (item.mapsUrl) {
-            <a [href]="item.mapsUrl" target="_blank" rel="noopener noreferrer" (click)="$event.stopPropagation()"
-              class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-accent-light text-accent text-xs font-medium hover:bg-accent hover:text-white transition-colors min-h-11"
-              [attr.aria-label]="'Apri ' + item.name + ' su Maps'">
-              <svg lucideMap class="w-3.5 h-3.5" aria-hidden="true"></svg>
-              Maps
-            </a>
-            }
-            <button type="button" (click)="$event.stopPropagation(); removeItem(item)"
-              class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-inset text-text-secondary text-xs font-medium hover:bg-danger/10 hover:text-danger transition-colors min-h-11 ml-auto"
-              [attr.aria-label]="'Rimuovi ' + item.name + ' dai salvati'">
-              <svg lucideBookmark class="w-3.5 h-3.5" aria-hidden="true"></svg>
-              Rimuovi
-            </button>
-          </div>
-        </li>
+              <mat-card-actions>
+                @if (item.mapsUrl) {
+                  <a
+                    matButton="tonal"
+                    class="saved-action is-maps"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    [href]="item.mapsUrl"
+                    [attr.aria-label]="'Apri ' + item.name + ' su Maps'"
+                  >
+                    <svg matButtonIcon [lucideIcon]="icons.map" aria-hidden="true"></svg>
+                    Maps
+                  </a>
+                }
+                <button
+                  matButton="tonal"
+                  type="button"
+                  class="saved-action saved-card-remove"
+                  [attr.aria-label]="'Rimuovi ' + item.name + ' dai salvati'"
+                  (click)="removeItem(item)"
+                >
+                  <svg matButtonIcon [lucideIcon]="icons.bookmark" aria-hidden="true"></svg>
+                  Rimuovi
+                </button>
+              </mat-card-actions>
+            </mat-card>
+          </li>
         }
       </ul>
 
-      <!-- Load more -->
       @if (hasMore() && !loadingMore()) {
-      <div class="flex justify-center pt-2">
-        <button type="button" (click)="loadMore()"
-          class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-inset text-text-secondary text-sm font-medium hover:bg-border transition-colors min-h-11"
-          aria-label="Carica altri elementi salvati">
-          <svg lucideArrowDown class="w-4 h-4" aria-hidden="true"></svg>
-          Carica altri
-        </button>
-      </div>
+        <div class="saved-more">
+          <button
+            matButton="tonal"
+            type="button"
+            class="saved-action"
+            aria-label="Carica altri elementi salvati"
+            (click)="loadMore()"
+          >
+            <svg matButtonIcon [lucideIcon]="icons.arrowDown" aria-hidden="true"></svg>
+            Carica altri
+          </button>
+        </div>
       }
 
       @if (loadingMore()) {
-      <div class="flex justify-center pt-2" aria-live="polite" aria-label="Caricamento elementi aggiuntivi">
-        <div class="flex items-center gap-2 text-sm text-text-tertiary">
-          <svg lucideLoader class="w-4 h-4 animate-spin" aria-hidden="true"></svg>
-          Caricamento...
+        <div class="saved-more" aria-live="polite">
+          <svg class="app-spin" [lucideIcon]="icons.loader" aria-hidden="true"></svg>
+          Caricamento…
         </div>
-      </div>
       }
-
-      }
-
-      }
-
-  <!-- ── DETAIL DIALOG — centered modal (md+) / bottom sheet (mobile) ────── -->
-  @if (detailOpen()) {
-
-  <div class="dialog-backdrop fixed inset-0 z-40 bg-black/40 md:backdrop-blur-sm" [class.is-closing]="closing()" (click)="closeDetail()" aria-hidden="true"></div>
-
-  <div #dialogEl
-    class="detail-dialog fixed z-50 bg-surface-raised shadow-2xl flex flex-col
-           inset-x-0 bottom-0 rounded-t-2xl max-h-[85dvh]
-           md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2
-           md:w-[560px] md:max-w-[92vw] md:max-h-[85vh] md:rounded-2xl md:border md:border-border"
-    role="dialog" aria-modal="true" aria-labelledby="detail-title" tabindex="-1" [class.is-closing]="closing()"
-    (keydown)="onDialogKeydown($event)" (touchstart)="onSheetTouchStart($event)"
-    (touchmove)="onSheetTouchMove($event)" (touchend)="onSheetTouchEnd()">
-
-    @if (selectedItem(); as item) {
-
-    <!-- Drag handle (mobile only) -->
-    <div class="md:hidden flex justify-center pt-3 pb-2 shrink-0">
-      <div class="w-10 h-1 rounded-full bg-border"></div>
-    </div>
-
-    <!-- Header -->
-    <div class="flex items-start justify-between gap-3 px-5 pt-4 md:pt-5 pb-3 shrink-0">
-      <div class="flex-1 min-w-0">
-        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium mb-2"
-          [class]="getCategoryBadgeClass(item.category)">
-          {{ getCategoryLabel(item.category) }}
-        </span>
-        <h2 #detailHeading id="detail-title" tabindex="-1"
-          class="font-display font-bold text-xl text-text leading-tight wrap-break-words outline-none">
-          {{ item.name }}
-        </h2>
-        <p class="flex items-center gap-1.5 mt-1.5 text-xs text-text-tertiary">
-          <svg lucideMapPin class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></svg>
-          {{ regionName(item.region) }}
-        </p>
-      </div>
-      <button type="button" (click)="closeDetail()"
-        class="flex items-center justify-center min-h-11 min-w-11 -mr-1 rounded-full text-text-secondary hover:text-text hover:bg-surface-inset transition-colors shrink-0"
-        aria-label="Chiudi dettaglio">
-        <svg lucideX class="w-5 h-5" aria-hidden="true"></svg>
-      </button>
-    </div>
-
-    <!-- Scrollable body -->
-    <div class="flex-1 overflow-y-auto overscroll-contain px-5 pb-6 flex flex-col gap-4">
-
-      @if (item.imageUrl) {
-      <img [src]="item.imageUrl" [alt]="item.name" class="w-full h-44 md:h-48 object-cover rounded-xl border border-border" />
-      }
-
-      <div class="bg-surface border border-border-muted rounded-xl p-4">
-        <h3 class="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider mb-2">Descrizione</h3>
-        <p class="text-sm text-text-secondary leading-relaxed">{{ item.description }}</p>
-      </div>
-
-      @if (item.address) {
-      <div class="bg-surface border border-border-muted rounded-xl p-4">
-        <h3 class="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider mb-2">Indirizzo</h3>
-        <p class="flex items-start gap-2 text-sm text-text-secondary">
-          <svg lucideMapPin class="w-4 h-4 shrink-0 mt-0.5 text-text-tertiary" aria-hidden="true"></svg>
-          {{ item.address }}
-        </p>
-      </div>
-      }
-
-      <div class="flex items-stretch gap-2 pt-1">
-        @if (item.mapsUrl) {
-        <a [href]="item.mapsUrl" target="_blank" rel="noopener noreferrer"
-          class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg bg-accent-light text-accent text-sm font-medium hover:bg-accent hover:text-white transition-colors min-h-11"
-          [attr.aria-label]="'Apri ' + item.name + ' su Maps'">
-          <svg lucideMap class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
-          Maps
-        </a>
-        }
-        @if (item.website) {
-        <a [href]="item.website" target="_blank" rel="noopener noreferrer"
-          class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg bg-surface-inset text-text-secondary text-sm font-medium hover:bg-border transition-colors min-h-11"
-          [attr.aria-label]="'Visita il sito di ' + item.name">
-          <svg lucideGlobe class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
-          Sito web
-        </a>
-        }
-        <button type="button" (click)="removeItem(item)"
-          class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg bg-surface-inset text-text-secondary text-sm font-medium hover:bg-danger/10 hover:text-danger transition-colors min-h-11"
-          [attr.aria-label]="'Rimuovi ' + item.name + ' dai salvati'">
-          <svg lucideBookmark class="w-4 h-4 shrink-0" aria-hidden="true"></svg>
-          Rimuovi
-        </button>
-      </div>
-
-    </div>
     }
-
-  </div>
   }
-
-</main>
+</div>

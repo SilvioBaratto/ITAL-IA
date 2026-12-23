@@ -1,0 +1,83 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+
+$rail-width: 96px;
+$sidebar-width: 256px;
+$skip-link-inset: 16px;
+
+:host {
+  display: block;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.shell {
+  @include mat.sidenav-overrides(
+    (
+      content-background-color: var(--mat-sys-surface),
+      content-text-color: var(--mat-sys-on-surface),
+    )
+  );
+
+  height: 100%;
+}
+
+.shell-side {
+  @include mat.sidenav-overrides(
+    (
+      container-background-color: var(--mat-sys-surface-container),
+      container-divider-color: var(--mat-sys-outline-variant),
+      container-shape: 0,
+      container-width: calc(#{$rail-width} + env(safe-area-inset-left)),
+    )
+  );
+
+  // A phone held sideways has its notch over this edge.
+  padding-left: env(safe-area-inset-left);
+
+  @include bp.up(expanded) {
+    @include mat.sidenav-overrides(
+      (
+        container-width: calc(#{$sidebar-width} + env(safe-area-inset-left)),
+      )
+    );
+  }
+}
+
+// `z-index: auto` undoes the stacking context that Material gives the content, which would hold the
+// pages' fixed dialogs underneath the side navigation.
+.shell-content {
+  z-index: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+// Most pages scroll inside their own host; this scrolls the ones that do not.
+.shell-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+.skip-link {
+  position: fixed;
+  top: $skip-link-inset;
+  left: $skip-link-inset;
+  z-index: 2;
+  padding: 12px 16px;
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font: var(--mat-sys-label-large);
+  text-decoration: none;
+
+  // Off the screen rather than hidden, so that it stays in the tab order.
+  &:not(:focus) {
+    transform: translateY(-200%);
+  }
+}

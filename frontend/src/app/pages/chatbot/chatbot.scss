@@ -1,0 +1,130 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+
+$column-width: 56rem;
+$fade-height: 80px;
+$dock-blur: 12px;
+$follow-up-height: 44px;
+$follow-up-duration: 0.3s;
+$bubble-max-width: 80%;
+
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-log-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.chat-log {
+  height: 100%;
+  padding: 24px 16px;
+  overflow-y: auto;
+
+  @include bp.up(expanded) {
+    padding-inline: 32px;
+  }
+}
+
+.chat-column {
+  width: 100%;
+  max-width: $column-width;
+  margin-inline: auto;
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.user-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.user-bubble {
+  max-width: $bubble-max-width;
+  padding: 10px 16px;
+  border-radius: 16px 16px 6px;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font: var(--mat-sys-body-medium);
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.follow-ups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-inline: 16px;
+}
+
+.follow-up {
+  @include mat.button-overrides(
+    (
+      outlined-container-shape: 9999px,
+      outlined-container-height: $follow-up-height,
+      outlined-horizontal-padding: 14px,
+      outlined-label-text-color: var(--mat-sys-primary),
+      outlined-label-text-size: var(--mat-sys-label-medium-size),
+      outlined-label-text-weight: 500,
+      outlined-outline-color: color-mix(in srgb, var(--mat-sys-primary) 20%, transparent),
+      outlined-state-layer-color: var(--mat-sys-primary),
+    )
+  );
+
+  // A follow-up is a whole question, which wraps where Material's fixed height would spill it.
+  height: auto;
+  min-height: $follow-up-height;
+  padding-block: 8px;
+  background: var(--mat-sys-primary-container);
+  line-height: 1.375;
+  text-align: start;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .follow-ups {
+    animation: follow-ups-in $follow-up-duration ease-out;
+  }
+
+  @keyframes follow-ups-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
+// Softens the edge between the conversation and the composer.
+.chat-fade {
+  position: absolute;
+  inset: auto 0 0;
+  height: $fade-height;
+  background: linear-gradient(to top, var(--mat-sys-surface), transparent);
+  pointer-events: none;
+}
+
+.chat-dock {
+  background: color-mix(in srgb, var(--mat-sys-surface) 80%, transparent);
+  backdrop-filter: blur($dock-blur);
+}
+
+.chat-inset {
+  padding-inline: 16px;
+
+  @include bp.up(expanded) {
+    padding-inline: 32px;
+  }
+}
+
+.chat-composer {
+  padding-block: 12px;
+}

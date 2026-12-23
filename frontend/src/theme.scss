@@ -1,0 +1,257 @@
+@use 'sass:list';
+@use 'sass:map';
+@use '@angular/material' as mat;
+@use './styles/theme-colors' as palettes;
+@use './styles/breakpoints' as bp;
+@use './styles/app-tokens';
+@use './styles/base';
+
+$brand: light-dark(#b04e31, #d4735a);
+$on-brand: light-dark(#ffffff, #1a1614);
+$brand-container: light-dark(#fdf0ec, #2a1f1a);
+$on-brand-container: light-dark(#b04e31, #e08570);
+$page: light-dark(#faf8f5, #1a1614);
+$raised: light-dark(#ffffff, #242019);
+$inset: light-dark(#f5f0eb, #2e2822);
+
+// The roles the design pins; `mat.theme` keeps its generated value for every other one.
+$color-roles: (
+  primary: $brand,
+  secondary: $brand,
+  on-primary: $on-brand,
+  on-secondary: $on-brand,
+  primary-container: $brand-container,
+  secondary-container: $brand-container,
+  on-primary-container: $on-brand-container,
+  on-secondary-container: $on-brand-container,
+  tertiary: light-dark(#2d4a7a, #6b8fc0),
+  on-tertiary: light-dark(#ffffff, #1a1614),
+  tertiary-container: light-dark(#edf2f9, #1a2535),
+  on-tertiary-container: light-dark(#2d4a7a, #7da0d0),
+  error: light-dark(#dc2626, #f87171),
+  on-error: light-dark(#ffffff, #1a1614),
+  surface: $page,
+  background: $page,
+  surface-container-lowest: $raised,
+  surface-container-low: $raised,
+  surface-container: $raised,
+  surface-container-high: $raised,
+  surface-container-highest: $inset,
+  surface-variant: $inset,
+  on-surface: light-dark(#1a1614, #f0ebe3),
+  on-surface-variant: light-dark(#6b5e54, #b8aa9c),
+  outline: light-dark(#847668, #a69a8e),
+  outline-variant: light-dark(#e8e0d8, #3d3530),
+  inverse-surface: light-dark(#2e2822, #f0ebe3),
+  inverse-on-surface: light-dark(#f0ebe3, #1a1614),
+  inverse-primary: light-dark(#e08570, #9c432a),
+);
+
+// Size and line height of each type role.
+$type-scale: (
+  label-small: (
+    0.6875rem,
+    1rem,
+  ),
+  label-medium: (
+    0.8125rem,
+    1.125rem,
+  ),
+  label-large: (
+    0.9375rem,
+    1.375rem,
+  ),
+  body-small: (
+    0.8125rem,
+    1.125rem,
+  ),
+  body-medium: (
+    0.9375rem,
+    1.375rem,
+  ),
+  body-large: (
+    1.0625rem,
+    1.625rem,
+  ),
+  title-small: (
+    0.9375rem,
+    1.375rem,
+  ),
+  title-medium: (
+    1.0625rem,
+    1.625rem,
+  ),
+  title-large: (
+    1.25rem,
+    2rem,
+  ),
+  headline-small: (
+    1.5rem,
+    2.125rem,
+  ),
+  headline-medium: (
+    2rem,
+    2.6875rem,
+  ),
+  headline-large: (
+    2.25rem,
+    2.75rem,
+  ),
+  display-small: (
+    2.75rem,
+    3.0625rem,
+  ),
+);
+
+/// Turns a type scale into system token overrides.
+///
+/// @param {Map} $scale - type role to a pair of font size and line height
+/// @return {Map} the size, line height, tracking and `font` shorthand tokens of every role in the
+///   scale; the shorthand is its own token, so overriding the size alone would leave it unchanged.
+///   The tracking is always none: the design spaces its letters only where a component says so.
+@function type-overrides($scale) {
+  $result: ();
+
+  @each $role, $pair in $scale {
+    $size: list.nth($pair, 1);
+    $line: list.nth($pair, 2);
+    $result: map.merge(
+      $result,
+      (
+        '#{$role}-size': $size,
+        '#{$role}-line-height': $line,
+        '#{$role}-tracking': 0,
+        '#{$role}':
+          #{'var(--mat-sys-#{$role}-weight) #{$size} / #{$line} var(--mat-sys-#{$role}-font)'},
+      )
+    );
+  }
+
+  @return $result;
+}
+
+html {
+  color-scheme: light;
+
+  // The families are Sass lists: one quoted string would reach CSS as a single family name.
+  @include mat.theme(
+    (
+      color: (
+        primary: palettes.$primary-palette,
+        tertiary: palettes.$tertiary-palette,
+      ),
+      typography: (
+        plain-family: (
+          'DM Sans',
+          system-ui,
+          sans-serif,
+        ),
+        brand-family: (
+          'Bricolage Grotesque',
+          system-ui,
+          sans-serif,
+        ),
+      ),
+      density: 0,
+    ),
+    map.merge($color-roles, type-overrides($type-scale))
+  );
+
+  @include mat.button-overrides(
+    (
+      filled-container-shape: 8px,
+      outlined-container-shape: 8px,
+      text-container-shape: 8px,
+      tonal-container-shape: 8px,
+      protected-container-shape: 8px,
+    )
+  );
+  @include mat.card-overrides(
+    (
+      elevated-container-shape: 16px,
+      outlined-container-shape: 16px,
+      filled-container-shape: 16px,
+    )
+  );
+  @include mat.dialog-overrides(
+    (
+      container-shape: 16px,
+      subhead-weight: 700,
+    )
+  );
+  @include mat.chips-overrides(
+    (
+      container-shape-radius: 9999px,
+    )
+  );
+  @include mat.strong-focus-indicators(
+    (
+      border-color: var(--mat-sys-primary),
+      border-width: 2px,
+    )
+  );
+}
+
+// `ThemeService` and the pre-paint script in `index.html` switch this class.
+html.dark {
+  color-scheme: dark;
+}
+
+// How much of its colours a disabled filled button keeps.
+$disabled-filled-strength: 40%;
+// Read from the button's own tokens, so that a screen that recolours a filled button keeps its
+// colours.
+$enabled-filled-container: var(--mat-button-filled-container-color, var(--mat-sys-primary));
+$enabled-filled-label: var(--mat-button-filled-label-text-color, var(--mat-sys-on-primary));
+
+// Faded rather than Material's grey. Colours, not `opacity`, which would fade the focus ring of a
+// button that stays focusable while disabled.
+.mat-mdc-button-base.mat-mdc-unelevated-button:not(.mat-mdc-button-progress-indicator-shown) {
+  @include mat.button-overrides(
+    (
+      filled-disabled-container-color: color-mix(
+          in srgb,
+          #{$enabled-filled-container} #{$disabled-filled-strength},
+          transparent
+        ),
+      filled-disabled-label-text-color: color-mix(
+          in srgb,
+          #{$enabled-filled-label} #{$disabled-filled-strength},
+          var(--mat-sys-surface)
+        ),
+    )
+  );
+}
+
+// A busy button is disabled, and a faded container would hide much of its spinner.
+.mat-mdc-button-progress-indicator-shown {
+  @include mat.button-overrides(
+    (
+      filled-disabled-container-color: $enabled-filled-container,
+    )
+  );
+}
+
+// The offset below is a margin inside the overlay pane, which stretches the pane down to the edge of
+// the screen: without this it swallows the clicks meant for the navigation and the composer.
+.cdk-overlay-pane:has(> .app-toast) {
+  pointer-events: none;
+}
+
+$notice-offset-above-navigation: 5rem;
+$notice-offset: 1.5rem;
+
+// The notice clears the phone's bottom navigation and whatever a page docks at its bottom, which
+// sets `--app-notice-clearance`. Two classes, because Material's own margin on the container would
+// otherwise win by being loaded later.
+.mat-mdc-snack-bar-container.app-toast {
+  pointer-events: auto;
+  margin-bottom: calc(
+    #{$notice-offset-above-navigation} + var(--app-notice-clearance, 0px) +
+      env(safe-area-inset-bottom)
+  );
+
+  @include bp.up(medium) {
+    margin-bottom: calc(#{$notice-offset} + var(--app-notice-clearance, 0px));
+  }
+}

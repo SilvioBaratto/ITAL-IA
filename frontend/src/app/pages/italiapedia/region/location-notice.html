@@ -1,0 +1,33 @@
+@if (suggested(); as comune) {
+  <div class="offer" role="status">
+    <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+    <p>
+      Sei vicino a <strong>{{ comune.name }}</strong>. Filtrare i POI di questo comune?
+    </p>
+    <button matButton="tonal" type="button" (click)="apply.emit()">Filtra</button>
+    <button matIconButton type="button" aria-label="Ignora suggerimento" (click)="dismiss.emit()">
+      <svg [lucideIcon]="icons.x" strokeWidth="2" aria-hidden="true"></svg>
+    </button>
+  </div>
+}
+
+@if (applied(); as comune) {
+  <div role="status">
+    <mat-chip-set>
+      <mat-chip (removed)="remove.emit()">
+        <span matChipAvatar class="chip-icon">
+          <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+        </span>
+        La tua zona: <strong>{{ comune.name }}</strong>
+        <!-- Material leaves it out of the tab order, and nothing else in a plain set leads to it. -->
+        <button
+          matChipRemove
+          tabIndex="0"
+          aria-label="Rimuovi filtro posizione e mostra tutta la regione"
+        >
+          <svg [lucideIcon]="icons.x" strokeWidth="2" aria-hidden="true"></svg>
+        </button>
+      </mat-chip>
+    </mat-chip-set>
+  </div>
+}

@@ -1,0 +1,173 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+@use '../../../shared/region-card/region-card-size' as card-size;
+@use '../../../shared/region-card/region-row';
+
+$column-width: 56rem;
+$pin-size: 1.25rem;
+$button-icon-size: 1rem;
+$mono-font: ('JetBrains Mono', ui-monospace, monospace);
+$title-tracking: -0.025em;
+$uppercase-tracking: 0.05em;
+
+// The shell clips what overflows it, so the page has to scroll itself.
+:host {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.landing {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: $column-width;
+  margin-inline: auto;
+  padding: 24px 16px;
+
+  @include bp.up(medium) {
+    padding: 32px;
+  }
+}
+
+.hero {
+  @include mat.card-overrides(
+    (
+      outlined-outline-color: color-mix(in srgb, var(--mat-sys-outline-variant) 60%, transparent),
+    )
+  );
+
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px;
+  background: linear-gradient(
+    to bottom right,
+    color-mix(in srgb, var(--mat-sys-primary) 5%, var(--mat-sys-surface)),
+    var(--mat-sys-surface)
+  );
+
+  app-skeleton {
+    max-width: 100%;
+  }
+
+  @include bp.up(expanded) {
+    gap: 24px;
+    padding: 32px;
+  }
+}
+
+.hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  h2 {
+    font: var(--mat-sys-headline-medium);
+    font-weight: 700;
+    letter-spacing: $title-tracking;
+
+    @include bp.up(expanded) {
+      font-size: var(--mat-sys-display-small-size);
+      line-height: var(--mat-sys-display-small-line-height);
+    }
+  }
+}
+
+.hero-eyebrow,
+.region-group h3 {
+  font: var(--mat-sys-label-medium);
+  font-weight: 600;
+  letter-spacing: $uppercase-tracking;
+  text-transform: uppercase;
+}
+
+.hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mat-sys-primary);
+
+  svg {
+    flex: none;
+    width: $pin-size;
+    height: $pin-size;
+  }
+}
+
+.hero-summary {
+  margin-top: 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+
+  @include bp.up(expanded) {
+    font: var(--mat-sys-body-large);
+  }
+}
+
+.hero-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: stretch;
+  align-items: center;
+  gap: 16px;
+  color: var(--app-text-subtle);
+  font: var(--mat-sys-label-medium);
+  font-family: $mono-font;
+  font-weight: 400;
+
+  p {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-medium);
+  }
+
+  svg {
+    width: $button-icon-size;
+    height: $button-icon-size;
+    margin-inline-end: 8px;
+  }
+}
+
+.hero-explore svg {
+  width: $button-icon-size;
+  height: $button-icon-size;
+  margin-inline-start: 8px;
+}
+
+.regions-title {
+  margin-bottom: 16px;
+  font: var(--mat-sys-title-medium);
+  font-family: var(--mat-sys-title-large-font);
+  font-weight: 600;
+
+  @include bp.up(expanded) {
+    font-size: var(--mat-sys-title-large-size);
+  }
+}
+
+.region-group + .region-group {
+  margin-top: 24px;
+}
+
+.region-group h3 {
+  margin-bottom: 12px;
+  padding-inline: 4px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.group-skeleton {
+  margin: 0 4px 12px;
+}
+
+.region-row {
+  @include region-row.row;
+
+  > .card-slot {
+    flex: none;
+    scroll-snap-align: start;
+  }
+}
+
+.card-slot {
+  @include card-size.size;
+}

@@ -1,0 +1,192 @@
+@use 'sass:map';
+@use 'breakpoints' as bp;
+@use 'thin-scrollbar';
+
+$code-font: 'JetBrains Mono', monospace;
+$column-gap: 1.25rem;
+$column-gap-narrow: 0.875rem;
+// A column wider than this wraps its cells instead of pushing the table further.
+$column-max-width: 22rem;
+
+// The markdown is inserted as HTML, which the component's style scoping does not reach.
+:host ::ng-deep {
+  .prose-chat {
+    color: var(--mat-sys-on-surface);
+    font-size: var(--mat-sys-body-large-size);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+
+    > :first-child {
+      margin-top: 0;
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: var(--mat-sys-headline-small-font);
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 1.25rem 0 0.5rem;
+      font-size: var(--mat-sys-headline-small-size);
+    }
+
+    h2 {
+      margin: 1.125rem 0 0.4rem;
+      font-size: var(--mat-sys-title-large-size);
+    }
+
+    h3 {
+      margin: 1rem 0 0.3rem;
+      font-size: 1.125rem;
+      font-weight: 600;
+    }
+
+    p {
+      margin: 0 0 0.7rem;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    strong,
+    b {
+      font-weight: 600;
+    }
+
+    ul,
+    ol {
+      margin: 0.5rem 0 0.7rem;
+      padding-left: 1.4rem;
+    }
+
+    ul {
+      list-style: disc;
+    }
+
+    ol {
+      list-style: decimal;
+    }
+
+    li {
+      margin: 0.25rem 0;
+    }
+
+    code {
+      padding: 0.125rem 0.5rem;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-surface-container-highest);
+      color: var(--mat-sys-on-surface-variant);
+      font-family: $code-font;
+      font-size: 0.85em;
+    }
+
+    pre {
+      margin: 0.5rem 0;
+      padding: 0.75rem;
+      overflow-x: auto;
+      border-radius: var(--mat-sys-corner-small);
+      background: var(--mat-sys-surface-container-highest);
+      @include thin-scrollbar.bar;
+
+      code {
+        padding: 0;
+        border-radius: 0;
+        background: none;
+        color: inherit;
+        font-size: 0.8125rem;
+      }
+    }
+
+    a {
+      color: var(--mat-sys-primary);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.2em;
+    }
+
+    blockquote {
+      margin: 0.5rem 0;
+      padding-left: 0.75rem;
+      border-left: 3px solid var(--mat-sys-outline-variant);
+      color: var(--mat-sys-on-surface-variant);
+    }
+
+    hr {
+      margin: 0.75rem 0;
+      border: 0;
+      border-top: 1px solid var(--mat-sys-outline-variant);
+    }
+
+    .table-scroll {
+      margin: 0.625rem 0;
+      overflow-x: auto;
+      scrollbar-color: var(--mat-sys-outline-variant) transparent;
+      scrollbar-width: thin;
+    }
+
+    table {
+      width: max-content;
+      min-width: 100%;
+      border-spacing: 0;
+      line-height: 1.45;
+      text-align: left;
+    }
+
+    th,
+    td {
+      padding: 0.625rem $column-gap 0.625rem 0;
+      text-align: left;
+
+      &:last-child {
+        padding-right: 0;
+      }
+
+      @media (width < map.get(bp.$widths, medium)) {
+        padding-right: $column-gap-narrow;
+      }
+    }
+
+    th {
+      padding-block: 0.25rem 0.5rem;
+      font-weight: 600;
+      vertical-align: bottom;
+      white-space: nowrap;
+    }
+
+    td {
+      max-width: $column-max-width;
+      vertical-align: top;
+    }
+
+    // Raised here rather than by `sup`, whose own offset depends on the page's reset.
+    .citation-ref {
+      position: relative;
+      top: -0.5em;
+      font-size: 1em;
+      line-height: 0;
+      vertical-align: baseline;
+    }
+
+    // As small as the text around it: a larger press area would overlap the next citation.
+    .citation-link {
+      padding: 2px 4px;
+      border: 0;
+      border-radius: 2px;
+      background: none;
+      color: var(--mat-sys-primary);
+      font-weight: 600;
+      line-height: 1.4;
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--mat-sys-primary-container);
+      }
+    }
+  }
+}
