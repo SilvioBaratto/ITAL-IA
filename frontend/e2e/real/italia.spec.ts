@@ -1,15 +1,20 @@
 import { expect, type Page } from '@playwright/test';
 import { environment } from '../../src/environments/environment';
 import {
+  bottomSheet,
+  CHAT_STREAM_REQUEST,
   chooseRegion,
   closePickerButton,
   composer,
   DARK_CLASS,
   documentRoot,
   emptyChat,
+  errorAlert,
   HOME_REGION,
   log,
   navigationLink,
+  newChatButton,
+  notice,
   OTHER_REGION,
   picker,
   regionButton,
@@ -17,6 +22,7 @@ import {
   regionOptions,
   regionSearch,
   removeSavedButton,
+  SAVE_LABEL,
   saveButton,
   savedHeading,
   sendButton,
@@ -35,7 +41,6 @@ import {
 // Journeys of a signed-in user against the real backend and the real model, so nothing here may
 // depend on what an answer says.
 
-const SAVE_BUTTON_NAME = /^Salva .+ nei preferiti$/;
 /** The most saved items the API returns at once. */
 const SAVED_PAGE_SIZE = 100;
 
@@ -48,11 +53,11 @@ const userMessage = (page: Page, text: string) =>
 
 /** Sends what `send` sends and waits until the model has finished answering it. */
 async function answerTo(page: Page, send: () => Promise<void>): Promise<void> {
-  const stream = page.waitForResponse(/\/api\/v1\/chat\/stream$/);
+  const stream = page.waitForResponse(CHAT_STREAM_REQUEST);
   await send();
   await (await stream).finished();
   await expect(log(page).locator('.typing, .cursor')).toHaveCount(0);
-  await expect(log(page).getByRole('alert')).toHaveCount(0);
+  await expect(errorAlert(log(page))).toHaveCount(0);
   await expect(log(page).locator('app-chat-answer').last()).not.toBeEmpty();
 }
 
@@ -84,11 +89,11 @@ async function savedNames(page: Page, session: Session): Promise<Set<string>> {
 async function saveAPlace(page: Page, session: Session): Promise<string> {
   await ask(page, 'Quali sono le migliori attrazioni da visitare a Trieste?');
   const taken = await savedNames(page, session);
-  const labels = await log(page)
-    .getByRole('button', { name: SAVE_BUTTON_NAME })
-    .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')!));
+  const labels = await saveButton(page).evaluateAll((buttons) =>
+    buttons.map((button) => button.getAttribute('aria-label')!),
+  );
   const name = labels
-    .map((label) => label.replace(/^Salva /, '').replace(/ nei preferiti$/, ''))
+    .map((label) => SAVE_LABEL.exec(label)![1])
     .find((offered) => !taken.has(offered));
   test.skip(!name, 'The answer offers no place that is not saved already');
 
@@ -145,7 +150,7 @@ test.describe('chat', () => {
     const question = 'Cosa vedere a Udine?';
     await ask(page, question);
 
-    await page.getByRole('button', { name: 'Nuova chat' }).click();
+    await newChatButton(page).click();
 
     await expect(emptyChat(page)).toBeVisible();
     await expect(userMessage(page, question)).toHaveCount(0);
@@ -201,7 +206,7 @@ test.describe('saved places', () => {
 
     await saveAPlace(page, session);
 
-    await expect(page.locator('app-toast-snackbar')).toContainText('Salvato nei preferiti');
+    await expect(notice(page)).toContainText('Salvato nei preferiti');
   });
 });
 
@@ -221,7 +226,7 @@ test.describe('navigation on a phone', () => {
 
   test('the region button opens a sheet that can be closed', async ({ page }) => {
     await regionButton(page).click();
-    await expect(page.locator('mat-bottom-sheet-container')).toBeVisible();
+    await expect(bottomSheet(page)).toBeVisible();
     await expect(regionSearch(page)).toBeVisible();
     await expect(regionOptions(page).first()).toBeVisible();
 

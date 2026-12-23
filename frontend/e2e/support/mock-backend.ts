@@ -1,7 +1,14 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { PoiCategory, PoiStatItem } from '../../src/app/models/poi.model';
 import type { SaveItemRequest, SavedItem } from '../../src/app/models/saved-item.model';
-import { environment } from '../../src/environments/environment';
+import {
+  answerStream,
+  corsHeaders,
+  NO_CONTENT,
+  NOT_FOUND,
+  SESSION_SECONDS,
+  SUPABASE_STORAGE_KEY,
+} from './app-elements';
 import { CHAT_ANSWER, COMUNI, FAKE_USER, POI_CATALOGUE, REGIONS, SAVED_ITEMS } from './mock-data';
 
 /** How the faked browser presents itself to the app. */
@@ -31,15 +38,9 @@ interface ApiCall {
 
 type ApiRoute = [method: string, path: RegExp, reply: (call: ApiCall) => Reply];
 
-const SUPABASE_PROJECT = new URL(environment.supabaseUrl).hostname.split('.')[0];
-/** The localStorage key under which supabase-js keeps the session of this project. */
-export const SUPABASE_STORAGE_KEY = `sb-${SUPABASE_PROJECT}-auth-token`;
-
 /** Lets the app read a reply that a spec serves itself in place of the fake backend's. */
 export const CORS = { 'access-control-allow-origin': '*' };
 
-/** How long a faked session lasts before it has to be refreshed. */
-export const SESSION_SECONDS = 3600;
 /** The most places one request gets, whatever it asks for, so that paging shows with few of them. */
 export const POI_PAGE_SIZE = 8;
 const RELATED_POI_COUNT = 3;
@@ -47,8 +48,6 @@ const NEAREST_COMUNE_DISTANCE_KM = 1.2;
 const MS_PER_SECOND = 1000;
 const OK = 200;
 const CREATED = 201;
-const NO_CONTENT = 204;
-const NOT_FOUND = 404;
 
 const json = (payload: unknown, status = OK): Reply => ({
   status,
@@ -58,11 +57,7 @@ const json = (payload: unknown, status = OK): Reply => ({
 
 const noContent = (): Reply => ({ status: NO_CONTENT });
 
-const chatStream = (): Reply => ({
-  status: OK,
-  contentType: 'text/event-stream',
-  body: `data: ${JSON.stringify({ type: 'complete', done: true, data: CHAT_ANSWER })}\n\n`,
-});
+const chatStream = (): Reply => ({ status: OK, ...answerStream(CHAT_ANSWER) });
 
 function pageOf<Item>(items: Item[], query: URLSearchParams, largestPage = Infinity) {
   const offset = Number(query.get('offset') ?? 0);
@@ -205,18 +200,15 @@ export async function mockBackend(
   { theme = 'light', signedIn = true }: MockBackendOptions = {},
 ): Promise<{ requests: RecordedRequest[] }> {
   const requests: RecordedRequest[] = [];
-  const corsHeaders = {
-    'access-control-allow-origin': new URL(test.info().project.use.baseURL!).origin,
-    'access-control-allow-credentials': 'true',
-  };
+  const headers = corsHeaders(test.info().project.use.baseURL!);
 
   await page.emulateMedia({ colorScheme: theme });
   if (signedIn) await seedSession(page);
-  await page.route('**/api/v1/**', (route) => answerApiRequest(route, requests, corsHeaders));
+  await page.route('**/api/v1/**', (route) => answerApiRequest(route, requests, headers));
   await page.route('**/auth/v1/**', (route) =>
     route.fulfill({
       ...supabaseReply(new URL(route.request().url()).pathname),
-      headers: corsHeaders,
+      headers,
     }),
   );
 

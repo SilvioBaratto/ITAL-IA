@@ -1,15 +1,42 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  accountMenuButton,
+  answerSource,
+  askAQuestion,
+  bottomSheet,
+  composer,
+  DARK_CLASS,
+  dialogContainer,
+  documentRoot,
+  emptyChat,
+  LOGIN_PATH,
+  mainContent,
+  mainNavigation,
+  menuItem,
+  navigationForm,
+  navigationLink,
+  newChatButton,
+  newPasswordField,
+  notice,
+  PHONE_HEIGHT,
+  REGION_PATH,
+  regionButton,
+  removeSavedButton,
+  sendButton,
+  signOutButton,
+  SMALL_PHONE,
+  themeChoice,
+  themeControl,
+} from './support/app-elements';
 import { mockBackend } from './support/mock-backend';
-import { CHAT_ANSWER, POIS, SAVED_ITEMS } from './support/mock-data';
+import { POIS, SAVED_ITEMS } from './support/mock-data';
 
 const MEDIUM_MIN_WIDTH = 600;
 const EXPANDED_MIN_WIDTH = 840;
 const LINES_PAST_THE_COMPOSER_LIMIT = 12;
 const PHONE = 390;
-const SMALL_PHONE = 360;
 const MEDIUM = 700;
 const EXPANDED = 1024;
-const HEIGHT = 844;
 const LANDSCAPE_PHONE_HEIGHT = 360;
 const COMPOSER_LINE_HEIGHT = 24;
 const COMPOSER_MAX_HEIGHT = 168;
@@ -21,17 +48,7 @@ const SAVED_NAME = SAVED_ITEMS[0].name;
 
 test.skip(({ isMobile }) => isMobile, 'Widths are set here: one project is enough');
 
-const mainContent = (page: Page) => page.locator('#main-content');
-const composer = (page: Page) => page.getByRole('textbox', { name: 'Messaggio' });
-const sendButton = (page: Page) => page.getByRole('button', { name: 'Invia messaggio' });
-const notice = (page: Page) => page.locator('.app-toast');
-const navigationLink = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Navigazione principale' }).getByRole('link', { name });
-const regionButton = (page: Page) => page.getByRole('button', { name: /cambia regione/i });
-const emptyChat = (page: Page) => page.getByRole('log').getByRole('heading', { name: /^Scopri/ });
-const answerSource = (page: Page) => page.getByRole('log').getByText(CHAT_ANSWER.sources[0].title);
-
-async function openAt(page: Page, width: number, path = '/', height = HEIGHT): Promise<void> {
+async function openAt(page: Page, width: number, path = '/', height = PHONE_HEIGHT): Promise<void> {
   await mockBackend(page);
   await page.setViewportSize({ width, height });
   await page.goto(path);
@@ -39,14 +56,8 @@ async function openAt(page: Page, width: number, path = '/', height = HEIGHT): P
   await expect(mainContent(page)).toBeFocused();
 }
 
-async function askAQuestion(page: Page): Promise<void> {
-  await composer(page).fill('Quali vini bianchi mi consigli?');
-  await composer(page).press('Enter');
-  await expect(answerSource(page)).toBeVisible();
-}
-
 async function removeSavedItem(page: Page): Promise<void> {
-  await page.getByRole('button', { name: `Rimuovi ${SAVED_NAME} dai salvati` }).click();
+  await removeSavedButton(page, SAVED_NAME).click();
   await expect(notice(page)).toBeVisible();
 }
 
@@ -75,11 +86,11 @@ for (const [width, shown] of [
   test(`only ${shown} at ${width}px`, async ({ page }) => {
     await openAt(page, width);
 
-    await expect(page.getByTestId(shown)).toHaveCount(1);
+    await expect(navigationForm(page, shown)).toHaveCount(1);
     for (const other of NAVIGATIONS.filter((id) => id !== shown)) {
-      await expect(page.getByTestId(other)).toHaveCount(0);
+      await expect(navigationForm(page, other)).toHaveCount(0);
     }
-    await expect(page.getByRole('navigation', { name: 'Navigazione principale' })).toHaveCount(1);
+    await expect(mainNavigation(page)).toHaveCount(1);
     await expect(composer(page)).toHaveCount(1);
     await expect(composer(page)).toBeVisible();
   });
@@ -92,7 +103,7 @@ for (const width of [PHONE, MEDIUM, EXPANDED]) {
     await navigationLink(page, 'Salvati').click();
     await expect(page).toHaveURL('/saved');
 
-    await page.getByRole('button', { name: 'Nuova chat' }).click();
+    await newChatButton(page).click();
 
     await expect(page).toHaveURL('/');
     await expect(emptyChat(page)).toBeVisible();
@@ -102,7 +113,7 @@ for (const width of [PHONE, MEDIUM, EXPANDED]) {
     await openAt(page, width);
     await askAQuestion(page);
 
-    await page.getByRole('button', { name: 'Nuova chat' }).click();
+    await newChatButton(page).click();
 
     await expect(emptyChat(page)).toBeVisible();
   });
@@ -135,7 +146,7 @@ for (const width of [PHONE, MEDIUM, EXPANDED]) {
 
 test('opening a place in chat fills the composer without sending', async ({ page }) => {
   const [{ id, name }] = POIS;
-  await openAt(page, PHONE, `/italiapedia/friuli-venezia-giulia/${id}`);
+  await openAt(page, PHONE, `${REGION_PATH}/${id}`);
 
   await page.getByRole('button', { name: /Apri in chat/ }).click();
 
@@ -149,7 +160,7 @@ test('a notice drops back down once the chat is left', async ({ page }) => {
   await openAt(page, PHONE, '/saved');
   await removeSavedItem(page);
   const noticeTop = async () => (await box(notice(page))).y;
-  await expect.poll(restsAbove(notice(page), page.getByTestId('nav-bar'))).toBe(true);
+  await expect.poll(restsAbove(notice(page), navigationForm(page, 'nav-bar'))).toBe(true);
   const topOnSaved = await noticeTop();
 
   await navigationLink(page, 'Chat').click();
@@ -163,7 +174,7 @@ test('a notice on a phone clears the bottom navigation on other pages', async ({
   await openAt(page, PHONE, '/saved');
   await removeSavedItem(page);
 
-  await expect.poll(restsAbove(notice(page), page.getByTestId('nav-bar'))).toBe(true);
+  await expect.poll(restsAbove(notice(page), navigationForm(page, 'nav-bar'))).toBe(true);
   // The notice itself must still take clicks, and the navigation under its overlay too.
   await navigationLink(page, 'Italiapedia').click();
   await page.getByRole('button', { name: 'Annulla' }).click();
@@ -172,8 +183,8 @@ test('a notice on a phone clears the bottom navigation on other pages', async ({
 
 test('the region button opens a sheet on phones and a dialog from 600px', async ({ page }) => {
   await openAt(page, PHONE);
-  const sheet = page.locator('mat-bottom-sheet-container');
-  const dialog = page.locator('mat-dialog-container');
+  const sheet = bottomSheet(page);
+  const dialog = dialogContainer(page);
 
   await regionButton(page).click();
   await expect(sheet).toBeVisible();
@@ -182,7 +193,7 @@ test('the region button opens a sheet on phones and a dialog from 600px', async 
   await expect(sheet).toHaveCount(0);
 
   for (const width of [MEDIUM_MIN_WIDTH, EXPANDED_MIN_WIDTH]) {
-    await page.setViewportSize({ width, height: HEIGHT });
+    await page.setViewportSize({ width, height: PHONE_HEIGHT });
     await regionButton(page).click();
     await expect(dialog).toBeVisible();
     await expect(sheet).toHaveCount(0);
@@ -194,14 +205,14 @@ test('the region button opens a sheet on phones and a dialog from 600px', async 
 test('widening from phone with the picker open leaves the page usable', async ({ page }) => {
   await openAt(page, PHONE);
   await regionButton(page).click();
-  await expect(page.locator('mat-bottom-sheet-container')).toBeVisible();
+  await expect(bottomSheet(page)).toBeVisible();
 
-  await page.setViewportSize({ width: EXPANDED, height: HEIGHT });
+  await page.setViewportSize({ width: EXPANDED, height: PHONE_HEIGHT });
   await page.keyboard.press('Escape');
 
-  await expect(page.locator('mat-bottom-sheet-container')).toHaveCount(0);
+  await expect(bottomSheet(page)).toHaveCount(0);
   await expect(page.locator('[inert]')).toHaveCount(0);
-  await expect(page.locator('html')).not.toHaveClass(/cdk-global-scrollblock/);
+  await expect(documentRoot(page)).not.toHaveClass(/cdk-global-scrollblock/);
   await navigationLink(page, 'Salvati').click();
   await expect(page).toHaveURL('/saved');
 });
@@ -210,33 +221,38 @@ test('signing out closes an undo notice', async ({ page }) => {
   await openAt(page, EXPANDED, '/saved');
   await removeSavedItem(page);
 
-  await page.getByRole('button', { name: 'Esci' }).click();
+  await signOutButton(page).click();
 
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL(LOGIN_PATH);
   await expect(notice(page)).toHaveCount(0);
 });
 
 test('the phone account menu offers profile, position, theme and sign out', async ({ page }) => {
   await openAt(page, PHONE);
 
-  await page.getByRole('button', { name: 'Menu account' }).click();
+  await accountMenuButton(page).click();
 
-  await expect(page.getByRole('menuitem')).toHaveText([
+  await expect(menuItem(page)).toHaveText([
     'Profilo',
     'Usa la mia posizione',
     'Tema: come il sistema',
     'Esci',
   ]);
-  await page.getByRole('menuitem', { name: 'Esci' }).click();
-  await expect(page).toHaveURL('/login');
+  await menuItem(page, 'Esci').click();
+  await expect(page).toHaveURL(LOGIN_PATH);
 });
 
 test('the rail offers new chat, region, position, theme and profile', async ({ page }) => {
   await openAt(page, MEDIUM);
-  const rail = page.getByTestId('nav-rail');
+  const rail = navigationForm(page, 'nav-rail');
 
-  for (const name of [/Nuova chat/, /cambia regione/i, /Usa la mia posizione/, /^Tema:/]) {
-    await expect(rail.getByRole('button', { name })).toBeVisible();
+  for (const control of [
+    newChatButton(rail),
+    regionButton(rail),
+    rail.getByRole('button', { name: /Usa la mia posizione/ }),
+    themeControl(rail, /^Tema:/),
+  ]) {
+    await expect(control).toBeVisible();
   }
   await rail.getByRole('link', { name: 'Profilo' }).click();
   await expect(page).toHaveURL('/profile');
@@ -248,13 +264,13 @@ for (const [width, form] of [
 ] as const) {
   test(`the ${form} opens the theme choices`, async ({ page }) => {
     await openAt(page, width);
-    const control = page.getByTestId(form).getByRole('button', { name: 'Tema: come il sistema' });
+    const side = navigationForm(page, form);
 
-    await control.click();
-    await page.getByRole('menuitemradio', { name: 'Scuro' }).click();
+    await themeControl(side, 'Tema: come il sistema').click();
+    await themeChoice(page, 'Scuro').click();
 
-    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
-    await expect(page.getByTestId(form).getByRole('button', { name: 'Tema: scuro' })).toBeVisible();
+    await expect(documentRoot(page)).toHaveClass(DARK_CLASS);
+    await expect(themeControl(side, 'Tema: scuro')).toBeVisible();
   });
 }
 
@@ -266,14 +282,14 @@ test('the position control is hidden when location is denied', async ({ page }) 
   await openAt(page, EXPANDED);
   const position = page.getByRole('button', { name: /posizione/i });
 
-  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(navigationForm(page, 'sidebar')).toBeVisible();
   await expect(position).toHaveCount(0);
-  await page.setViewportSize({ width: MEDIUM, height: HEIGHT });
-  await expect(page.getByTestId('nav-rail')).toBeVisible();
+  await page.setViewportSize({ width: MEDIUM, height: PHONE_HEIGHT });
+  await expect(navigationForm(page, 'nav-rail')).toBeVisible();
   await expect(position).toHaveCount(0);
-  await page.setViewportSize({ width: PHONE, height: HEIGHT });
-  await page.getByRole('button', { name: 'Menu account' }).click();
-  await expect(page.getByRole('menuitem')).toHaveCount(3);
+  await page.setViewportSize({ width: PHONE, height: PHONE_HEIGHT });
+  await accountMenuButton(page).click();
+  await expect(menuItem(page)).toHaveCount(3);
 });
 
 test('the skip link moves focus to the main content without reloading', async ({ page }) => {
@@ -346,7 +362,7 @@ for (const [width, fontSize] of [
 
     await page.goto('/auth/update-password');
 
-    await expect(page.getByLabel('Nuova password')).toHaveCSS('font-size', fontSize);
+    await expect(newPasswordField(page)).toHaveCSS('font-size', fontSize);
   });
 }
 

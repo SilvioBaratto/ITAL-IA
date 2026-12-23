@@ -1,10 +1,12 @@
 import { expect } from '@playwright/test';
 import {
   ANY_API_REQUEST,
-  BAD_REQUEST,
   confirmPasswordField,
+  corsHeaders,
   googleButton,
   GUEST_PAGES,
+  INVALID_GRANT_REPLY,
+  LOGIN_PATH,
   mismatchError,
   NEW_PASSWORD,
   newPasswordField,
@@ -21,7 +23,7 @@ import {
   UNAUTHORIZED_REPLY,
   updatePasswordButton,
 } from '../support/app-elements';
-import { corsHeaders, HAS_TEST_ACCOUNT, NEEDS_TEST_ACCOUNT, signIn, test } from './support/account';
+import { HAS_TEST_ACCOUNT, NEEDS_TEST_ACCOUNT, signIn, test } from './support/account';
 
 // Signed in with a real account against the real backend; `e2e/auth.spec.ts` covers what needs no
 // account.
@@ -89,7 +91,7 @@ test('signing out clears the session, and signing in restores access', async ({
   await signIn(page);
 
   await signOutButton(page).click();
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL(LOGIN_PATH);
   expect(await storedSession(page)).toBeNull();
   await expect(googleButton(page)).toBeVisible();
   await signIn(page);
@@ -125,7 +127,7 @@ test.describe('A token refused mid-session', () => {
     await signIn(page);
     const headers = corsHeaders(baseURL!);
     await page.route(REFRESH_REQUEST, (route) =>
-      route.fulfill({ status: BAD_REQUEST, headers, json: { error: 'invalid_grant' } }),
+      route.fulfill({ ...INVALID_GRANT_REPLY, headers }),
     );
     await page.route(ANY_API_REQUEST, (route) => route.fulfill({ ...UNAUTHORIZED_REPLY, headers }));
 

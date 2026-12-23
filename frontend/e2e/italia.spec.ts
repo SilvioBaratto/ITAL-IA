@@ -1,16 +1,26 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  accountMenuButton,
+  answerSource,
+  askAQuestion,
+  bottomSheet,
   chooseRegion,
   closePickerButton,
   composer,
   DARK_CLASS,
+  dialogContainer,
   documentRoot,
   emptyChat,
   HOME_REGION,
   log,
+  mainContent,
+  menuItem,
+  navigationForm,
   navigationLink,
+  notice,
   OTHER_REGION,
   picker,
+  QUESTION,
   regionButton,
   regionOption,
   regionOptions,
@@ -18,7 +28,6 @@ import {
   removeSavedButton,
   saveButton,
   savedHeading,
-  sendButton,
   suggestedPrompt,
   themeChoice,
   themeControl,
@@ -28,18 +37,12 @@ import { CHAT_ANSWER } from './support/mock-data';
 
 // The journeys that every visitor makes, run by both the desktop and the phone project.
 
-const QUESTION = 'Quali vini bianchi mi consigli?';
 const THEME_KEY = 'italia-theme';
 
-const [SOURCE] = CHAT_ANSWER.sources;
 const [PLACE] = CHAT_ANSWER.map_links;
 const [LINK] = CHAT_ANSWER.links;
 const [PICTURE] = CHAT_ANSWER.images;
 const [TABLE] = CHAT_ANSWER.tables;
-
-const mainContent = (page: Page) => page.locator('#main-content');
-const answerSource = (page: Page) =>
-  log(page).getByRole('listitem').filter({ hasText: SOURCE.title });
 
 async function openChat(page: Page): Promise<void> {
   await mockBackend(page);
@@ -48,12 +51,6 @@ async function openChat(page: Page): Promise<void> {
   await expect(mainContent(page)).toBeFocused();
   // An answer that arrives before the prompts do gets no follow-up suggestions.
   await expect(suggestedPrompt(page)).toBeVisible();
-}
-
-async function askAQuestion(page: Page): Promise<void> {
-  await composer(page).fill(QUESTION);
-  await sendButton(page).click();
-  await expect(answerSource(page)).toBeVisible();
 }
 
 async function openPickerByKeyboard(page: Page): Promise<void> {
@@ -65,8 +62,8 @@ async function openPickerByKeyboard(page: Page): Promise<void> {
 /** The phone keeps the theme control in the account menu, wider windows in the side navigation. */
 async function openThemeMenu(page: Page, isMobile: boolean, control: string): Promise<void> {
   if (isMobile) {
-    await page.getByRole('button', { name: 'Menu account' }).click();
-    await page.getByRole('menuitem', { name: control }).click();
+    await accountMenuButton(page).click();
+    await menuItem(page, control).click();
   } else {
     await themeControl(page, control).click();
   }
@@ -84,7 +81,7 @@ async function chooseTheme(
 
 test('the navigation moves between the chat and the saved places', async ({ page, isMobile }) => {
   await openChat(page);
-  await expect(page.getByTestId(isMobile ? 'nav-bar' : 'sidebar')).toBeVisible();
+  await expect(navigationForm(page, isMobile ? 'nav-bar' : 'sidebar')).toBeVisible();
 
   await navigationLink(page, 'Salvati').click();
   await expect(page).toHaveURL('/saved');
@@ -116,7 +113,7 @@ test('a place saved from the chat is listed under Salvati and can be removed', a
   await askAQuestion(page);
 
   await saveButton(page, PLACE.place_name).click();
-  await expect(page.locator('.app-toast')).toBeVisible();
+  await expect(notice(page)).toBeVisible();
   await navigationLink(page, 'Salvati').click();
 
   const removeButton = removeSavedButton(page, PLACE.place_name);
@@ -143,8 +140,7 @@ test('the picker is a sheet on the phone, and Chiudi closes it', async ({ page, 
   await openChat(page);
 
   await regionButton(page).click();
-  const containerTag = isMobile ? 'mat-bottom-sheet-container' : 'mat-dialog-container';
-  await expect(page.locator(containerTag)).toBeVisible();
+  await expect(isMobile ? bottomSheet(page) : dialogContainer(page)).toBeVisible();
   await expect(regionSearch(page)).toBeFocused();
   await expect(regionOption(page, HOME_REGION)).toBeVisible();
   await closePickerButton(page).click();

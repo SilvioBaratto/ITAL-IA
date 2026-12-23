@@ -1,13 +1,17 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { environment } from '../../../src/environments/environment';
-import { SUPABASE_STORAGE_KEY } from '../../support/mock-backend';
+import {
+  corsHeaders,
+  LOGIN_PATH,
+  NO_CONTENT,
+  NOT_FOUND,
+  RECOVER_REQUEST,
+  SUPABASE_STORAGE_KEY,
+} from '../../support/app-elements';
 
 /** Whether the run was given an account to sign in with. */
 export const HAS_TEST_ACCOUNT = Boolean(process.env['TEST_EMAIL'] && process.env['TEST_PASSWORD']);
 export const NEEDS_TEST_ACCOUNT = 'Needs TEST_EMAIL and TEST_PASSWORD, and the API on :3005';
-
-const NO_CONTENT = 204;
-const NOT_FOUND = 404;
 
 /** What a test needs of the session it signed in with. */
 export interface Session {
@@ -41,7 +45,7 @@ export async function signIn(page: Page): Promise<Session> {
   const session = (await response.json()) as Session;
 
   // The session has to be stored under the app's own origin.
-  await page.goto('/login');
+  await page.goto(LOGIN_PATH);
   await page.evaluate(([key, value]) => localStorage.setItem(key, value), [
     SUPABASE_STORAGE_KEY,
     JSON.stringify(session),
@@ -50,17 +54,6 @@ export async function signIn(page: Page): Promise<Session> {
   await expect(page).toHaveURL('/');
   return session;
 }
-
-/**
- * Builds the headers that let the app read a reply a spec serves in place of the real one.
- *
- * @param baseURL - the address of the app under test
- * @returns CORS headers for the app's origin, credentials included
- */
-export const corsHeaders = (baseURL: string) => ({
-  'access-control-allow-origin': new URL(baseURL).origin,
-  'access-control-allow-credentials': 'true',
-});
 
 // Whatever would change the account for good or send mail is answered here, so that it never
 // reaches Supabase or the API.
@@ -72,7 +65,7 @@ async function answerAccountChanges(page: Page, baseURL: string): Promise<void> 
       ? route.fulfill({ headers, json: { id: 'mock-user-id', email: process.env['TEST_EMAIL'] } })
       : route.fallback(),
   );
-  await page.route(/\/auth\/v1\/recover/, (route) => route.fulfill({ headers, json: {} }));
+  await page.route(RECOVER_REQUEST, (route) => route.fulfill({ headers, json: {} }));
   await page.route(/\/api\/v1\/auth\/account$/, (route) =>
     route.fulfill({ status: NO_CONTENT, headers }),
   );

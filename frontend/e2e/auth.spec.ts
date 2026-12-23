@@ -1,11 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  accountMenuButton,
   ANY_API_REQUEST,
-  BAD_REQUEST,
   confirmPasswordField,
+  emailField,
+  errorAlert,
+  FORGOT_PASSWORD_PATH,
   googleButton,
   GUEST_PAGES,
+  INVALID_GRANT_REPLY,
+  LOGIN_PATH,
   mainLandmark,
+  menuItem,
   mismatchError,
   navigationLink,
   NEW_PASSWORD,
@@ -13,22 +19,23 @@ import {
   newPasswordHeading,
   OTHER_PASSWORD,
   passwordUpdatedNotice,
+  RECOVER_REQUEST,
   REFRESH_REQUEST,
   RENEWED_TOKEN,
   renewedSession,
   SAVED_REQUEST,
+  SESSION_SECONDS,
   signOutButton,
   storedSession,
   UNAUTHORIZED_REPLY,
   updatePasswordButton,
 } from './support/app-elements';
-import { CORS, mockBackend, SESSION_SECONDS } from './support/mock-backend';
+import { CORS, mockBackend } from './support/mock-backend';
 import { FAKE_USER, SAVED_ITEMS } from './support/mock-data';
 
 const REFUSED = { ...UNAUTHORIZED_REPLY, headers: CORS };
 const TOO_MANY_REQUESTS = 429;
 const FOUND = 302;
-const RECOVER_REQUEST = /\/auth\/v1\/recover/;
 const AUTHORIZE_REQUEST = /\/auth\/v1\/authorize/;
 const EMAIL_ADDRESS = 'test@example.com';
 // What Google's sign-in puts in the address when it sends the browser back to the app.
@@ -38,7 +45,6 @@ const PROTECTED_PAGES = [
   { path: '/profile', heading: 'Profilo' },
 ];
 
-const emailField = (page: Page) => page.getByLabel('Email');
 const sendLinkButton = (page: Page) => page.getByRole('button', { name: 'Invia il link' });
 
 /** Stands in for Google, which sends the browser back to the app already signed in. */
@@ -52,8 +58,8 @@ async function answerGoogleSignIn(page: Page, baseURL: string): Promise<void> {
 /** The phone keeps the sign-out in the account menu, wider windows in the side navigation. */
 async function signOut(page: Page, isMobile: boolean): Promise<void> {
   if (isMobile) {
-    await page.getByRole('button', { name: 'Menu account' }).click();
-    await page.getByRole('menuitem', { name: 'Esci' }).click();
+    await accountMenuButton(page).click();
+    await menuItem(page, 'Esci').click();
   } else {
     await signOutButton(page).click();
   }
@@ -62,7 +68,7 @@ async function signOut(page: Page, isMobile: boolean): Promise<void> {
 test.describe('Sign-in screen', () => {
   test('greets in Italian and offers Google sign-in', async ({ page }) => {
     await mockBackend(page, { signedIn: false });
-    await page.goto('/login');
+    await page.goto(LOGIN_PATH);
 
     await expect(page.getByText('ITAL-IA').first()).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Bentornato' })).toBeVisible();
@@ -71,7 +77,7 @@ test.describe('Sign-in screen', () => {
 
   test('pressing the button starts the Google sign-in', async ({ page, baseURL }) => {
     await mockBackend(page, { signedIn: false });
-    await page.goto('/login');
+    await page.goto(LOGIN_PATH);
 
     const authorization = page.waitForRequest(AUTHORIZE_REQUEST);
     await googleButton(page).click();
@@ -92,7 +98,7 @@ test.describe('Forgot password flow', () => {
       await answerReleased;
       await route.fallback();
     });
-    await page.goto('/auth/forgot-password');
+    await page.goto(FORGOT_PASSWORD_PATH);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Reimposta la password' }),
     ).toBeVisible();
@@ -120,13 +126,11 @@ test.describe('Forgot password flow', () => {
       route.fulfill({ status: TOO_MANY_REQUESTS, json: { msg: 'email rate limit exceeded' } }),
     );
 
-    await page.goto('/auth/forgot-password');
+    await page.goto(FORGOT_PASSWORD_PATH);
     await emailField(page).fill(EMAIL_ADDRESS);
     await sendLinkButton(page).click();
 
-    await expect(page.getByRole('alert')).toHaveText(
-      'Troppi tentativi. Riprova tra qualche minuto',
-    );
+    await expect(errorAlert(page)).toHaveText('Troppi tentativi. Riprova tra qualche minuto');
   });
 });
 
@@ -217,7 +221,7 @@ test.describe('Session', () => {
     await page.goto('/');
 
     await signOut(page, isMobile);
-    await expect(page).toHaveURL('/login');
+    await expect(page).toHaveURL(LOGIN_PATH);
     expect(await storedSession(page)).toBeNull();
     await googleButton(page).click();
 
@@ -245,7 +249,7 @@ test.describe('Session', () => {
   test('one that cannot be refreshed ends on the sign-in screen', async ({ page }) => {
     await mockBackend(page);
     await page.route(REFRESH_REQUEST, (route) =>
-      route.fulfill({ status: BAD_REQUEST, headers: CORS, json: { error: 'invalid_grant' } }),
+      route.fulfill({ ...INVALID_GRANT_REPLY, headers: CORS }),
     );
     await page.route(ANY_API_REQUEST, (route) => route.fulfill(REFUSED));
 

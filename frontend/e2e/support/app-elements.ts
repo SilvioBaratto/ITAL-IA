@@ -1,21 +1,43 @@
-import { expect, type Page } from '@playwright/test';
-import { SESSION_SECONDS, SUPABASE_STORAGE_KEY } from './mock-backend';
+import { expect, type Locator, type Page } from '@playwright/test';
+import type { RichChatResponse } from '../../src/app/models/chat.model';
+import { environment } from '../../src/environments/environment';
+import { CHAT_ANSWER } from './mock-data';
 
-// What a spec of the fake backend and its counterpart in `e2e/real/` both drive: the app's elements
-// and the values and requests that go with them.
+// What several specs or support modules share: the app's elements, and the values, requests and
+// replies that go with them. `mock-backend.ts` imports from here, never the other way round.
 
 export const HOME_REGION = 'Friuli Venezia Giulia';
 export const OTHER_REGION = 'Toscana';
+export const REGION_PATH = '/italiapedia/friuli-venezia-giulia';
+export const QUESTION = 'Quali vini bianchi mi consigli?';
 export const SUGGESTED_PROMPT = 'Top cose da vedere a Trieste';
 export const DARK_CLASS = /\bdark\b/;
 export const NEW_PASSWORD = 'Password123!';
 export const OTHER_PASSWORD = 'DifferentPassword!';
-export const BAD_REQUEST = 400;
+export const LOGIN_PATH = '/login';
+export const FORGOT_PASSWORD_PATH = '/auth/forgot-password';
+export const GUEST_PAGES = [LOGIN_PATH, FORGOT_PASSWORD_PATH];
+/** The name of a button that saves a place; its group is the place. */
+export const SAVE_LABEL = /^Salva (.+) nei preferiti$/;
+export const PHONE_HEIGHT = 844;
+export const SMALL_PHONE = 360;
+
+export const NO_CONTENT = 204;
+export const NOT_FOUND = 404;
 export const UNAUTHORIZED_REPLY = { status: 401, json: { message: 'Unauthorized' } };
+export const INVALID_GRANT_REPLY = { status: 400, json: { error: 'invalid_grant' } };
+
+export const RECOVER_REQUEST = /\/auth\/v1\/recover/;
 export const REFRESH_REQUEST = /\/auth\/v1\/token\?grant_type=refresh_token/;
 export const SAVED_REQUEST = /\/api\/v1\/saved-items/;
+export const CHAT_STREAM_REQUEST = /\/api\/v1\/chat\/stream$/;
 export const ANY_API_REQUEST = /\/api\/v1\//;
-export const GUEST_PAGES = ['/login', '/auth/forgot-password'];
+
+/** How long a faked session lasts before it has to be refreshed. */
+export const SESSION_SECONDS = 3600;
+const SUPABASE_PROJECT = new URL(environment.supabaseUrl).hostname.split('.')[0];
+/** The localStorage key under which supabase-js keeps the session of this project. */
+export const SUPABASE_STORAGE_KEY = `sb-${SUPABASE_PROJECT}-auth-token`;
 export const RENEWED_TOKEN = 'renewed-token';
 
 /**
@@ -32,13 +54,48 @@ export const renewedSession = (user: object) => ({
   user,
 });
 
+/**
+ * Builds the headers that let the app read a reply served in place of the real one.
+ *
+ * @param baseURL - the address of the app under test
+ * @returns CORS headers for the app's origin, credentials included
+ */
+export const corsHeaders = (baseURL: string) => ({
+  'access-control-allow-origin': new URL(baseURL).origin,
+  'access-control-allow-credentials': 'true',
+});
+
+/**
+ * Builds the reply of the chat stream that delivers a whole answer at once.
+ *
+ * @param answer - what the model is to have answered
+ * @returns the content type and body to fulfil the request with
+ */
+export const answerStream = (answer: RichChatResponse) => ({
+  contentType: 'text/event-stream',
+  body: `data: ${JSON.stringify({ type: 'complete', done: true, data: answer })}\n\n`,
+});
+
+/** Where a locator looks: the whole page, or a part of it. */
+type Scope = Page | Locator;
+
 /** The `html` element, which carries the theme's class. */
 export const documentRoot = (page: Page) => page.locator('html');
 /** The page's main landmark. */
 export const mainLandmark = (page: Page) => page.getByRole('main');
-/** A destination in whichever form of the main navigation the window shows. */
+/** An error message, anywhere in `scope`. */
+export const errorAlert = (scope: Scope) => scope.getByRole('alert');
+/** The shell's content area, which the app focuses once a page has loaded. */
+export const mainContent = (page: Page) => page.locator('#main-content');
+/** The main navigation, in whichever form the window shows. */
+export const mainNavigation = (page: Page) =>
+  page.getByRole('navigation', { name: 'Navigazione principale' });
+/** A destination of the main navigation. */
 export const navigationLink = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Navigazione principale' }).getByRole('link', { name });
+  mainNavigation(page).getByRole('link', { name });
+/** One of the three forms of the shell's navigation. */
+export const navigationForm = (page: Page, form: 'nav-bar' | 'nav-rail' | 'sidebar') =>
+  page.getByTestId(form);
 
 /** The chat's conversation, which holds the welcome screen while it is empty. */
 export const log = (page: Page) => page.getByRole('log', { name: 'Messaggi della chat' });
@@ -52,9 +109,25 @@ export const emptyChat = (page: Page, region = HOME_REGION) =>
 /** The welcome screen's prompt that asks `SUGGESTED_PROMPT`. */
 export const suggestedPrompt = (page: Page) =>
   log(page).getByRole('button', { name: SUGGESTED_PROMPT });
-/** The button of an answer that saves `place`. */
-export const saveButton = (page: Page, place: string) =>
-  log(page).getByRole('button', { name: `Salva ${place} nei preferiti` });
+/** The first source that the faked answer lists. */
+export const answerSource = (page: Page) =>
+  log(page).getByRole('listitem').filter({ hasText: CHAT_ANSWER.sources[0].title });
+/** The button of an answer that saves `place`, or every button that saves some place. */
+export const saveButton = (page: Page, place?: string) =>
+  log(page).getByRole('button', { name: place ? `Salva ${place} nei preferiti` : SAVE_LABEL });
+/** The control that empties the conversation; on a phone it is in the top bar. */
+export const newChatButton = (scope: Scope) => scope.getByRole('button', { name: 'Nuova chat' });
+
+/**
+ * Asks `QUESTION` in the open chat and waits for the faked answer.
+ *
+ * @param page - a page that shows the chat
+ */
+export async function askAQuestion(page: Page): Promise<void> {
+  await composer(page).fill(QUESTION);
+  await sendButton(page).click();
+  await expect(answerSource(page)).toBeVisible();
+}
 
 /** The title of the saved places page. */
 export const savedHeading = (page: Page) =>
@@ -62,11 +135,18 @@ export const savedHeading = (page: Page) =>
 /** The button that removes `place` from the saved places. */
 export const removeSavedButton = (page: Page, place: string) =>
   page.getByRole('button', { name: `Rimuovi ${place} dai salvati` });
+/** The notice at the edge of the window, the undo of a removal included. */
+export const notice = (page: Page) => page.locator('.app-toast');
 
 /** The control that names the region and opens the picker. */
-export const regionButton = (page: Page) => page.getByRole('button', { name: /cambia regione/i });
+export const regionButton = (scope: Scope) =>
+  scope.getByRole('button', { name: /cambia regione/i });
 /** The open region picker, a sheet or a dialog depending on the window. */
 export const picker = (page: Page) => page.getByRole('dialog', { name: 'Scegli la regione' });
+/** The container of an open bottom sheet. */
+export const bottomSheet = (page: Page) => page.locator('mat-bottom-sheet-container');
+/** The container of an open dialog. */
+export const dialogContainer = (page: Page) => page.locator('mat-dialog-container');
 /** The picker's search field. */
 export const regionSearch = (page: Page) =>
   picker(page).getByRole('searchbox', { name: 'Cerca regione' });
@@ -91,8 +171,13 @@ export async function chooseRegion(page: Page, name: string): Promise<void> {
   await expect(picker(page)).toHaveCount(0);
 }
 
+/** The phone's button that opens the account menu. */
+export const accountMenuButton = (page: Page) => page.getByRole('button', { name: 'Menu account' });
+/** The entries of an open menu, or the one called `name`. */
+export const menuItem = (page: Page, name?: string) => page.getByRole('menuitem', { name });
 /** The control that opens the theme menu; its name states the current choice. */
-export const themeControl = (page: Page, name: string) => page.getByRole('button', { name });
+export const themeControl = (scope: Scope, name: string | RegExp) =>
+  scope.getByRole('button', { name });
 /** One choice of the open theme menu. */
 export const themeChoice = (page: Page, name: string) => page.getByRole('menuitemradio', { name });
 
@@ -104,6 +189,8 @@ export const signOutButton = (page: Page) => page.getByRole('button', { name: 'E
 export const storedSession = (page: Page) =>
   page.evaluate((key) => localStorage.getItem(key), SUPABASE_STORAGE_KEY);
 
+/** The email field of the form that asks for a reset link. */
+export const emailField = (page: Page) => page.getByLabel('Email');
 /** The title of the page that sets a new password. */
 export const newPasswordHeading = (page: Page) =>
   page.getByRole('heading', { level: 1, name: 'Nuova password' });

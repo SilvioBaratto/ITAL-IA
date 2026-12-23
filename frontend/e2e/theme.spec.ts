@@ -1,4 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import {
+  emailField,
+  FORGOT_PASSWORD_PATH,
+  mainLandmark,
+  RECOVER_REQUEST,
+} from './support/app-elements';
 import { mockBackend } from './support/mock-backend';
 
 // Reading a token back through a real property makes the browser resolve `light-dark()`.
@@ -26,9 +32,9 @@ for (const [theme, primary, error] of [
   }) => {
     await mockBackend(page, { theme, signedIn: false });
     // Never answered, so that the button stays busy.
-    await page.route(/\/auth\/v1\/recover/, () => undefined);
-    await page.goto('/auth/forgot-password');
-    const submit = page.getByRole('main').locator('button[type="submit"]');
+    await page.route(RECOVER_REQUEST, () => undefined);
+    await page.goto(FORGOT_PASSWORD_PATH);
+    const submit = mainLandmark(page).locator('button[type="submit"]');
     const fadedLabel = await resolveStyle(
       page,
       'color-mix(in srgb, var(--mat-sys-on-primary) 40%, var(--mat-sys-surface))',
@@ -37,7 +43,7 @@ for (const [theme, primary, error] of [
     await expect(submit).toBeDisabled();
     await expect(submit).toHaveCSS('background-color', await faded(page, primary));
     await expect(submit).toHaveCSS('color', fadedLabel);
-    await page.getByLabel('Email').fill('nome@esempio.it');
+    await emailField(page).fill('nome@esempio.it');
     await expect(submit).toHaveCSS('background-color', primary);
     await submit.click();
 
@@ -48,7 +54,7 @@ for (const [theme, primary, error] of [
   test(`a disabled button with its own colour fades that colour in ${theme}`, async ({ page }) => {
     await mockBackend(page, { theme });
     await page.goto('/profile');
-    await page.getByRole('main').getByRole('button', { name: 'Elimina' }).click();
+    await mainLandmark(page).getByRole('button', { name: 'Elimina' }).click();
     const confirm = page.getByRole('alertdialog').locator('.confirm-button');
     await expect(confirm).toHaveCSS('background-color', error);
 

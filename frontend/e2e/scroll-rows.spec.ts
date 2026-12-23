@@ -1,13 +1,22 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { RichChatResponse } from '../src/app/models/chat.model';
 import type { SavedItem, SavedItemCategory } from '../src/app/models/saved-item.model';
+import {
+  answerStream,
+  CHAT_STREAM_REQUEST,
+  composer,
+  log,
+  mainContent,
+  PHONE_HEIGHT,
+  REGION_PATH,
+  SAVED_REQUEST,
+  SMALL_PHONE,
+} from './support/app-elements';
 import { CORS, mockBackend } from './support/mock-backend';
 import { CHAT_ANSWER, POIS, SAVED_ITEMS } from './support/mock-data';
 
-const NARROW = 360;
 /** Wide enough for every filter to show at once. */
 const WIDE = 1440;
-const HEIGHT = 844;
 const WHEEL_STEP = 200;
 const DRAG_DISTANCE = 100;
 /** Far enough into the bar to take hold of its thumb, which starts at the left. */
@@ -17,7 +26,6 @@ const FOCUS_RING_REACH = 4;
 const TABLE_COLUMNS = 8;
 const CODE_LINE_WORDS = 40;
 const [, SAVED_MUSEUM] = SAVED_ITEMS;
-const REGION_PATH = '/italiapedia/friuli-venezia-giulia';
 const PLACE_PATH = `${REGION_PATH}/${POIS[0].id}`;
 const ROW_PAGES = [
   { name: 'Italiapedia', path: '/italiapedia', rows: '.region-row', count: 4 },
@@ -69,7 +77,7 @@ const roomAboveBar = (row: Locator) =>
 
 async function openNarrow(page: Page, path: string): Promise<void> {
   await mockBackend(page);
-  await page.route(/\/api\/v1\/saved-items\?/, (route) =>
+  await page.route(SAVED_REQUEST, (route) =>
     route.fulfill({
       headers: CORS,
       json: {
@@ -80,23 +88,18 @@ async function openNarrow(page: Page, path: string): Promise<void> {
       },
     }),
   );
-  await page.setViewportSize({ width: NARROW, height: HEIGHT });
+  await page.setViewportSize({ width: SMALL_PHONE, height: PHONE_HEIGHT });
   await page.goto(path);
-  await expect(page.locator('#main-content')).toBeFocused();
+  await expect(mainContent(page)).toBeFocused();
 }
 
 async function openAnswer(page: Page, answer: RichChatResponse): Promise<void> {
   await openNarrow(page, '/');
-  await page.route('**/api/v1/chat/stream', (route) =>
-    route.fulfill({
-      contentType: 'text/event-stream',
-      headers: CORS,
-      body: `data: ${JSON.stringify({ type: 'complete', done: true, data: answer })}\n\n`,
-    }),
+  await page.route(CHAT_STREAM_REQUEST, (route) =>
+    route.fulfill({ ...answerStream(answer), headers: CORS }),
   );
-  const composer = page.getByRole('textbox', { name: 'Messaggio' });
-  await composer.fill('Quali vini?');
-  await composer.press('Enter');
+  await composer(page).fill('Quali vini?');
+  await composer(page).press('Enter');
 }
 
 test.describe('with a mouse', () => {
@@ -131,7 +134,7 @@ test.describe('with a mouse', () => {
     await openNarrow(page, '/saved');
     await expect(savedFilters(page)).toHaveCount(2);
 
-    await page.setViewportSize({ width: WIDE, height: HEIGHT });
+    await page.setViewportSize({ width: WIDE, height: PHONE_HEIGHT });
 
     for (const filters of await savedFilters(page).all()) {
       expect(await measureScroller(filters)).toMatchObject({ overflows: false, bar: 0 });
@@ -174,7 +177,7 @@ test.describe('with a mouse', () => {
     await page.mouse.move(filtersBox.x, middleY);
     await page.mouse.up();
 
-    await page.setViewportSize({ width: WIDE, height: HEIGHT });
+    await page.setViewportSize({ width: WIDE, height: PHONE_HEIGHT });
     await museums.click();
 
     await expect(museums).toHaveAttribute('aria-selected', 'true');
@@ -210,7 +213,7 @@ test.describe('with a mouse', () => {
   test('a long line of code in an answer has a thin bar', async ({ page }) => {
     const codeLine = 'parola '.repeat(CODE_LINE_WORDS);
     await openAnswer(page, { ...CHAT_ANSWER, text: `\`\`\`\n${codeLine}\n\`\`\`` });
-    const code = page.getByRole('log').locator('pre');
+    const code = log(page).locator('pre');
 
     await expect(code).toHaveCSS('scrollbar-width', 'thin');
     expect((await measureScroller(code)).bar).toBeGreaterThan(0);
