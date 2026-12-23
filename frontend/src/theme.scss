@@ -194,11 +194,33 @@ html.dark {
   color-scheme: dark;
 }
 
-// Read from the button's own token, so that a screen that recolours a filled button keeps its colour.
+// How much of its colours a disabled filled button keeps.
+$disabled-filled-strength: 40%;
+// Read from the button's own tokens, so that a screen that recolours a filled button keeps its
+// colours.
 $enabled-filled-container: var(--mat-button-filled-container-color, var(--mat-sys-primary));
+$enabled-filled-label: var(--mat-button-filled-label-text-color, var(--mat-sys-on-primary));
 
-// A busy button is disabled, and Material's grey disabled container all but hides a spinner drawn
-// in `on-primary`.
+// Faded rather than Material's grey. Colours, not `opacity`, which would fade the focus ring of a
+// button that stays focusable while disabled.
+.mat-mdc-button-base.mat-mdc-unelevated-button:not(.mat-mdc-button-progress-indicator-shown) {
+  @include mat.button-overrides(
+    (
+      filled-disabled-container-color: color-mix(
+          in srgb,
+          #{$enabled-filled-container} #{$disabled-filled-strength},
+          transparent
+        ),
+      filled-disabled-label-text-color: color-mix(
+          in srgb,
+          #{$enabled-filled-label} #{$disabled-filled-strength},
+          var(--mat-sys-surface)
+        ),
+    )
+  );
+}
+
+// A busy button is disabled, and a faded container would hide much of its spinner.
 .mat-mdc-button-progress-indicator-shown {
   @include mat.button-overrides(
     (
