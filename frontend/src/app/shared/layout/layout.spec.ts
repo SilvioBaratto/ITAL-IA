@@ -94,6 +94,8 @@ describe('LayoutComponent on a navigation', () => {
     shell = TestBed.createComponent(LayoutComponent);
     await shell.whenStable();
     await vi.waitFor(() => expect(document.activeElement).toBe(page()));
+    // The focus moves before the announcement is rendered.
+    await shell.whenStable();
     control().focus();
   });
 
