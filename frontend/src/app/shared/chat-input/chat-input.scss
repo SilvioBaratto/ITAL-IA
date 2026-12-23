@@ -32,12 +32,21 @@ form {
   }
 }
 
-// Spaced with margins: the autosize measures the text without any padding.
+// As tall as the pill and its border: the negative margin takes it over the form's own padding.
+.composer-field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin: -4px 0;
+  padding: 12px 0;
+  cursor: text;
+}
+
+// Without padding of its own: the autosize measures the text without any.
 textarea {
   flex: 1;
   min-width: 0;
   max-height: $max-height;
-  margin: 8px 0;
   padding: 0;
   border: 0;
   outline: none;

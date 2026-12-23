@@ -26,18 +26,21 @@ import { icons } from '../icons';
   imports: [CdkTextareaAutosize, MatIconButton, LucideDynamicIcon],
   template: `
     <form aria-label="Invia un messaggio" (submit)="$event.preventDefault(); onSend()">
-      <textarea
-        #inputEl
-        cdkTextareaAutosize
-        aria-label="Messaggio"
-        aria-describedby="chat-input-limit"
-        placeholder="Chiedimi qualsiasi cosa sull'Italia"
-        [maxLength]="maxLength"
-        [value]="userInput()"
-        [disabled]="isLoading()"
-        (input)="onInputChange($event)"
-        (keydown.enter)="onKeydown($any($event))"
-      ></textarea>
+      <!-- A label, so that a tap anywhere in the height of the pill reaches the field. -->
+      <label class="composer-field">
+        <textarea
+          #inputEl
+          cdkTextareaAutosize
+          aria-label="Messaggio"
+          aria-describedby="chat-input-limit"
+          placeholder="Chiedimi qualsiasi cosa sull'Italia"
+          [maxLength]="maxLength"
+          [value]="userInput()"
+          [disabled]="isLoading()"
+          (input)="onInputChange($event)"
+          (keydown.enter)="onKeydown($any($event))"
+        ></textarea>
+      </label>
       <button
         matIconButton
         type="submit"

@@ -3,6 +3,7 @@ import {
   accountMenuButton,
   answerLink,
   askAQuestion,
+  composer,
   contrastOf,
   dialogContainer,
   emailField,
@@ -198,6 +199,22 @@ test.describe('the look carried over to Material', () => {
       await readable(page.locator('app-italiapedia-poi .badge'));
     });
   }
+
+  test('a tap at the top or bottom edge of the composer reaches its field', async ({ page }) => {
+    await openAt(page, PHONE, '/');
+    await expect(mainContent(page)).toBeFocused();
+    const pill = (await page.getByRole('form', { name: 'Invia un messaggio' }).boundingBox())!;
+
+    // Tried again as a whole: the shell's late move of the focus can follow the first tap.
+    for (const y of [pill.y + 2, pill.y + pill.height - 2]) {
+      await expect(async () => {
+        await composer(page).blur();
+        await page.mouse.click(pill.x + pill.width / 4, y);
+
+        await expect(composer(page)).toBeFocused({ timeout: 1000 });
+      }).toPass({ timeout: 5000 });
+    }
+  });
 
   test('the region sheet keeps its text sizes and spacing', async ({ page }) => {
     await openAt(page, PHONE, '/');
