@@ -205,20 +205,25 @@ test('the region button opens a sheet on phones and a dialog from 600px', async 
   }
 });
 
-test('widening from phone with the picker open leaves the page usable', async ({ page }) => {
-  await openAt(page, PHONE);
-  await regionButton(page).click();
-  await expect(bottomSheet(page)).toBeVisible();
+for (const { change, from, to, container } of [
+  { change: 'widening from phone', from: PHONE, to: EXPANDED, container: bottomSheet },
+  { change: 'narrowing to phone', from: EXPANDED, to: PHONE, container: dialogContainer },
+]) {
+  test(`${change} with the picker open leaves the page usable`, async ({ page }) => {
+    await openAt(page, from);
+    await regionButton(page).click();
+    await expect(container(page)).toBeVisible();
 
-  await page.setViewportSize({ width: EXPANDED, height: PHONE_HEIGHT });
-  await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: to, height: PHONE_HEIGHT });
+    await page.keyboard.press('Escape');
 
-  await expect(bottomSheet(page)).toHaveCount(0);
-  await expect(page.locator('[inert]')).toHaveCount(0);
-  await expect(documentRoot(page)).not.toHaveClass(/cdk-global-scrollblock/);
-  await navigationLink(page, 'Salvati').click();
-  await expect(page).toHaveURL('/saved');
-});
+    await expect(container(page)).toHaveCount(0);
+    await expect(page.locator('[inert]')).toHaveCount(0);
+    await expect(documentRoot(page)).not.toHaveClass(/cdk-global-scrollblock/);
+    await navigationLink(page, 'Salvati').click();
+    await expect(page).toHaveURL('/saved');
+  });
+}
 
 test('signing out closes an undo notice', async ({ page }) => {
   await openAt(page, EXPANDED, '/saved');
