@@ -33,6 +33,9 @@ npx playwright test
 The API and Supabase Auth are served from fixtures (`e2e/support/`), so no backend and no account
 are needed. Playwright starts the dev server, or uses one that already listens on the port.
 
+The exception is `e2e/real/`: it signs in to a real account and uses the real backend, and is
+skipped unless `TEST_EMAIL` and `TEST_PASSWORD` are set. The root `CLAUDE.md` says how to run it.
+
 | Variable    | Effect                                                                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `E2E_PORT`  | Port of the app under test, 4200 by default. Set it when another checkout already serves 4200: its app would be the one tested.             |
