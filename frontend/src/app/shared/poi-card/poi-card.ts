@@ -11,7 +11,8 @@ import { PointOfInterest } from '../../models/poi.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatCard, RouterLink, LucideDynamicIcon],
   template: `
-    <a [routerLink]="['/italiapedia', regionId(), poi().id]">
+    <!-- Dragging is left to the row the card scrolls in: the browser would drag the link away. -->
+    <a draggable="false" [routerLink]="['/italiapedia', regionId(), poi().id]">
       <mat-card appearance="outlined">
         @if (comuneLabel(); as label) {
           <span class="poi-comune">

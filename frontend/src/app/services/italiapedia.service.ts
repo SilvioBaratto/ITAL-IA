@@ -96,66 +96,16 @@ export class ItaliapediaService {
   private readonly endpoint = `${environment.apiUrl}poi`;
   private readonly comuniEndpoint = `${environment.apiUrl}comuni`;
 
-  // ---------- Legacy flat API (landing page + poi detail page) ----------
-  // Kept intact so italiapedia-landing.ts and italiapedia-poi.ts don't
-  // need to change. The region page uses the paginated API below.
-  private readonly cache = new Map<string, PointOfInterest[]>();
-  private readonly poisSignal = signal<PointOfInterest[]>([]);
-  private readonly selectedPoiSignal = signal<PointOfInterest | null>(null);
-  private readonly loadingSignal = signal(false);
-  private readonly errorSignal = signal(false);
   private readonly statsSignal = signal<PoiStatItem[]>([]);
   private readonly statsLoadingSignal = signal(false);
   private readonly statsErrorSignal = signal(false);
   private statsRequest?: Subscription;
   private statsRegionId = '';
-  private readonly relatedPoisSignal = signal<PointOfInterest[]>([]);
 
-  readonly pois = this.poisSignal.asReadonly();
-  readonly selectedPoi = this.selectedPoiSignal.asReadonly();
-  readonly loading = this.loadingSignal.asReadonly();
-  readonly error = this.errorSignal.asReadonly();
   readonly stats = this.statsSignal.asReadonly();
-  /// Tracks the in-flight state of `fetchStats` independently of the POI
-  /// `loading` flag, so the landing hero (which now derives its counts from
-  /// the stats aggregate) can show its skeleton without coupling to the
-  /// legacy flat POI fetch.
   readonly statsLoading = this.statsLoadingSignal.asReadonly();
   /** Whether the latest `fetchStats` failed; `stats` then still holds what an earlier one loaded. */
   readonly statsError = this.statsErrorSignal.asReadonly();
-  readonly relatedPois = this.relatedPoisSignal.asReadonly();
-
-  fetchPois(regionId: string, category?: PoiCategory): void {
-    const cacheKey = category ? `${regionId}:${category}` : regionId;
-    const cached = this.cache.get(cacheKey);
-    if (cached) {
-      this.poisSignal.set(cached);
-      return;
-    }
-
-    this.loadingSignal.set(true);
-    this.errorSignal.set(false);
-
-    const params: Record<string, string> = {
-      regionId,
-      limit: '100',
-    };
-    if (category) {
-      params['category'] = category;
-    }
-
-    this.http.get<PaginatedPoiResponse>(this.endpoint, { params }).subscribe({
-      next: (response) => {
-        this.cache.set(cacheKey, response.data);
-        this.poisSignal.set(response.data);
-        this.loadingSignal.set(false);
-      },
-      error: () => {
-        this.errorSignal.set(true);
-        this.loadingSignal.set(false);
-      },
-    });
-  }
 
   /**
    * Loads the number of places per category of a region, or of one of its comuni. `stats`,
@@ -186,37 +136,6 @@ export class ItaliapediaService {
           this.errorHandler.handleError(error);
         },
       });
-  }
-
-  fetchPoi(poiId: string): void {
-    this.loadingSignal.set(true);
-    this.errorSignal.set(false);
-
-    this.http.get<PointOfInterest>(`${this.endpoint}/${poiId}`).subscribe({
-      next: (poi) => {
-        this.selectedPoiSignal.set(poi);
-        this.loadingSignal.set(false);
-      },
-      error: () => {
-        this.errorSignal.set(true);
-        this.loadingSignal.set(false);
-      },
-    });
-  }
-
-  fetchRelated(poiId: string): void {
-    this.http.get<PointOfInterest[]>(`${this.endpoint}/${poiId}/related`).subscribe({
-      next: (related) => this.relatedPoisSignal.set(related),
-      error: () => { /* related POIs are non-critical, fail silently */ },
-    });
-  }
-
-  clearSelectedPoi(): void {
-    this.selectedPoiSignal.set(null);
-  }
-
-  clearRelatedPois(): void {
-    this.relatedPoisSignal.set([]);
   }
 
   // ---------- Comuni (region-scoped list) ----------

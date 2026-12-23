@@ -51,6 +51,8 @@ export const routes: Routes = [
         path: 'italiapedia/:regionId/:poiId',
         loadComponent: () => import('./pages/italiapedia/poi/italiapedia-poi').then((m) => m.ItaliapediaPoiComponent),
         title: 'Italiapedia — Punto di interesse',
+        // The page reads its place once, so a similar place needs a page of its own.
+        data: { [REBUILD_ON_PARAM_CHANGE]: true },
       },
       {
         path: 'profile',

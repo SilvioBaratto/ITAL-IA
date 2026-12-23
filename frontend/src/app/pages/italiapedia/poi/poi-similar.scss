@@ -1,0 +1,35 @@
+// Room for a card's focus ring and hover lift, which the scrolling row would otherwise clip.
+$overflow: 4px;
+$slot-width: 11rem;
+
+// No box of its own, so that nothing to show leaves no gap behind.
+:host {
+  display: contents;
+}
+
+section {
+  min-width: 0;
+}
+
+h2 {
+  margin-bottom: 12px;
+  font: var(--mat-sys-title-medium);
+  font-family: var(--mat-sys-title-large-font);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+  margin: (-$overflow) (-$overflow) 0;
+  padding: $overflow $overflow 8px;
+  overflow-x: auto;
+  scroll-padding-inline: $overflow;
+  scroll-snap-type: x mandatory;
+}
+
+.slot {
+  flex: none;
+  width: $slot-width;
+  scroll-snap-align: start;
+}

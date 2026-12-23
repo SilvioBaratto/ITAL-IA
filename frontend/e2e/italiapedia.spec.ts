@@ -52,6 +52,29 @@ const LONG_PLACE: PointOfInterest = {
 };
 const LONG_PLACE_COMUNE = `${LONG_PLACE.comune!.name} (${LONG_PLACE.comune!.province})`;
 
+// The first place has every field its page can show; the second has no website and no photo.
+const [PLACE, PLACE_WITHOUT_WEBSITE, OTHER_PLACE] = POIS;
+const PLACE_PATH = `${REGION_PATH}/${PLACE.id}`;
+const BARE_PLACE: PointOfInterest = {
+  ...PLACE,
+  address: null,
+  mapsUrl: null,
+  websiteUrl: null,
+  imageUrl: null,
+  description: null,
+};
+// What the fake backend offers as places like another one.
+const SIMILAR_COUNT = 3;
+const PLACE_FAILURE = 'Impossibile caricare il punto di interesse';
+const SIMILAR_FAILURE = 'Impossibile caricare i luoghi simili';
+const PLACE_URL = new RegExp(`/api/v1/poi/${PLACE.id}$`);
+const SIMILAR_URL = new RegExp(`/api/v1/poi/${PLACE.id}/related$`);
+// Without a query, which the request for the list has: only saving matches.
+const SAVE_URL = /\/api\/v1\/saved-items$/;
+const SAVED_ITEM_URL = /\/api\/v1\/saved-items\/[^/?]+$/;
+const PLACE_PHOTO = new RegExp(`${PLACE.imageUrl}$`);
+const EXTERNAL_SITES = /^https:\/\/(maps\.)?example\.com\//;
+
 test.skip(({ isMobile }) => isMobile, 'Widths are set here: one project is enough');
 
 const root = (page: Page) => page.locator('html');
@@ -110,6 +133,31 @@ const ignoreSuggestion = (page: Page) => page.getByRole('button', { name: 'Ignor
 const landingCrumb = (page: Page) => breadcrumb(page).getByRole('link', { name: 'Italiapedia' });
 const sectionFailure = (section: Locator) => section.getByRole('alert');
 const scrollTopOf = (target: Locator) => () => target.evaluate((element) => element.scrollTop);
+const placePage = (page: Page) => page.locator('app-italiapedia-poi');
+const mainHeadings = (page: Page) => placePage(page).getByRole('heading', { level: 1 });
+const placeHeading = (page: Page, name: string) =>
+  page.getByRole('heading', { level: 1, name, exact: true });
+const placeFailures = (page: Page) => placePage(page).getByRole('alert');
+const placeSkeletons = (page: Page) => placePage(page).locator('app-skeleton');
+const placeLoadingStatus = (page: Page) =>
+  placePage(page).getByRole('status').filter({ hasText: 'Caricamento' });
+const placeSection = (page: Page, name: string) =>
+  placePage(page).getByRole('region', { name, exact: true });
+const placePhoto = (page: Page, name: string) => placePage(page).getByRole('img', { name });
+const placeActions = (page: Page) => page.getByRole('group', { name: 'Azioni' });
+// Exact, so that each name is pinned to start with the text on the button.
+const mapsLink = (page: Page) =>
+  page.getByRole('link', { name: 'Apri in Maps (nuova finestra)', exact: true });
+const websiteLink = (page: Page) =>
+  page.getByRole('link', { name: 'Sito web (nuova finestra)', exact: true });
+const saveButton = (page: Page) => page.getByRole('button', { name: /^Salva(to)?$/ });
+const actionBar = (page: Page) => page.getByTestId('poi-action-bar');
+const navBar = (page: Page) => page.getByTestId('nav-bar');
+const similarPlaces = (page: Page) =>
+  page.getByRole('region', { name: 'Punti di interesse simili' });
+const similarHeading = (page: Page) => page.getByRole('heading', { name: `Simili in ${FRIULI}` });
+const notice = (page: Page) => page.locator('app-toast-snackbar .mat-mdc-snack-bar-label');
+const composer = (page: Page) => page.getByRole('textbox', { name: 'Messaggio' });
 
 interface PageSetup {
   path?: string;
@@ -1131,4 +1179,311 @@ test('leaving a region drops its comune filter', async ({ page }) => {
 
   await expect(comuneField(page)).toHaveValue('');
   await expect(regionHeader(page).getByText(`${POI_CATALOGUE.length} luoghi`)).toBeVisible();
+});
+
+const openPlace = (page: Page, setup: Omit<PageSetup, 'path'> = {}) =>
+  open(page, { ...setup, path: PLACE_PATH });
+
+async function bottomOf(target: Locator): Promise<number> {
+  const { y, height } = await box(target);
+  return y + height;
+}
+
+/** Presses the bookmark and waits for the server to have answered. */
+async function bookmark(page: Page): Promise<void> {
+  const answered = page.waitForResponse(SAVE_URL);
+  await saveButton(page).click();
+  await (await answered).finished();
+}
+
+const changesToSaved = (requests: RecordedRequest[]) =>
+  requests
+    .filter(({ method, path }) => method !== 'GET' && path.startsWith('saved-items'))
+    .map(({ method }) => method);
+
+test('a place is shown with its category, address, photo and description', async ({ page }) => {
+  await openPlace(page);
+
+  await expect(mainHeadings(page)).toHaveText([PLACE.name]);
+  // The last step of the breadcrumb and the badge over the name.
+  await expect(placePage(page).getByText('Ristorante', { exact: true })).toHaveCount(2);
+  await expect(placePhoto(page, PLACE.name)).toHaveAttribute('src', PLACE.imageUrl!);
+  await expect(placeSkeletons(page)).toHaveCount(0);
+  await expect(placeSection(page, 'Descrizione')).toContainText(PLACE.description!);
+  await expect(placeSection(page, 'Dettagli').getByRole('term')).toHaveText('Indirizzo');
+  await expect(placeSection(page, 'Dettagli').getByRole('definition')).toHaveText(PLACE.address!);
+  await expect(placeFailures(page)).toHaveCount(0);
+});
+
+test('a place with nothing but a name offers only to save it', async ({ page }) => {
+  await openPlace(page, { intercept: answerWith(page, PLACE_URL, BARE_PLACE) });
+  await expect(placeHeading(page, PLACE.name)).toBeVisible();
+
+  await expect(saveButton(page)).toBeVisible();
+  await expect(placeActions(page).getByRole('link')).toHaveCount(0);
+  await expect(placePhoto(page, PLACE.name)).toHaveCount(0);
+  await expect(placeSection(page, 'Descrizione')).toHaveCount(0);
+  await expect(placeSection(page, 'Dettagli')).toHaveCount(0);
+});
+
+test('a place without a website offers its map alone', async ({ page }) => {
+  await open(page, { path: `${REGION_PATH}/${PLACE_WITHOUT_WEBSITE.id}` });
+
+  await expect(mapsLink(page)).toHaveAttribute('href', PLACE_WITHOUT_WEBSITE.mapsUrl!);
+  await expect(websiteLink(page)).toHaveCount(0);
+});
+
+for (const [name, link, address] of [
+  ['the map', mapsLink, PLACE.mapsUrl!],
+  ['the website', websiteLink, PLACE.websiteUrl!],
+] as const) {
+  test(`${name} of a place opens in a new window`, async ({ page }) => {
+    await page.context().route(EXTERNAL_SITES, (route) => route.fulfill({ body: 'external' }));
+    await openPlace(page);
+    await expect(link(page)).toHaveAttribute('rel', 'noopener noreferrer');
+
+    const opened = page.waitForEvent('popup');
+    await link(page).click();
+
+    await expect(await opened).toHaveURL(address);
+    await expect(page).toHaveURL(PLACE_PATH);
+  });
+}
+
+test('the breadcrumb of a place leads back to its region', async ({ page }) => {
+  await openPlace(page);
+
+  await breadcrumb(page).getByRole('link', { name: FRIULI }).click();
+
+  await expect(page).toHaveURL(REGION_PATH);
+});
+
+test('a place on its way has a heading and says that it is loading', async ({ page }) => {
+  // Left unanswered, so that the place never arrives.
+  await openPlace(page, { intercept: () => page.route(PLACE_URL, () => {}) });
+
+  await expect(mainHeadings(page)).toHaveText(['Punto di interesse']);
+  await expect(placeLoadingStatus(page)).toBeAttached();
+  await expect(placeSkeletons(page).first()).toBeVisible();
+});
+
+test('a place that cannot be loaded says so and can be asked again', async ({ page }) => {
+  const place = outage(page, PLACE_URL);
+  await openPlace(page, { intercept: place.start });
+  await expect(placeFailures(page)).toHaveText([PLACE_FAILURE]);
+  await expect(mainHeadings(page)).toHaveText(['Punto di interesse']);
+  await expect(placeSkeletons(page)).toHaveCount(0);
+
+  place.end();
+  await retry(page, 'il punto di interesse').click();
+
+  await expect(mainHeadings(page)).toHaveText([PLACE.name]);
+  await expect(placeFailures(page)).toHaveCount(0);
+});
+
+test('similar places that cannot be loaded say so and can be asked again', async ({ page }) => {
+  const similar = outage(page, SIMILAR_URL);
+  await openPlace(page, { intercept: similar.start });
+  await expect(placeHeading(page, PLACE.name)).toBeVisible();
+  await expect(placeFailures(page)).toHaveText([SIMILAR_FAILURE]);
+
+  similar.end();
+  await retry(page, 'i luoghi simili').click();
+
+  await expect(places(similarPlaces(page))).toHaveCount(SIMILAR_COUNT);
+  await expect(placeFailures(page)).toHaveCount(0);
+});
+
+for (const [found, shown] of [
+  [1, 0],
+  [2, 1],
+]) {
+  test(`with ${found} similar, the section is shown ${shown} times`, async ({ page }) => {
+    const answered = page.waitForResponse(SIMILAR_URL);
+    const similar = POIS.slice(1, 1 + found);
+    await openPlace(page, { intercept: answerWith(page, SIMILAR_URL, similar) });
+    await (await answered).finished();
+
+    await expect(placeHeading(page, PLACE.name)).toBeVisible();
+    await expect(similarHeading(page)).toHaveCount(shown);
+  });
+}
+
+test('a similar place opens its own page, with its own similar places', async ({ page }) => {
+  await openPlace(page);
+
+  await placeCard(page, OTHER_PLACE.name).click();
+
+  await expect(page).toHaveURL(`${REGION_PATH}/${OTHER_PLACE.id}`);
+  await expect(mainHeadings(page)).toHaveText([OTHER_PLACE.name]);
+  await expect(placeSection(page, 'Descrizione')).toContainText(OTHER_PLACE.description!);
+  await expect(placeCard(page, PLACE.name)).toBeVisible();
+});
+
+test('the similar places scroll when dragged by one of them, and it does not open', async ({
+  page,
+}) => {
+  await openPlace(page, { width: PHONE });
+  const card = placeCard(page, PLACE_WITHOUT_WEBSITE.name);
+  await card.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await box(card);
+
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y + height / 2, { steps: DRAG_STEPS });
+  await page.mouse.up();
+
+  // Most of the drag: a link that the browser drags itself stops the row after the first pixels.
+  await expect.poll(scrolledSideways(similarPlaces(page))).toBeGreaterThan(width / 4);
+  await expect(page).toHaveURL(PLACE_PATH);
+});
+
+test('the bookmark saves the place, and pressing it again removes it', async ({ page }) => {
+  const { requests } = await openPlace(page);
+  await expect(saveButton(page)).toHaveAttribute('aria-pressed', 'false');
+
+  await bookmark(page);
+  await expect(saveButton(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(saveButton(page)).toHaveText('Salvato');
+  await saveButton(page).click();
+
+  await expect(saveButton(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(saveButton(page)).toHaveText('Salva');
+  await expect.poll(() => changesToSaved(requests)).toEqual(['POST', 'DELETE']);
+});
+
+test('a place that cannot be saved stays unsaved and says so', async ({ page }) => {
+  const saving = outage(page, SAVE_URL);
+  await openPlace(page, { intercept: saving.start });
+
+  await saveButton(page).click();
+
+  await expect(notice(page)).toHaveText(`Impossibile salvare "${PLACE.name}"`);
+  await expect(saveButton(page)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a place that cannot be removed stays saved and says so', async ({ page }) => {
+  const removing = outage(page, SAVED_ITEM_URL);
+  await openPlace(page, { intercept: removing.start });
+  await bookmark(page);
+
+  await saveButton(page).click();
+
+  await expect(notice(page)).toHaveText(`Impossibile rimuovere "${PLACE.name}" dai salvati`);
+  await expect(saveButton(page)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('pressing the bookmark while a removal is on its way asks for nothing more', async ({
+  page,
+}) => {
+  // Left unanswered, so that the removal stays on its way.
+  const intercept = () => page.route(SAVED_ITEM_URL, () => {});
+  const { requests } = await openPlace(page, { intercept });
+  await bookmark(page);
+  await saveButton(page).click();
+  await expect(saveButton(page)).toHaveAttribute('aria-pressed', 'false');
+
+  await saveButton(page).click();
+  await page.waitForTimeout(SETTLE_MS);
+
+  expect(changesToSaved(requests)).toEqual(['POST']);
+});
+
+test('Chiedi alla chat fills the composer without sending', async ({ page }) => {
+  const { requests } = await openPlace(page);
+
+  await placeSection(page, 'Chiedi alla chat')
+    .getByRole('button', { name: 'Apri in chat' })
+    .click();
+
+  await expect(page).toHaveURL('/');
+  await expect(composer(page)).toHaveValue(`Parlami di ${PLACE.name} a ${FRIULI}`);
+  await page.waitForTimeout(SETTLE_MS);
+  expect(requests.map((request) => request.path)).not.toContain('chat/stream');
+});
+
+test('the action bar shows only on phones', async ({ page }) => {
+  await openPlace(page, { width: PHONE });
+  await expect(actionBar(page).getByRole('link', { name: 'Apri in Maps' })).toBeVisible();
+  await expect(actionBar(page).getByRole('link', { name: 'Sito web' })).toBeVisible();
+  await expect(actionBar(page).getByRole('button', { name: 'Salva' })).toBeVisible();
+  await expect(placeActions(page)).toHaveCount(1);
+
+  for (const width of [MEDIUM, DESKTOP]) {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await expect(actionBar(page)).toHaveCount(0);
+    await expect(placeActions(page)).toHaveCount(1);
+    await expect(mapsLink(page)).toBeVisible();
+  }
+});
+
+test('saving on the narrowest phone does not move the actions', async ({ page }) => {
+  await openPlace(page, { width: NARROWEST });
+  const before = await box(actionBar(page));
+
+  await bookmark(page);
+  await expect(saveButton(page)).toHaveText('Salvato');
+
+  expect(await box(actionBar(page))).toEqual(before);
+  const tops = await placeActions(page)
+    .locator(':scope > *')
+    .evaluateAll((actions) => actions.map((action) => action.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+});
+
+test('the action bar rests on the navigation, and hides nothing at the end of the page', async ({
+  page,
+}) => {
+  await openPlace(page, { width: PHONE });
+  const gapUnderBar = async () => (await box(navBar(page))).y - (await bottomOf(actionBar(page)));
+  await expect.poll(gapUnderBar).toBeCloseTo(0, 0);
+
+  await placePage(page).evaluate((host) => host.scrollTo({ top: host.scrollHeight }));
+
+  await expect.poll(gapUnderBar).toBeCloseTo(0, 0);
+  expect(await bottomOf(similarPlaces(page))).toBeLessThanOrEqual((await box(actionBar(page))).y);
+});
+
+test('a failure notice on a phone stays clear of the action bar', async ({ page }) => {
+  // The notice scales in, so its box only holds still without motion.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const saving = outage(page, SAVE_URL);
+  await openPlace(page, { width: PHONE, intercept: saving.start });
+
+  await saveButton(page).click();
+  await expect(notice(page)).toBeVisible();
+
+  await expect
+    .poll(async () => (await box(actionBar(page))).y - (await bottomOf(notice(page))))
+    .toBeGreaterThanOrEqual(0);
+});
+
+test('a very long place name does not widen the page at 360px', async ({ page }) => {
+  const longPlace = { ...LONG_PLACE, websiteUrl: PLACE.websiteUrl };
+  await open(page, {
+    path: `${REGION_PATH}/${longPlace.id}`,
+    width: NARROWEST,
+    intercept: answerWith(page, new RegExp(`/api/v1/poi/${longPlace.id}$`), longPlace),
+  });
+  await expect(placeHeading(page, longPlace.name)).toBeVisible();
+
+  expect(await sidewaysOverflow(placePage(page))).toBe(0);
+  expect(await sidewaysOverflow(root(page))).toBe(0);
+  const save = await box(saveButton(page));
+  expect(save.x + save.width).toBeLessThanOrEqual(NARROWEST);
+});
+
+test('a photo on its way has a placeholder', async ({ page }) => {
+  await openPlace(page, { intercept: () => page.route(PLACE_PHOTO, () => {}) });
+
+  await expect(placeHeading(page, PLACE.name)).toBeVisible();
+  await expect(placeSkeletons(page)).toBeVisible();
+});
+
+test('a photo that cannot be loaded is left out', async ({ page }) => {
+  await openPlace(page, { intercept: () => page.route(PLACE_PHOTO, (route) => route.abort()) });
+
+  await expect(placeSection(page, 'Descrizione')).toBeVisible();
+  await expect(placePhoto(page, PLACE.name)).toHaveCount(0);
+  await expect(placeSkeletons(page)).toHaveCount(0);
 });

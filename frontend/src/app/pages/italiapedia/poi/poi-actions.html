@@ -1,0 +1,41 @@
+@if (place().mapsUrl; as mapsUrl) {
+  <a
+    matButton="filled"
+    class="is-maps"
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Apri in Maps (nuova finestra)"
+    [href]="mapsUrl"
+  >
+    <svg matButtonIcon [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
+    Apri in Maps
+  </a>
+}
+
+@if (place().websiteUrl; as websiteUrl) {
+  <a
+    matButton="outlined"
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Sito web (nuova finestra)"
+    [href]="websiteUrl"
+  >
+    <svg matButtonIcon [lucideIcon]="icons.externalLink" strokeWidth="2" aria-hidden="true"></svg>
+    Sito web
+  </a>
+}
+
+<button
+  matButton="outlined"
+  type="button"
+  [attr.aria-pressed]="saved()"
+  (click)="saveToggled.emit()"
+>
+  <svg
+    matButtonIcon
+    [lucideIcon]="saved() ? icons.bookmarkCheck : icons.bookmark"
+    strokeWidth="2"
+    aria-hidden="true"
+  ></svg>
+  {{ saved() ? 'Salvato' : 'Salva' }}
+</button>
