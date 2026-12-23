@@ -19,7 +19,12 @@
           <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
         </span>
         La tua zona: <strong>{{ comune.name }}</strong>
-        <button matChipRemove aria-label="Rimuovi filtro posizione e mostra tutta la regione">
+        <!-- Material leaves it out of the tab order, and nothing else in a plain set leads to it. -->
+        <button
+          matChipRemove
+          tabIndex="0"
+          aria-label="Rimuovi filtro posizione e mostra tutta la regione"
+        >
           <svg [lucideIcon]="icons.x" strokeWidth="2" aria-hidden="true"></svg>
         </button>
       </mat-chip>

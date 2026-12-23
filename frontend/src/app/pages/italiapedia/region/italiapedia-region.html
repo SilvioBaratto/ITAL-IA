@@ -15,9 +15,9 @@
     <app-location-notice
       [suggested]="comuneFilter.suggested()"
       [applied]="comuneFilter.located()"
-      (apply)="comuneFilter.applySuggestion()"
+      (apply)="applySuggestion()"
       (dismiss)="comuneFilter.dismissSuggestion()"
-      (remove)="comuneFilter.removeLocationFilter()"
+      (remove)="removeLocationFilter()"
     />
 
     <div class="filters">
@@ -59,12 +59,12 @@
         <div class="empty" role="status">
           <p>{{ emptyMessage() }}</p>
           @if (comuneFilter.selected()) {
-            <button matButton="outlined" type="button" (click)="comuneFilter.select(null)">
+            <button matButton="outlined" type="button" (click)="removeComuneFilter()">
               Rimuovi filtro comune
             </button>
           }
           @if (activeFilter() !== allFilter) {
-            <button matButton="outlined" type="button" (click)="setFilter(allFilter)">
+            <button matButton="outlined" type="button" (click)="removeCategoryFilter()">
               Rimuovi filtro categoria
             </button>
           }

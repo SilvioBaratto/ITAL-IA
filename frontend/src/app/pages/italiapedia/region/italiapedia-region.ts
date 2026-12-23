@@ -8,6 +8,7 @@ import {
   OnInit,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { Title } from '@angular/platform-browser';
@@ -86,6 +87,8 @@ export class ItaliapediaRegionComponent implements OnInit {
   protected readonly skeletonCards = Array.from({ length: SKELETON_CARD_COUNT }, (_, card) => card);
   protected readonly cardSkeletonHeight = CARD_SKELETON_HEIGHT;
   protected readonly allFilter = ALL_FILTER;
+  private readonly comuneField = viewChild.required(ComuneComboboxComponent);
+  private readonly categoryChips = viewChild.required(CategoryChipsComponent);
 
   protected readonly activeFilter = signal(
     filterNamed(this.route.snapshot.queryParamMap.get(CATEGORY_PARAM)),
@@ -187,7 +190,28 @@ export class ItaliapediaRegionComponent implements OnInit {
 
   protected seeAll(category: PoiCategory): void {
     this.activeFilter.set(category);
+    this.focusChosenChip();
     this.scrollable.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  protected applySuggestion(): void {
+    this.comuneFilter.applySuggestion();
+    this.focusChosenChip();
+  }
+
+  protected removeLocationFilter(): void {
+    this.comuneFilter.removeLocationFilter();
+    this.comuneField().focus();
+  }
+
+  protected removeComuneFilter(): void {
+    this.comuneFilter.select(null);
+    this.focusChosenChip();
+  }
+
+  protected removeCategoryFilter(): void {
+    this.setFilter(ALL_FILTER);
+    this.focusChosenChip();
   }
 
   protected loadMore(category: PoiCategory): void {
@@ -215,6 +239,11 @@ export class ItaliapediaRegionComponent implements OnInit {
     void this.router.navigate([LANDING_PATH, comune.regionId], {
       queryParams: { [COMUNE_PARAM]: comune.name.toLowerCase() },
     });
+  }
+
+  // The buttons that lead here go away with what they do, which would leave the focus on `body`.
+  private focusChosenChip(): void {
+    this.categoryChips().focus(this.activeFilter());
   }
 
   private selectedComuneId(): string | null {

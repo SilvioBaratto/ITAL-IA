@@ -143,6 +143,7 @@ const placeCard = (page: Page, name: string) =>
   links(page).filter({ has: subsectionHeadings(page, name) });
 const regionHeader = (page: Page, name = HOME_REGION) => namedRegion(page, name);
 const headerSkeletons = (page: Page) => skeletons(regionHeader(page));
+const chatButton = (page: Page) => page.getByRole('button', { name: 'Chatta su questa regione' });
 const categoryChips = (page: Page) => page.getByRole('listbox', { name: 'Categorie' });
 const categoryChip = (page: Page, label: string) =>
   optionNamed(categoryChips(page), new RegExp(`^${label}`));
@@ -833,6 +834,7 @@ test('Vedi tutti opens the whole category from the top of the page', async ({ pa
   await expect(seeAll).toHaveCount(0);
   await expect(categoryChip(page, 'Ristorante')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(scrolled).toBe(0);
+  await expect(categoryChip(page, 'Ristorante')).toBeFocused();
 });
 
 test('the card of another region on a region page opens that region', async ({ page }) => {
@@ -1022,9 +1024,9 @@ test('a category the app does not know is ignored', async ({ page }) => {
   await expect(page).toHaveURL(REGION_PATH);
 });
 
-for (const [button, remaining] of [
-  ['Rimuovi filtro categoria', '?comune=trieste'],
-  ['Rimuovi filtro comune', '?category=WINERY'],
+for (const [button, remaining, chosenChip] of [
+  ['Rimuovi filtro categoria', '?comune=trieste', 'Tutti'],
+  ['Rimuovi filtro comune', '?category=WINERY', 'Cantina'],
 ]) {
   test(`a category with no places in a comune offers to ${button.toLowerCase()}`, async ({
     page,
@@ -1039,6 +1041,7 @@ for (const [button, remaining] of [
     await expect(nothingFound(page)).toHaveCount(0);
     await expect(subsectionHeadings(regionPage(page)).first()).toBeVisible();
     await expect(page).toHaveURL(`${REGION_PATH}${remaining}`);
+    await expect(categoryChip(page, chosenChip)).toBeFocused();
   });
 }
 
@@ -1068,6 +1071,24 @@ test('a shared location filters its comune, and removing it is remembered', asyn
   await expect(locationBanner(page)).toHaveCount(0);
 });
 
+test('the location filter is removed from the keyboard, onto the comune field', async ({
+  page,
+}) => {
+  await shareLocation(page);
+  await openRegion(page);
+  await expect(locationChip(page)).toBeVisible();
+  await chatButton(page).focus();
+
+  await page.keyboard.press('Tab');
+  await expect(removeLocationFilter(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(locationChip(page)).toHaveCount(0);
+  await expect(comuneField(page)).toBeFocused();
+  // An open list would cover the places that the removal has just brought back.
+  await expect(comuneList(page)).toHaveCount(0);
+});
+
 test('a comune picked by hand is not marked as the location of the user', async ({ page }) => {
   await shareLocation(page);
   await openRegion(page);
@@ -1090,6 +1111,7 @@ test('a location away from the chosen comune is offered as a filter', async ({ p
   await expect(comuneField(page)).toHaveValue(TRIESTE.name);
   await expect(locationChip(page)).toBeVisible();
   await expect(locationBanner(page)).toHaveCount(0);
+  await expect(categoryChip(page, 'Tutti')).toBeFocused();
 });
 
 test('an ignored location suggestion does not come back', async ({ page }) => {
@@ -1150,7 +1172,7 @@ test('the chat button opens the chat about the region', async ({ page }) => {
   await rememberRegion(page, OTHER_REGION_ID);
   await openRegion(page);
 
-  await page.getByRole('button', { name: 'Chatta su questa regione' }).click();
+  await chatButton(page).click();
 
   await expect(page).toHaveURL('/');
   const remembered = await page.evaluate((key) => localStorage.getItem(key), REGION_STORAGE_KEY);
