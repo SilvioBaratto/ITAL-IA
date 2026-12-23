@@ -1,0 +1,53 @@
+@use '@angular/material' as mat;
+
+$icon-size: 1rem;
+$bubble-max-width: 80%;
+
+:host {
+  display: flex;
+}
+
+.bubble {
+  max-width: $bubble-max-width;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--mat-sys-error) 30%, transparent);
+  border-radius: 16px 16px 16px 6px;
+  background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-medium);
+}
+
+.reason {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  svg {
+    flex: none;
+    width: $icon-size;
+    height: $icon-size;
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+button {
+  @include mat.button-overrides(
+    (
+      outlined-container-shape: 9999px,
+      outlined-label-text-color: var(--mat-sys-error),
+      outlined-outline-color: color-mix(in srgb, var(--mat-sys-error) 40%, transparent),
+      outlined-state-layer-color: var(--mat-sys-error),
+    )
+  );
+
+  svg {
+    width: $icon-size;
+    height: $icon-size;
+    margin-inline-end: 6px;
+  }
+}

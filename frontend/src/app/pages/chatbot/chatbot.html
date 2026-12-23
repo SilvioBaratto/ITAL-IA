@@ -1,366 +1,73 @@
-<div class="flex flex-col h-full animate-fade-in-up">
-  <!-- Messages area -->
-  <div class="relative flex-1 min-h-0">
-    <div class="h-full overflow-y-auto px-4 py-6 md:px-8" #scrollContainer role="log" aria-label="Chat messages"
-      tabindex="-1">
-      @if (messages().length === 0) {
-      <div class="max-w-4xl mx-auto pt-8 md:pt-16 text-left">
-        <div class="max-w-2xl animate-fade-in-up">
-          <div class="text-4xl mb-3" aria-hidden="true">&#127470;&#127481;</div>
-          <h2 class="text-2xl md:text-3xl font-display font-bold text-text mb-1" lang="it">
-            Scopri {{ currentRegion().name }}
-          </h2>
+@if (conversation.messages().length) {
+  <h1 class="sr-only">Chat</h1>
+}
 
-          @if (currentRegionHasKB()) {
-          <p class="text-sm text-text-secondary mb-6" lang="it">
-            Chiedimi qualsiasi cosa su {{ currentRegion().name }} — cultura, cibo, vino, eventi e gemme nascoste.
-          </p>
-          } @else {
-          <div
-            class="flex items-start gap-2 px-3 py-2.5 mb-6 rounded-lg bg-warning/10 border border-warning/30 text-sm text-warning"
-            lang="it" role="status">
-            <svg [lucideIcon]="icons.triangleAlert" class="w-4 h-4 shrink-0 mt-0.5 text-warning" aria-hidden="true"></svg>
-            <span>La knowledge base per {{ currentRegion().name }} è in preparazione. Posso comunque aiutarti con
-              informazioni generali sulla regione.</span>
-          </div>
-          }
-
-          <!-- Screen reader loading announcement (WCAG 4.1.3) -->
-          <div class="sr-only" role="status" aria-live="polite">
-            @if (exploreLoading()) {
-            Caricamento suggerimenti in corso...
-            }
-          </div>
-
-          <!-- Skeleton shimmer while loading -->
-          @if (exploreLoading()) {
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6" aria-hidden="true">
-            @for (i of [1, 2, 3, 4]; track i) {
-            <div>
-              <div class="h-3.5 w-24 rounded shimmer-bg mb-3"></div>
-              <div class="flex flex-wrap gap-2">
-                @for (j of [1, 2, 3]; track j) {
-                <div class="h-11 rounded-full shimmer-bg" [style.width.px]="80 + (j * 28)"></div>
-                }
-              </div>
-            </div>
-            }
-          </div>
-          } @else if (exploreError()) {
-          <!-- Error state with retry -->
-          <div class="flex items-center gap-2 text-sm text-text-secondary" role="alert" lang="it">
-            <span>Impossibile caricare i suggerimenti.</span>
-            <button (click)="retryExplore()"
-              class="underline underline-offset-2 hover:text-text transition-colors motion-reduce:transition-none"
-              lang="it">
-              Riprova
-            </button>
-          </div>
-          } @else if (explorePrompts().length === 0) {
-          <!-- Fallback when region has no prompts -->
-          <p class="text-sm text-text-secondary" lang="it">
-            Scrivi una domanda per iniziare a esplorare {{ currentRegion().name }}.
-          </p>
-          } @else {
-          <!-- Dynamic explore prompts -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            @for (group of explorePrompts(); track group.id) {
-            <div role="group" [attr.aria-labelledby]="'cat-' + group.id">
-              <p [id]="'cat-' + group.id"
-                class="text-xs font-semibold uppercase tracking-wider text-text-secondary mb-3" lang="it">
-                {{ group.label }}
-              </p>
-              <div class="flex flex-wrap gap-2">
-                @for (prompt of group.prompts; track prompt.fullPrompt) {
-                <button (click)="quickPrompt(prompt.fullPrompt)" lang="it"
-                  class="px-4 py-2.5 text-sm min-h-11 font-medium rounded-full border border-border bg-surface-raised text-text-secondary hover:text-primary hover:border-primary/30 hover:bg-primary-light transition-colors motion-reduce:transition-none">
-                  {{ prompt.text }}
-                </button>
-                }
-              </div>
-            </div>
-            }
-          </div>
-          }
-        </div>
-      </div>
-      } @else {
-      <div class="max-w-4xl mx-auto space-y-4">
-        @for (msg of messages(); track msg.id) {
-        <!-- User bubble -->
-        @if (msg.role === 'user') {
-        <div class="flex justify-end animate-fade-in-up">
-          <div [attr.lang]="msg.lang || null"
-            class="max-w-[80%] rounded-2xl rounded-br-md px-4 py-2.5 bg-primary text-white text-sm leading-relaxed whitespace-pre-wrap">
-            {{ msg.content }}
-          </div>
-        </div>
-        }
-        <!-- Error bubble -->
-        @else if (msg.isError) {
-        <div class="flex justify-start" role="alert" aria-live="assertive">
-          <div
-            class="max-w-[80%] rounded-2xl rounded-bl-md px-4 py-3 bg-danger/10 border border-danger/30 text-danger text-sm leading-relaxed">
-            <div class="flex items-center gap-2">
-              <svg [lucideIcon]="icons.circleAlert" class="w-4 h-4 shrink-0 text-danger" aria-hidden="true"></svg>
-              <span>{{ msg.content }}</span>
-            </div>
-            <div class="mt-2.5 flex justify-end">
-              <button (click)="retryLastMessage()" [disabled]="isLoading()"
-                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-full border border-danger/40 text-danger hover:bg-danger/15 transition-colors motion-reduce:transition-none disabled:opacity-50 disabled:cursor-not-allowed min-h-11"
-                lang="it" aria-label="Riprova ad inviare il messaggio">
-                <svg [lucideIcon]="icons.rotateCcw" class="w-3.5 h-3.5" aria-hidden="true"></svg>
-                Riprova
-              </button>
-            </div>
-          </div>
-        </div>
-        }
-        <!-- Assistant message — clean full-width text, no container chrome -->
-        @else {
-        <div class="animate-fade-in-up">
-          <div class="min-w-0 px-4 py-2.5 text-text text-sm leading-relaxed">
-
-            <!-- Main text (rendered as markdown) -->
-            @if (msg.content) {
-            <div class="prose-chat" [innerHTML]="msg.content | markdown:msg.id" (click)="onCitationClick($event)"></div>
-            }
-
-            <!-- Typing indicator (three bouncing dots before first token arrives) -->
-            @if (msg.isStreaming && !msg.content) {
-            <div class="flex gap-1.5 items-center py-1" aria-label="ITAL-IA sta scrivendo..." aria-hidden="true">
-              <span
-                class="w-2 h-2 rounded-full bg-primary/60 animate-bounce motion-reduce:animate-none [animation-delay:0ms]"></span>
-              <span
-                class="w-2 h-2 rounded-full bg-primary/60 animate-bounce motion-reduce:animate-none [animation-delay:150ms]"></span>
-              <span
-                class="w-2 h-2 rounded-full bg-primary/60 animate-bounce motion-reduce:animate-none [animation-delay:300ms]"></span>
-            </div>
-            }
-
-            <!-- Streaming cursor (shown once text starts arriving) -->
-            @if (msg.isStreaming && msg.content) {
-            <span
-              class="inline-block w-1.5 h-4 bg-primary/70 animate-pulse motion-reduce:animate-none rounded-sm ml-0.5 align-text-bottom"></span>
-            }
-
-            <!-- Images -->
-            @if (msg.richContent?.images?.length) {
-            <div class="grid grid-cols-2 gap-2 mt-3">
-              @for (img of msg.richContent!.images!; track img.url) {
-              <div class="relative group">
-                <a [href]="img.url" target="_blank" rel="noopener" class="block overflow-hidden rounded-lg shimmer-bg">
-                  <img [src]="img.url" [alt]="img.alt" loading="lazy"
-                    class="w-full h-auto rounded-lg hover:scale-105 transition-transform duration-200 motion-reduce:transition-none motion-reduce:hover:scale-100"
-                    (error)="onImageError($event)">
-                </a>
-                @if (img.alt) {
-                <div class="flex items-center justify-between mt-1 px-1">
-                  <p class="text-xs text-text-secondary truncate mr-1">{{ img.alt }}</p>
-                  <button (click)="toggleBookmark($event, 'image', img.alt, img.url, '', '', msg.richContent)"
-                    class="bookmark-btn shrink-0 p-2 rounded-md text-text-secondary hover:text-primary transition-colors min-h-11 min-w-11 flex items-center justify-center"
-                    [class.text-primary]="isItemSaved(img.alt, getItemCategory(img.alt, msg.richContent))"
-                    [attr.aria-label]="isItemSaved(img.alt, getItemCategory(img.alt, msg.richContent)) ? 'Rimuovi ' + img.alt + ' dai preferiti' : 'Salva ' + img.alt + ' nei preferiti'"
-                    [attr.aria-pressed]="isItemSaved(img.alt, getItemCategory(img.alt, msg.richContent))">
-                    <svg [lucideIcon]="icons.bookmark" class="w-4 h-4"
-                      [attr.fill]="isItemSaved(img.alt, getItemCategory(img.alt, msg.richContent)) ? 'currentColor' : 'none'"
-                      [attr.stroke-width]="isItemSaved(img.alt, getItemCategory(img.alt, msg.richContent)) ? '0' : '1.5'"></svg>
-                  </button>
-                </div>
-                }
-              </div>
-              }
-            </div>
-            }
-
-            <!-- Links -->
-            @if (msg.richContent?.links?.length) {
-            <div class="flex flex-wrap gap-1.5 mt-3">
-              @for (link of msg.richContent!.links!; track link.url) {
-              <span class="inline-flex items-center rounded-full bg-primary/10">
-                <a [href]="link.url" target="_blank" rel="noopener"
-                  class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 text-primary text-base font-medium hover:bg-primary/20 rounded-l-full transition-colors">
-                  <svg [lucideIcon]="icons.externalLink" class="w-4 h-4" strokeWidth="2" aria-hidden="true"></svg>
-                  {{ link.text }}
-                </a>
-                <button (click)="toggleBookmark($event, 'link', link.text, '', '', link.url, msg.richContent)"
-                  class="bookmark-btn inline-flex items-center justify-center px-2.5 py-1 rounded-r-full hover:bg-primary/20 transition-colors min-h-11"
-                  [class.text-primary]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent))"
-                  [attr.aria-label]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? 'Rimuovi ' + link.text + ' dai preferiti' : 'Salva ' + link.text + ' nei preferiti'"
-                  [attr.aria-pressed]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent))">
-                  <!-- [class], not [class.name]: the icon rewrites its class attribute and drops the latter. -->
-                  <svg [lucideIcon]="icons.bookmark" class="w-3 h-3"
-                    [class]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? 'text-primary' : 'text-text-secondary'"
-                    [attr.fill]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? 'currentColor' : 'none'"
-                    [attr.stroke-width]="isItemSaved(link.text, getItemCategory(link.text, msg.richContent)) ? '0' : '1.5'"></svg>
-                </button>
-              </span>
-              }
-            </div>
-            }
-
-            <!-- Map links -->
-            @if (msg.richContent?.map_links?.length) {
-            <div class="space-y-1.5 mt-3">
-              @for (map of msg.richContent!.map_links!; track map.maps_url) {
-              <div
-                class="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-raised border border-border hover:border-primary/30 hover:shadow-sm transition-all">
-                <a [href]="map.maps_url" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 flex-1">
-                  <svg [lucideIcon]="icons.mapPin" class="w-4 h-4 text-primary shrink-0" aria-hidden="true"></svg>
-                  <div class="min-w-0">
-                    <div class="text-base font-medium text-text truncate">{{ map.place_name }}</div>
-                    <div class="text-xs text-text-secondary truncate">{{ map.address }}</div>
-                  </div>
-                </a>
-                <button (click)="toggleBookmark($event, 'map', map.place_name, '', map.maps_url, '', msg.richContent)"
-                  class="bookmark-btn shrink-0 p-2.5 rounded-md text-text-secondary hover:text-primary transition-colors min-h-11 min-w-11 flex items-center justify-center"
-                  [class.text-primary]="isItemSaved(map.place_name, getItemCategory(map.place_name, msg.richContent))"
-                  [attr.aria-label]="isItemSaved(map.place_name, getItemCategory(map.place_name, msg.richContent)) ? 'Rimuovi ' + map.place_name + ' dai preferiti' : 'Salva ' + map.place_name + ' nei preferiti'"
-                  [attr.aria-pressed]="isItemSaved(map.place_name, getItemCategory(map.place_name, msg.richContent))">
-                  <svg [lucideIcon]="icons.bookmark" class="w-4 h-4"
-                    [attr.fill]="isItemSaved(map.place_name, getItemCategory(map.place_name, msg.richContent)) ? 'currentColor' : 'none'"
-                    [attr.stroke-width]="isItemSaved(map.place_name, getItemCategory(map.place_name, msg.richContent)) ? '0' : '1.5'"></svg>
-                </button>
-              </div>
-              }
-            </div>
-            }
-
-            <!-- Tables -->
-            @if (msg.richContent?.tables?.length) {
-            <div class="space-y-3 mt-3 -mx-4 px-4">
-              @for (table of msg.richContent!.tables!; track table.title) {
-              <div class="overflow-x-auto table-scroll">
-                @if (table.title) {
-                <div class="pb-1.5 text-base font-semibold text-text">{{ table.title }}</div>
-                }
-                <table class="w-max min-w-full text-base">
-                  <thead>
-                    <tr class="bg-surface-inset/60">
-                      @for (header of table.headers; track header) {
-                      <th class="px-3 py-1.5 text-left font-medium text-text-secondary whitespace-nowrap">{{ header }}</th>
-                      }
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (row of table.rows; track $index) {
-                    <tr [class]="$index % 2 === 1 ? 'bg-surface-inset/30' : ''">
-                      @for (cell of row; track $index) {
-                      <td class="px-3 py-1.5 text-text align-top max-w-[22rem] break-words">{{ cell }}</td>
-                      }
-                    </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              }
-            </div>
-            }
-
-            <!-- Sources -->
-            @if (msg.richContent?.sources?.length && !msg.isStreaming) {
-            <div class="mt-3 pt-2 border-t border-border-muted">
-              <div class="text-xs text-text-secondary mb-1.5" lang="it">Fonti</div>
-              <ol class="space-y-1 list-none" role="list" aria-label="Fonti citate">
-                @for (source of msg.richContent!.sources!; track source.url) {
-                <li [id]="'source-' + msg.id + '-' + ($index + 1)" class="group scroll-mt-4 rounded-md">
-                  <a [href]="source.url" target="_blank" rel="noopener"
-                    class="inline-flex max-w-full min-w-0 items-center gap-1.5 px-2 py-1 rounded-md bg-surface-inset text-xs text-text-secondary hover:text-primary hover:bg-primary/10 transition-colors"
-                    [attr.title]="source.title">
-                    <span
-                      class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/10 text-primary text-[10px] font-semibold shrink-0"
-                      aria-hidden="true">{{ $index + 1 }}</span>
-                    <svg [lucideIcon]="icons.fileText" class="w-2.5 h-2.5 shrink-0" strokeWidth="2" aria-hidden="true"></svg>
-                    <span class="truncate min-w-0">{{ source.title }}</span>
-                  </a>
-                </li>
-                }
-              </ol>
-            </div>
-            }
-
-          </div>
-        </div>
-
-        <!-- Follow-up suggestion chips (last assistant message only) -->
-        @if (msg.suggestions?.length && $last && !msg.isStreaming) {
-        <div class="flex justify-start gap-2 mt-1 px-4">
-          <div class="flex flex-wrap gap-2 animate-chips-in" role="group" aria-label="Suggested follow-up questions"
-            lang="it">
-            @for (suggestion of msg.suggestions; track suggestion) {
-            <button (click)="quickPrompt(suggestion)"
-              class="px-3.5 py-2 text-[13px] min-h-11 max-w-full rounded-full border border-primary/20 bg-primary-light text-primary font-medium hover:border-primary/40 hover:bg-primary/15 transition-colors motion-reduce:transition-none text-left leading-snug">
-              {{ suggestion }}
-            </button>
-            }
-          </div>
-        </div>
-        }
-        }
-        }
-      </div>
-      }
-    </div>
-    <!-- Gradient fade — softens the edge between chat content and the input bar -->
-    <div class="pointer-events-none absolute bottom-0 inset-x-0 h-20 bg-linear-to-t from-surface to-transparent">
-    </div>
-  </div>
-
-  <!-- Screen reader announcements -->
-  <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-    @if (isLoading()) {
-    Generazione risposta in corso...
+<div class="chat-log-area">
+  <div #log class="chat-log scroll-pane" role="log" aria-label="Messaggi della chat" tabindex="-1">
+    @if (conversation.messages().length === 0) {
+      <app-chat-empty-state
+        [regionName]="region().name"
+        [hasKb]="hasKb()"
+        [prompts]="prompts()"
+        [loading]="promptsLoading()"
+        [error]="promptsFailed()"
+        (prompt)="askSuggested($event)"
+        (retry)="retryPrompts()"
+      />
     } @else {
-    {{ lastCompletedSummary() }}
+      <div class="chat-column chat-messages">
+        @for (message of conversation.messages(); track message.id) {
+          @if (message.role === 'user') {
+            <div class="user-row animate-fade-in-up">
+              <div class="user-bubble" [attr.lang]="message.lang || null">{{ message.content }}</div>
+            </div>
+          } @else if (message.isError) {
+            <app-chat-error
+              [message]="message.content"
+              [disabled]="conversation.isAnswering()"
+              (retry)="conversation.retry(message.id)"
+            />
+          } @else {
+            <app-chat-answer [message]="message" />
+
+            @if (message.suggestions?.length && $last && !message.isStreaming) {
+              <div class="follow-ups" role="group" aria-label="Domande suggerite">
+                @for (suggestion of message.suggestions; track suggestion) {
+                  <button
+                    matButton="outlined"
+                    type="button"
+                    class="follow-up"
+                    (click)="askSuggested(suggestion)"
+                  >
+                    {{ suggestion }}
+                  </button>
+                }
+              </div>
+            }
+          }
+        }
+      </div>
     }
   </div>
+  <div class="chat-fade" aria-hidden="true"></div>
+</div>
 
-  <div class="bg-surface/80 backdrop-blur-md" appNoticeClearance>
-    <!-- Phones show the region and location in their top bar. -->
-    <div class="px-4 md:px-8 max-[600px]:hidden">
-      <div class="max-w-4xl mx-auto flex items-center gap-2 flex-wrap">
-        <span
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-inset border border-border text-xs text-text-secondary">
-          <svg [lucideIcon]="icons.mapPin" class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
-          {{ currentRegion().name }}
-        </span>
-        @if (!currentRegionHasKB()) {
-        <span
-          class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-warning/10 border border-warning/30 text-xs text-warning">
-          <svg [lucideIcon]="icons.triangleAlert" class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
-          <span lang="it">Knowledge base in arrivo</span>
-        </span>
-        }
-        @if (geoService.isAvailable() && !geoService.isDenied()) {
-          @if (geoService.hasPosition()) {
-          <span
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success/10 border border-success/30 text-xs text-success">
-            <svg [lucideIcon]="icons.locate" class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
-            <span lang="it">{{ geoService.displayLocation() }}</span>
-          </span>
-          } @else {
-          <button (click)="requestLocation()" [disabled]="geoService.loading()"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-inset border border-border text-xs text-text-secondary hover:text-primary hover:border-primary/30 transition-colors disabled:opacity-50"
-            lang="it" aria-label="Usa la mia posizione">
-            @if (geoService.loading()) {
-            <svg [lucideIcon]="icons.loader" class="w-3 h-3 shrink-0 animate-spin" aria-hidden="true"></svg>
-            <span>Localizzazione...</span>
-            } @else {
-            <svg [lucideIcon]="icons.locate" class="w-3 h-3 shrink-0" aria-hidden="true"></svg>
-            <span>Usa la mia posizione</span>
-            }
-          </button>
-          }
-        }
-      </div>
-    </div>
+<div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+  {{ conversation.announcement() }}
+</div>
 
-    <div class="px-4 py-3 md:px-8">
-      <div class="max-w-4xl mx-auto">
-        <app-chat-input #composer [userInput]="draft()" [isLoading]="isLoading()"
-          (send)="onChatInputSend($event)" (inputChange)="onInputChange($event)" />
-      </div>
-    </div>
+<div class="chat-dock" appNoticeClearance>
+  <div class="chat-inset">
+    <app-chat-context-chips class="chat-column" [regionName]="region().name" [hasKb]="hasKb()" />
   </div>
-
+  <div class="chat-inset chat-composer">
+    <app-chat-input
+      #composer
+      class="chat-column"
+      [userInput]="draft()"
+      [isLoading]="conversation.isAnswering()"
+      (send)="conversation.send($event)"
+      (inputChange)="draft.set($event)"
+    />
+  </div>
 </div>

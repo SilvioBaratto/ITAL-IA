@@ -1,0 +1,132 @@
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+
+$column-width: 56rem;
+$intro-width: 42rem;
+// Below twice this and the gap, the groups stack.
+$group-min-width: 17.5rem;
+$prompt-height: 44px;
+$flag-size: 2.75rem;
+$icon-size: 1rem;
+$uppercase-tracking: 0.05em;
+
+:host {
+  display: block;
+  max-width: $column-width;
+  margin-inline: auto;
+  padding-top: 32px;
+
+  @include bp.up(expanded) {
+    padding-top: 64px;
+  }
+}
+
+.intro {
+  max-width: $intro-width;
+}
+
+.flag {
+  margin-bottom: 12px;
+  font-size: $flag-size;
+  line-height: 1;
+}
+
+h1 {
+  margin-bottom: 4px;
+  font: var(--mat-sys-headline-medium);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+
+  @include bp.up(expanded) {
+    font: var(--mat-sys-headline-large);
+    font-weight: 700;
+  }
+}
+
+.lead {
+  margin-bottom: 24px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.knowledge-notice {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--app-warning) 30%, transparent);
+  border-radius: var(--mat-sys-corner-small);
+  background: color-mix(in srgb, var(--app-warning) 10%, transparent);
+  color: var(--app-warning);
+  font: var(--mat-sys-body-medium);
+
+  svg {
+    flex: none;
+    width: $icon-size;
+    height: $icon-size;
+    margin-top: 2px;
+  }
+}
+
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min($group-min-width, 100%), 1fr));
+  gap: 24px;
+}
+
+.group-label {
+  margin-bottom: 12px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  font-weight: 600;
+  letter-spacing: $uppercase-tracking;
+  text-transform: uppercase;
+}
+
+.prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.suggested-prompt {
+  @include mat.button-overrides(
+    (
+      outlined-container-shape: 9999px,
+      outlined-container-height: $prompt-height,
+      outlined-horizontal-padding: 16px,
+      outlined-label-text-color: var(--mat-sys-on-surface-variant),
+      outlined-label-text-size: var(--mat-sys-body-medium-size),
+      outlined-label-text-weight: 500,
+      outlined-outline-color: var(--mat-sys-outline-variant),
+      outlined-state-layer-color: var(--mat-sys-primary),
+    )
+  );
+
+  // Grows with a prompt that wraps, where Material's fixed height would spill it.
+  height: auto;
+  min-height: $prompt-height;
+  padding-block: 8px;
+  background: var(--mat-sys-surface-container);
+  text-align: start;
+
+  &:hover {
+    @include mat.button-overrides(
+      (
+        outlined-label-text-color: var(--mat-sys-primary),
+        outlined-outline-color: color-mix(in srgb, var(--mat-sys-primary) 30%, transparent),
+      )
+    );
+
+    background: var(--mat-sys-primary-container);
+  }
+}

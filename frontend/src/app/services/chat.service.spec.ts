@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { Router } from '@angular/router';
 import { Observable, firstValueFrom, toArray } from 'rxjs';
 import type { MockInstance } from 'vitest';
-import { ChatService } from './chat.service';
+import { ChatService, UserFacingError } from './chat.service';
 import { AuthService } from './auth.service';
 import { StreamChunk } from '../models/chat.model';
 import { environment } from '../../environments/environment';
@@ -45,6 +45,18 @@ function collectChunks(stream$: Observable<StreamChunk>): Promise<StreamChunk[]>
 
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+function failureOf(stream$: Observable<StreamChunk>): Promise<unknown> {
+  return collectChunks(stream$).then(
+    () => null,
+    (error: unknown) => error,
+  );
+}
+
+function errorChunkWithoutText(): Promise<Response> {
+  const chunk: StreamChunk = { type: 'error', data: {}, done: true };
+  return Promise.resolve(makeStreamResponse(sseLines(chunk)));
 }
 
 describe('ChatService', () => {
@@ -175,25 +187,39 @@ describe('ChatService', () => {
     );
   });
 
-  it('errors when response body is null', async () => {
+  it('tells the user when the response has no body', async () => {
     setup();
     fetchSpy.mockReturnValue(Promise.resolve(new Response(null, { status: 200 })));
 
-    await expect(collectChunks(service.streamMessage('q', []))).rejects.toHaveProperty(
-      'message',
-      'No response body',
-    );
+    const failure = await failureOf(service.streamMessage('q', []));
+
+    expect(failure).toBeInstanceOf(UserFacingError);
+    expect(failure).toHaveProperty('message', 'Nessuna risposta dal server');
   });
 
-  it('errors when a chunk has type="error"', async () => {
+  it('passes on the message the server wrote for the user', async () => {
     setup();
-    const errorChunk: StreamChunk = { type: 'error', data: { text: 'Internal error' }, done: false };
+    const errorChunk: StreamChunk = { type: 'error', data: { text: 'Riprova più tardi' }, done: true };
     fetchSpy.mockReturnValue(Promise.resolve(makeStreamResponse(sseLines(errorChunk))));
 
-    await expect(collectChunks(service.streamMessage('q', []))).rejects.toHaveProperty(
-      'message',
-      'Internal error',
-    );
+    const failure = await failureOf(service.streamMessage('q', []));
+
+    expect(failure).toBeInstanceOf(UserFacingError);
+    expect(failure).toHaveProperty('message', 'Riprova più tardi');
+  });
+
+  it.each([
+    ['an HTTP status', () => Promise.resolve(new Response(null, { status: 500 }))],
+    ['a server error without a text', () => errorChunkWithoutText()],
+    ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('keeps %s out of what is shown to the user', async (_, respond) => {
+    setup();
+    fetchSpy.mockImplementation(respond);
+
+    const failure = await failureOf(service.streamMessage('q', []));
+
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toBeInstanceOf(UserFacingError);
   });
 
   it('skips malformed SSE lines and continues to valid chunks', async () => {
@@ -210,21 +236,18 @@ describe('ChatService', () => {
     expect(received[0].data.text).toBe('ok');
   });
 
-  it('does not error after unsubscription (AbortError is suppressed)', async () => {
+  it('aborts the request on unsubscription', async () => {
     setup();
     const neverEnding = new ReadableStream({ start() {} });
     fetchSpy.mockReturnValue(Promise.resolve(new Response(neverEnding, { status: 200 })));
-
-    let errored = false;
-    const sub = service.streamMessage('q', []).subscribe({
-      error: () => { errored = true; },
-    });
-
+    const subscription = service.streamMessage('q', []).subscribe();
     await wait(10);
-    sub.unsubscribe();
-    await wait(50);
+    const signal = fetchSpy.mock.lastCall![1]!.signal!;
+    expect(signal.aborted).toBe(false);
 
-    expect(errored).toBe(false);
+    subscription.unsubscribe();
+
+    expect(signal.aborted).toBe(true);
   });
 
   describe('401 token refresh retry', () => {
@@ -252,11 +275,10 @@ describe('ChatService', () => {
 
       const navigateSpy = vi.spyOn(router, 'navigate').mockReturnValue(Promise.resolve(true));
 
-      await expect(collectChunks(service.streamMessage('q', []))).rejects.toHaveProperty(
-        'message',
-        'Session expired. Please log in again.',
-      );
+      const failure = await failureOf(service.streamMessage('q', []));
 
+      expect(failure).toBeInstanceOf(UserFacingError);
+      expect(failure).toHaveProperty('message', 'Sessione scaduta. Accedi di nuovo');
       expect(authSpy.logout).toHaveBeenCalled();
       expect(navigateSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
     });
