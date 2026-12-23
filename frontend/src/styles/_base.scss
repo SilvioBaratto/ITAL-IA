@@ -162,7 +162,7 @@ $theme-transition: 150ms;
     border-radius: $focus-ring-radius;
   }
 
-  // Everything still scrolls; scroll panes and hover rows opt back into a bar further down.
+  // Everything still scrolls; scroll panes opt back into a bar further down.
   * {
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -174,26 +174,22 @@ $theme-transition: 150ms;
 
   // The `::-webkit-scrollbar` rules serve the Safari versions that lack `scrollbar-width`.
   @media (pointer: fine) {
-    .scroll-pane,
-    .scrollbar-on-hover:hover {
+    .scroll-pane {
       scrollbar-width: thin;
     }
 
-    .scroll-pane::-webkit-scrollbar,
-    .scrollbar-on-hover:hover::-webkit-scrollbar {
+    .scroll-pane::-webkit-scrollbar {
       display: block;
       width: $scrollbar-size;
       height: $scrollbar-size;
     }
 
-    .scroll-pane::-webkit-scrollbar-thumb,
-    .scrollbar-on-hover:hover::-webkit-scrollbar-thumb {
+    .scroll-pane::-webkit-scrollbar-thumb {
       background: var(--mat-sys-outline-variant);
       border-radius: $scrollbar-thumb-radius;
     }
 
-    .scroll-pane::-webkit-scrollbar-track,
-    .scrollbar-on-hover:hover::-webkit-scrollbar-track {
+    .scroll-pane::-webkit-scrollbar-track {
       background: transparent;
     }
   }

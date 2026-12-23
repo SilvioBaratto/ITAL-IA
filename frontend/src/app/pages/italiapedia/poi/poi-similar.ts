@@ -24,7 +24,7 @@ const FEWEST_SHOWN = 2;
         <h2>Simili in {{ regionName() }}</h2>
         <div
           appHorizontalScroll
-          class="row scrollbar-on-hover"
+          class="row"
           role="region"
           aria-label="Punti di interesse simili"
           tabindex="0"

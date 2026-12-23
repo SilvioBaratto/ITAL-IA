@@ -77,7 +77,7 @@
     </p>
 
     @if (availableRegions().length > 1) {
-      <div class="saved-filters scrollbar-on-hover">
+      <div appHorizontalScroll class="saved-filters">
         <mat-chip-listbox
           class="saved-regions"
           aria-label="Filtra per regione"
@@ -100,7 +100,7 @@
       </div>
     }
 
-    <div class="saved-filters scrollbar-on-hover">
+    <div appHorizontalScroll class="saved-filters">
       <mat-chip-listbox
         aria-label="Filtra per categoria"
         hideSingleSelectionIndicator

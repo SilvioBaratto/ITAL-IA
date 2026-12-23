@@ -29,6 +29,7 @@ import { BreadcrumbComponent, BreadcrumbItem } from '../../shared/breadcrumb/bre
 import { icons } from '../../shared/icons';
 import { WindowSizeClassService } from '../../shared/layout/window-size-class.service';
 import { SkeletonComponent } from '../../shared/skeleton/skeleton';
+import { HorizontalScrollDirective } from '../../shared/utils/horizontal-scroll.directive';
 import { SAVED_CATEGORIES, SavedCategoryBadgeComponent } from './saved-category';
 import { SavedDetailComponent, SavedDetailData, SavedDetailResult } from './saved-detail';
 
@@ -59,6 +60,7 @@ const DETAIL_SHEET_CLASS = 'saved-detail-sheet';
     BreadcrumbComponent,
     SavedCategoryBadgeComponent,
     SkeletonComponent,
+    HorizontalScrollDirective,
   ],
   templateUrl: './saved.html',
   styleUrl: './saved.scss',

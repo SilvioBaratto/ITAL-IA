@@ -14,7 +14,7 @@ import { CategoryChip, CategoryFilter } from './category-sections';
   selector: 'app-category-chips',
   imports: [HorizontalScrollDirective, MatChipListbox, MatChipOption],
   template: `
-    <div appHorizontalScroll class="row scrollbar-on-hover">
+    <div appHorizontalScroll class="row">
       <mat-chip-listbox
         aria-label="Categorie"
         hideSingleSelectionIndicator
