@@ -32,7 +32,11 @@ The move to Angular Material 3.
 - A chat answer whose stream ends early is finished, and server error text never reaches the page.
 - A place address can no longer make the app call another API endpoint.
 - Account deletion cannot be asked for twice.
+- A long answer no longer makes every later question fail; a question holds at most 2000 characters.
+- Sideways rows no longer draw a scrollbar or grow under the pointer, and the saved-place filters
+  can be scrolled with the mouse wheel or by dragging.
 
 ### Removed
 
 - Tailwind CSS.
+- Code that nothing used, including email and password sign-in and sign-up, which no screen offered.
