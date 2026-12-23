@@ -40,6 +40,15 @@ The move to Angular Material 3.
 - The saved-place filters can be scrolled with the mouse wheel or by dragging.
 - A sideways row that no longer overflows, for example after the window is widened, takes clicks
   again if it had been dragged before.
+- Place cards on a region page come in as many columns, at most three, as stay readable in the room
+  beside the navigation.
+- The number of a cited source is set at 11px instead of 10px.
+- Words in the brand colour on a tint of it, such as category badges and the number of a cited
+  source, have a contrast of at least 4.5:1.
+- The province beside a comune in the region page's comune list can be read, on the highlighted
+  comune too.
+- A tap just above or below the text of the chat field reaches it.
+- Safari's VoiceOver announces the saved places as a list.
 
 ### Removed
 
