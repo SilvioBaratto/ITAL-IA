@@ -5,11 +5,20 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { SavedItemsService } from './saved-items.service';
 import { RegionService } from './region.service';
 import { Region } from '../models/region.model';
-import { PaginatedSavedItemsResponse, SaveItemRequest, SavedItem } from '../models/saved-item.model';
+import {
+  PaginatedSavedItemsResponse,
+  SaveItemRequest,
+  SavedItem,
+} from '../models/saved-item.model';
 import { environment } from '../../environments/environment';
 
 const ENDPOINT = `${environment.apiUrl}saved-items`;
-const FRIULI: Region = { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'nord', hasKB: true };
+const FRIULI: Region = {
+  id: 'friuli-venezia-giulia',
+  name: 'Friuli Venezia Giulia',
+  group: 'nord',
+  hasKB: true,
+};
 const TOSCANA: Region = { id: 'toscana', name: 'Toscana', group: 'centro', hasKB: false };
 
 function makeItem(id: string, name = 'Item', region = 'friuli-venezia-giulia'): SavedItem {
@@ -208,9 +217,11 @@ describe('SavedItemsService', () => {
       setup();
       flushInitialLoad();
       let completed = false;
-      service
-        .unsave('Unknown', 'friuli-venezia-giulia', 'RESTAURANT')
-        .subscribe({ complete: () => { completed = true; } });
+      service.unsave('Unknown', 'friuli-venezia-giulia', 'RESTAURANT').subscribe({
+        complete: () => {
+          completed = true;
+        },
+      });
       expect(completed).toBe(true);
       httpMock.expectNone((r) => r.method === 'DELETE');
     });

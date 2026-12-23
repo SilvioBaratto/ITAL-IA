@@ -1,14 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import {
-  HttpClient,
-  provideHttpClient,
-  withInterceptors,
-  withXhr,
-} from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 
 import { authInterceptor } from './auth.interceptor';
@@ -77,11 +69,7 @@ describe('authInterceptor — public GET paths omit Authorization header', () =>
 
 // --- Criterion 2: logged-in GETs to protected paths attach Bearer token ---
 
-const PROTECTED_GET_PATHS = [
-  '/api/v1/saved-items',
-  '/api/v1/chat',
-  '/api/v1/auth',
-];
+const PROTECTED_GET_PATHS = ['/api/v1/saved-items', '/api/v1/chat', '/api/v1/auth'];
 
 describe('authInterceptor — protected GET paths attach Bearer token', () => {
   PROTECTED_GET_PATHS.forEach((path) => {

@@ -3,7 +3,12 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, Subscription, tap, catchError, throwError, EMPTY } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { RegionService } from './region.service';
-import { SavedItem, SaveItemRequest, SavedItemCategory, PaginatedSavedItemsResponse } from '../models/saved-item.model';
+import {
+  SavedItem,
+  SaveItemRequest,
+  SavedItemCategory,
+  PaginatedSavedItemsResponse,
+} from '../models/saved-item.model';
 
 const DEFAULT_LIMIT = 20;
 
@@ -68,7 +73,16 @@ export class SavedItemsService {
   save(item: SaveItemRequest): Observable<SavedItem> {
     const key = this.buildKey(item.name, item.region, item.category);
     const previousItem = this.savedItemsMap().get(key);
-    this.addToMap(key, { id: '', userId: '', savedAt: '', ...item, address: item.address ?? null, mapsUrl: item.mapsUrl ?? null, website: item.website ?? null, imageUrl: item.imageUrl ?? null });
+    this.addToMap(key, {
+      id: '',
+      userId: '',
+      savedAt: '',
+      ...item,
+      address: item.address ?? null,
+      mapsUrl: item.mapsUrl ?? null,
+      website: item.website ?? null,
+      imageUrl: item.imageUrl ?? null,
+    });
 
     return this.http.post<SavedItem>(this.endpoint, item).pipe(
       tap((saved) => {
@@ -106,7 +120,10 @@ export class SavedItemsService {
   }
 
   /** Loads the first page, replacing the map entirely. Called on initial mount and region change. */
-  loadSavedItems(region?: string, category?: SavedItemCategory): Observable<PaginatedSavedItemsResponse> {
+  loadSavedItems(
+    region?: string,
+    category?: SavedItemCategory,
+  ): Observable<PaginatedSavedItemsResponse> {
     const params: Record<string, string> = {
       limit: String(DEFAULT_LIMIT),
       offset: '0',

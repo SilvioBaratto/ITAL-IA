@@ -29,8 +29,7 @@ const navigationLink = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Navigazione principale' }).getByRole('link', { name });
 const regionButton = (page: Page) => page.getByRole('button', { name: /cambia regione/i });
 const picker = (page: Page) => page.getByRole('dialog', { name: 'Scegli la regione' });
-const regionSearch = (page: Page) =>
-  picker(page).getByRole('searchbox', { name: 'Cerca regione' });
+const regionSearch = (page: Page) => picker(page).getByRole('searchbox', { name: 'Cerca regione' });
 const regionOption = (page: Page, name: string) => picker(page).getByRole('option', { name });
 
 async function openChat(page: Page): Promise<void> {
@@ -92,9 +91,7 @@ test('a suggested question brings a rich answer that never widens the page', asy
   await expect(log(page).getByText('Fonti')).toBeVisible();
   await expect(log(page).getByRole('img', { name: PICTURE.alt })).toBeVisible();
   await expect(log(page).getByRole('link', { name: LINK.text })).toBeVisible();
-  await expect(
-    log(page).getByRole('link', { name: new RegExp(PLACE.place_name) }),
-  ).toBeVisible();
+  await expect(log(page).getByRole('link', { name: new RegExp(PLACE.place_name) })).toBeVisible();
   await expect(log(page).getByRole('table', { name: TABLE.title })).toBeVisible();
   await expect(composer(page)).toBeVisible();
   const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);

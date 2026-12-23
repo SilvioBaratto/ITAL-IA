@@ -11,13 +11,15 @@ export const routes: Routes = [
   },
   {
     path: 'auth/forgot-password',
-    loadComponent: () => import('./auth/forgot-password/forgot-password').then((m) => m.ForgotPasswordComponent),
+    loadComponent: () =>
+      import('./auth/forgot-password/forgot-password').then((m) => m.ForgotPasswordComponent),
     canActivate: [guestGuard],
     title: 'Password dimenticata',
   },
   {
     path: 'auth/update-password',
-    loadComponent: () => import('./auth/update-password/update-password').then((m) => m.UpdatePasswordComponent),
+    loadComponent: () =>
+      import('./auth/update-password/update-password').then((m) => m.UpdatePasswordComponent),
     title: 'Nuova password',
   },
   {
@@ -37,19 +39,26 @@ export const routes: Routes = [
       },
       {
         path: 'italiapedia',
-        loadComponent: () => import('./pages/italiapedia/landing/italiapedia-landing').then((m) => m.ItaliapediaLandingComponent),
+        loadComponent: () =>
+          import('./pages/italiapedia/landing/italiapedia-landing').then(
+            (m) => m.ItaliapediaLandingComponent,
+          ),
         title: 'Italiapedia',
       },
       {
         path: 'italiapedia/:regionId',
-        loadComponent: () => import('./pages/italiapedia/region/italiapedia-region').then((m) => m.ItaliapediaRegionComponent),
+        loadComponent: () =>
+          import('./pages/italiapedia/region/italiapedia-region').then(
+            (m) => m.ItaliapediaRegionComponent,
+          ),
         title: 'Italiapedia — Regione',
         // The page reads its region once, so another region needs a page of its own.
         data: { [REBUILD_ON_PARAM_CHANGE]: true },
       },
       {
         path: 'italiapedia/:regionId/:poiId',
-        loadComponent: () => import('./pages/italiapedia/poi/italiapedia-poi').then((m) => m.ItaliapediaPoiComponent),
+        loadComponent: () =>
+          import('./pages/italiapedia/poi/italiapedia-poi').then((m) => m.ItaliapediaPoiComponent),
         title: 'Italiapedia — Punto di interesse',
         // The page reads its place once, so a similar place needs a page of its own.
         data: { [REBUILD_ON_PARAM_CHANGE]: true },

@@ -27,13 +27,9 @@
                 "output": "/assets/"
               }
             ],
-            "styles": [
-              "src/theme.scss"
-            ],
+            "styles": ["src/theme.scss"],
             "stylePreprocessorOptions": {
-              "includePaths": [
-                "src/styles"
-              ]
+              "includePaths": ["src/styles"]
             }
           },
           "configurations": {

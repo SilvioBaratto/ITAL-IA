@@ -5,7 +5,9 @@ import { ThemeService } from './theme.service';
 describe('ThemeService', () => {
   let changeHandler: ((e: Partial<MediaQueryListEvent>) => void) | null = null;
 
-  function setup(options: { prefersDark?: boolean; storedTheme?: string | null } = {}): ThemeService {
+  function setup(
+    options: { prefersDark?: boolean; storedTheme?: string | null } = {},
+  ): ThemeService {
     const { prefersDark = false, storedTheme = null } = options;
     changeHandler = null;
 
@@ -26,10 +28,7 @@ describe('ThemeService', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
 
     TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        { provide: PLATFORM_ID, useValue: 'browser' },
-      ],
+      providers: [provideZonelessChangeDetection(), { provide: PLATFORM_ID, useValue: 'browser' }],
     });
 
     return TestBed.inject(ThemeService);

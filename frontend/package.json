@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "format": "prettier --write \"src/**/*.{ts,html,scss}\" \"e2e/**/*.ts\" playwright.config.ts"
   },
   "prettier": {
     "printWidth": 100,
@@ -46,6 +47,7 @@
     "@angular/compiler-cli": "^22.3.4",
     "@playwright/test": "^1.66.1",
     "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
     "typescript": "~6.0",
     "vitest": "^5.1.2"
   }

@@ -1,14 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { PoiCategory, PoiStatItem } from '../../src/app/models/poi.model';
 import type { SaveItemRequest, SavedItem } from '../../src/app/models/saved-item.model';
-import {
-  CHAT_ANSWER,
-  COMUNI,
-  FAKE_USER,
-  POI_CATALOGUE,
-  REGIONS,
-  SAVED_ITEMS,
-} from './mock-data';
+import { CHAT_ANSWER, COMUNI, FAKE_USER, POI_CATALOGUE, REGIONS, SAVED_ITEMS } from './mock-data';
 
 /** How the faked browser presents itself to the app. */
 export interface MockBackendOptions {

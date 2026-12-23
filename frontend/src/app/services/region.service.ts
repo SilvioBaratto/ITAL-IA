@@ -50,31 +50,30 @@ export class RegionService {
 
   readonly regions = signal<Region[]>(ALL_REGIONS);
 
-  readonly selectedRegion = signal<Region>(
-    this.loadPersistedRegion(),
-  );
+  readonly selectedRegion = signal<Region>(this.loadPersistedRegion());
 
   readonly selectedRegionHasKB = computed(() => this.selectedRegion().hasKB);
 
   constructor() {
-    this.http.get<ApiRegion[]>(this.endpoint).pipe(
-      catchError(() => EMPTY),
-    ).subscribe((apiRegions) => {
-      const mapped: Region[] = apiRegions.map((r) => ({
-        id: r.id,
-        name: r.name,
-        group: r.group.toLowerCase() as Region['group'],
-        hasKB: r.hasKB,
-      }));
-      this.regions.set(mapped);
+    this.http
+      .get<ApiRegion[]>(this.endpoint)
+      .pipe(catchError(() => EMPTY))
+      .subscribe((apiRegions) => {
+        const mapped: Region[] = apiRegions.map((r) => ({
+          id: r.id,
+          name: r.name,
+          group: r.group.toLowerCase() as Region['group'],
+          hasKB: r.hasKB,
+        }));
+        this.regions.set(mapped);
 
-      // Re-resolve selected region so hasKB reflects DB truth
-      const currentId = this.selectedRegion().id;
-      const fresh = mapped.find((r) => r.id === currentId);
-      if (fresh) {
-        this.selectedRegion.set(fresh);
-      }
-    });
+        // Re-resolve selected region so hasKB reflects DB truth
+        const currentId = this.selectedRegion().id;
+        const fresh = mapped.find((r) => r.id === currentId);
+        if (fresh) {
+          this.selectedRegion.set(fresh);
+        }
+      });
   }
 
   /** The display name of a region, or the id itself for a region the list does not know. */
@@ -91,7 +90,9 @@ export class RegionService {
 
   private loadPersistedRegion(): Region {
     const storedId = localStorage.getItem(STORAGE_KEY) ?? DEFAULT_REGION;
-    return this.regions().find((r) => r.id === storedId)
-      ?? this.regions().find((r) => r.id === DEFAULT_REGION)!;
+    return (
+      this.regions().find((r) => r.id === storedId) ??
+      this.regions().find((r) => r.id === DEFAULT_REGION)!
+    );
   }
 }

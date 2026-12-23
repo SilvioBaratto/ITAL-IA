@@ -27,12 +27,10 @@ function readStoredPreference(): ThemePreference {
 export class ThemeService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly osDark = signal(
-    this.isBrowser ? window.matchMedia('(prefers-color-scheme: dark)').matches : false
+    this.isBrowser ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
   );
 
-  readonly theme = signal<ThemePreference>(
-    this.isBrowser ? readStoredPreference() : 'system'
-  );
+  readonly theme = signal<ThemePreference>(this.isBrowser ? readStoredPreference() : 'system');
 
   readonly isDark = computed(() => {
     const preference = this.theme();

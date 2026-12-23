@@ -79,12 +79,7 @@ import { NavigationControlsService } from './navigation-controls.service';
         <span>{{ controls.themeLabel() }}</span>
       </button>
 
-      <button
-        mat-menu-item
-        type="button"
-        class="account-menu-item"
-        (click)="controls.signOut()"
-      >
+      <button mat-menu-item type="button" class="account-menu-item" (click)="controls.signOut()">
         <svg matMenuItemIcon [lucideIcon]="icons.logOut" aria-hidden="true"></svg>
         <span>Esci</span>
       </button>

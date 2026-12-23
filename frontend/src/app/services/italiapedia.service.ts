@@ -2,7 +2,12 @@ import { ErrorHandler, Injectable, inject, signal, computed, untracked } from '@
 import { HttpClient } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { PoiCategory, PointOfInterest, PaginatedPoiResponse, PoiStatItem } from '../models/poi.model';
+import {
+  PoiCategory,
+  PointOfInterest,
+  PaginatedPoiResponse,
+  PoiStatItem,
+} from '../models/poi.model';
 import { Comune, PaginatedComuneResponse } from '../models/comune.model';
 
 /// Page size used by the single-category "flat list + auto-load" mode.

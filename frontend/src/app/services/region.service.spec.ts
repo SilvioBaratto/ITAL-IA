@@ -74,17 +74,21 @@ describe('RegionService', () => {
 
   it('normalises group to lowercase from the API response', () => {
     setup(null);
-    httpMock.expectOne(ENDPOINT).flush([
-      { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: true },
-    ]);
+    httpMock
+      .expectOne(ENDPOINT)
+      .flush([
+        { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: true },
+      ]);
     expect(service.regions()[0].group).toBe('nord');
   });
 
   it('re-resolves selectedRegion.hasKB from the API response', () => {
     setup(null); // friuli-venezia-giulia, hasKB: true from static list
-    httpMock.expectOne(ENDPOINT).flush([
-      { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: false },
-    ]);
+    httpMock
+      .expectOne(ENDPOINT)
+      .flush([
+        { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: false },
+      ]);
     expect(service.selectedRegion().hasKB).toBe(false);
   });
 
@@ -108,9 +112,11 @@ describe('RegionService', () => {
 
   it('selectRegion does nothing for an unrecognised id', () => {
     setup(null);
-    httpMock.expectOne(ENDPOINT).flush([
-      { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: true },
-    ]);
+    httpMock
+      .expectOne(ENDPOINT)
+      .flush([
+        { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: true },
+      ]);
     service.selectRegion('nonexistent');
     expect(service.selectedRegion().id).toBe('friuli-venezia-giulia');
     expect(localStorage.setItem).not.toHaveBeenCalled();
@@ -118,9 +124,9 @@ describe('RegionService', () => {
 
   it('names a region by its id, and keeps an id it does not know', () => {
     setup(null);
-    httpMock.expectOne(ENDPOINT).flush([
-      { id: 'toscana', name: 'Toscana', group: 'CENTRO', hasKB: false },
-    ]);
+    httpMock
+      .expectOne(ENDPOINT)
+      .flush([{ id: 'toscana', name: 'Toscana', group: 'CENTRO', hasKB: false }]);
 
     expect(service.nameOf('toscana')).toBe('Toscana');
     expect(service.nameOf('atlantide')).toBe('atlantide');

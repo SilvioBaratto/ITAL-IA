@@ -34,7 +34,8 @@ export class AuthService {
   isPasswordRecovery = signal(false);
 
   constructor() {
-    this.initPromise = this.supabase.auth.getSession()
+    this.initPromise = this.supabase.auth
+      .getSession()
       .then(({ data: { session } }) => {
         this.isAuthenticated.set(!!session);
         this.currentUser.set(session?.user ?? null);
@@ -117,7 +118,10 @@ export class AuthService {
   }
 
   async refreshSession(): Promise<string | null> {
-    const { data: { session }, error } = await this.supabase.auth.refreshSession();
+    const {
+      data: { session },
+      error,
+    } = await this.supabase.auth.refreshSession();
     if (error || !session) {
       return null;
     }

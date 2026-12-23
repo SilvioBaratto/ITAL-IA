@@ -22,11 +22,13 @@ function makeMockSupabase(opts: MockSupabaseSetup = {}) {
   let authStateCallback: ((event: string, session: Session | null) => void) | null = null;
 
   const auth = {
-    getSession: vi.fn().mockReturnValue(
-      opts.getSessionRejects
-        ? Promise.reject(new Error('Supabase error'))
-        : Promise.resolve({ data: { session: opts.session ?? null }, error: null }),
-    ),
+    getSession: vi
+      .fn()
+      .mockReturnValue(
+        opts.getSessionRejects
+          ? Promise.reject(new Error('Supabase error'))
+          : Promise.resolve({ data: { session: opts.session ?? null }, error: null }),
+      ),
     onAuthStateChange: vi
       .fn()
       .mockImplementation((cb: (event: string, session: Session | null) => void) => {
@@ -46,7 +48,8 @@ function makeMockSupabase(opts: MockSupabaseSetup = {}) {
 
   return {
     client,
-    triggerAuthChange: (event: string, session: Session | null) => authStateCallback?.(event, session),
+    triggerAuthChange: (event: string, session: Session | null) =>
+      authStateCallback?.(event, session),
   };
 }
 
@@ -57,10 +60,7 @@ describe('AuthService', () => {
     const { client, triggerAuthChange } = makeMockSupabase(opts);
 
     TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        { provide: SUPABASE_CLIENT, useValue: client },
-      ],
+      providers: [provideZonelessChangeDetection(), { provide: SUPABASE_CLIENT, useValue: client }],
     });
 
     const service = TestBed.inject(AuthService);
