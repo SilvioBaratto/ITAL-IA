@@ -283,7 +283,11 @@ describe('ChatConversationService', () => {
 
   it.each([
     ['a technical failure', new Error('HTTP 500'), FALLBACK],
-    ['a failure with a message for the user', new UserFacingError('Sessione scaduta'), 'Sessione scaduta'],
+    [
+      'a failure with a message for the user',
+      new UserFacingError('Sessione scaduta'),
+      'Sessione scaduta',
+    ],
   ])('shows %s in Italian and reports it', (_, failure, shown) => {
     service.send('Quali vini?');
 

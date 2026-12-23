@@ -78,8 +78,7 @@ export function historyOf(messages: ChatMessage[]): string[] {
 function spokenAnswer(content: string): string {
   if (!content) return '';
   const text = content.replace(/<[^>]*>/g, '');
-  const excerpt =
-    text.length > ANNOUNCEMENT_LIMIT ? `${text.slice(0, ANNOUNCEMENT_LIMIT)}…` : text;
+  const excerpt = text.length > ANNOUNCEMENT_LIMIT ? `${text.slice(0, ANNOUNCEMENT_LIMIT)}…` : text;
   return `Risposta dell'assistente: ${excerpt}`;
 }
 

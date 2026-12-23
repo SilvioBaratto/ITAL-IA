@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, inject, input } from '@angular/core';
 
+import { CITATION_ATTRIBUTE, CITATION_CLASS, sourceAnchorId } from '../../shared/citation';
 import { MarkdownPipe } from '../../shared/pipes/markdown.pipe';
 
 const CITATION_HIGHLIGHT_MS = 1500;
@@ -27,9 +28,9 @@ export class ChatAnswerTextComponent {
 
   // One listener for them all: the citations are not elements of this template.
   protected showSource(event: Event): void {
-    const button = (event.target as Element).closest('.citation-link');
-    const citation = button?.getAttribute('data-citation');
-    const source = citation && this.document.getElementById(`source-${citation}`);
+    const button = (event.target as Element).closest(`.${CITATION_CLASS}`);
+    const citation = button?.getAttribute(CITATION_ATTRIBUTE);
+    const source = citation && this.document.getElementById(sourceAnchorId(citation));
     if (!source) return;
 
     source.scrollIntoView({ behavior: 'smooth', block: 'nearest' });

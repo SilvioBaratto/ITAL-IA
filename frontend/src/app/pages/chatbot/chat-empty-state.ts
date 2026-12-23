@@ -9,6 +9,10 @@ import { SkeletonComponent } from '../../shared/skeleton/skeleton';
 const SKELETON_GROUP_COUNT = 4;
 // Uneven, like the prompts they stand in for.
 const SKELETON_PROMPT_WIDTHS = ['108px', '136px', '164px'];
+const SKELETON_PROMPT_HEIGHT = '44px';
+const SKELETON_PROMPT_RADIUS = '9999px';
+const SKELETON_LABEL_WIDTH = '96px';
+const SKELETON_LABEL_HEIGHT = '14px';
 
 /** What the chat shows before the first question: the region and questions to start from. */
 @Component({
@@ -44,10 +48,18 @@ const SKELETON_PROMPT_WIDTHS = ['108px', '136px', '164px'];
         <div class="groups" aria-hidden="true">
           @for (group of skeletonGroups; track group) {
             <div>
-              <app-skeleton class="group-label" width="96px" height="14px" />
+              <app-skeleton
+                class="group-label"
+                [width]="skeletonLabelWidth"
+                [height]="skeletonLabelHeight"
+              />
               <div class="prompts">
                 @for (width of skeletonWidths; track width) {
-                  <app-skeleton height="44px" radius="9999px" [width]="width" />
+                  <app-skeleton
+                    [width]="width"
+                    [height]="skeletonPromptHeight"
+                    [radius]="skeletonPromptRadius"
+                  />
                 }
               </div>
             </div>
@@ -93,6 +105,10 @@ export class ChatEmptyStateComponent {
     (_, group) => group,
   );
   protected readonly skeletonWidths = SKELETON_PROMPT_WIDTHS;
+  protected readonly skeletonPromptHeight = SKELETON_PROMPT_HEIGHT;
+  protected readonly skeletonPromptRadius = SKELETON_PROMPT_RADIUS;
+  protected readonly skeletonLabelWidth = SKELETON_LABEL_WIDTH;
+  protected readonly skeletonLabelHeight = SKELETON_LABEL_HEIGHT;
 
   readonly regionName = input.required<string>();
   /** Whether the region has a knowledge base of its own to answer from. */

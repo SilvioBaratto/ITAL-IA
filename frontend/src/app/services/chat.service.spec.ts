@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { ErrorHandler, provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Router } from '@angular/router';
 import { Observable, firstValueFrom, toArray } from 'rxjs';
@@ -59,23 +59,92 @@ function errorChunkWithoutText(): Promise<Response> {
   return Promise.resolve(makeStreamResponse(sseLines(chunk)));
 }
 
+const COMPLETE: StreamChunk = { type: 'complete', data: { text: 'Il Friuli' }, done: true };
+
+function eventLine(payload: string | object): string {
+  return `data: ${typeof payload === 'string' ? payload : JSON.stringify(payload)}\n`;
+}
+
+const partialWith = (data: object) => ({ type: 'partial', data, done: false });
+
+const UNUSABLE_EVENTS: [string, string | object][] = [
+  ['text that is no JSON', '{"type":"partial"'],
+  ['nothing', 'null'],
+  ['an unknown type', { type: 'progress', data: {}, done: false }],
+  ['a done that is no boolean', { type: 'partial', data: {}, done: 'no' }],
+  ['no data', { type: 'partial', done: false }],
+  ['data that is no object', { type: 'partial', data: 'Il', done: false }],
+  ['a text that is no string', partialWith({ text: 5 })],
+  ['a list that is no array', partialWith({ sources: {} })],
+  ['an item that is no object', partialWith({ images: [null] })],
+  ['an image without a description', partialWith({ images: [{ url: 'https://a.example/a' }] })],
+  ['a link without a text', partialWith({ links: [{ url: 'https://a.example' }] })],
+  ['a script address', partialWith({ links: [{ text: 'a', url: 'javascript:alert(1)' }] })],
+  ['a data address', partialWith({ sources: [{ title: 'a', url: 'data:text/html,x' }] })],
+  ['an address that is no string', partialWith({ sources: [{ title: 'a', url: {} }] })],
+  ['a place without a name', partialWith({ map_links: [{ maps_url: 'https://a.example' }] })],
+  ['table headers that are no list', partialWith({ tables: [{ headers: 'Vino', rows: [] }] })],
+  ['table rows that are no lists', partialWith({ tables: [{ headers: [], rows: ['a'] }] })],
+  ['a category without a name', partialWith({ item_categories: [{ category: 'WINE' }] })],
+];
+
+const EMPTY_ANSWER = {
+  text: '',
+  images: [],
+  links: [],
+  map_links: [],
+  tables: [],
+  sources: [],
+  item_categories: [],
+};
+
+const API_CHUNKS: [string, StreamChunk][] = [
+  ['a growing text', { type: 'partial', data: { text: 'Il' }, done: false }],
+  ['one empty list', { type: 'partial', data: { links: [] }, done: false }],
+  ['an answer with nothing in it', { type: 'complete', data: EMPTY_ANSWER, done: true }],
+  [
+    'an answer with everything in it',
+    {
+      type: 'complete',
+      done: true,
+      data: {
+        text: 'Il Friuli [1]',
+        images: [{ url: 'https://a.example/a.webp', alt: '' }],
+        links: [{ text: 'Strada', url: 'http://a.example' }],
+        map_links: [{ place_name: 'Enoteca', address: '', maps_url: 'https://a.example/m' }],
+        tables: [{ title: 'Vini', headers: ['Vino'], rows: [['Friulano'], []] }],
+        sources: [{ title: 'Guida', url: 'https://a.example/g' }],
+        item_categories: [{ name: 'Enoteca', category: 'WINE' }],
+      },
+    },
+  ],
+];
+
 describe('ChatService', () => {
   let service: ChatService;
   let fetchSpy: MockInstance<typeof fetch>;
   let authSpy: ReturnType<typeof makeAuthSpy>;
   let router: Router;
+  let handleError: ReturnType<typeof vi.fn>;
+
+  function streaming(...lines: string[]): Promise<StreamChunk[]> {
+    fetchSpy.mockReturnValue(Promise.resolve(makeStreamResponse(lines)));
+    return collectChunks(service.streamMessage('q', []));
+  }
 
   function setup(token: string | null = 'test-token'): void {
     authSpy = makeAuthSpy();
     authSpy.getAccessToken.mockReturnValue(token);
     authSpy.refreshSession.mockReturnValue(Promise.resolve(null));
     authSpy.logout.mockReturnValue(Promise.resolve());
+    handleError = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         provideRouter([]),
         { provide: AuthService, useValue: authSpy },
+        { provide: ErrorHandler, useValue: { handleError } },
       ],
     });
 
@@ -185,6 +254,44 @@ describe('ChatService', () => {
       'message',
       'HTTP 403',
     );
+  });
+
+  it.each(UNUSABLE_EVENTS)('passes over and reports an event with %s', async (_, event) => {
+    setup();
+
+    const received = await streaming(eventLine(event), eventLine(COMPLETE));
+
+    expect(received).toEqual([COMPLETE]);
+    expect(handleError).toHaveBeenCalledOnce();
+    // The fixed words only: what the event held is the model's, and not for a log.
+    expect(handleError.mock.lastCall![0]).toStrictEqual(new Error('Malformed chat stream event'));
+  });
+
+  it.each(API_CHUNKS)('takes %s as the API sends it', async (_, chunk) => {
+    setup();
+
+    const received = await streaming(eventLine(chunk), eventLine(COMPLETE));
+
+    expect(received).toEqual(chunk.done ? [chunk] : [chunk, COMPLETE]);
+    expect(handleError).not.toHaveBeenCalled();
+  });
+
+  it('says nothing about lines that are no events', async () => {
+    setup();
+
+    const received = await streaming('\n', ': ping\n', 'event: answer\n', eventLine(COMPLETE));
+
+    expect(received).toEqual([COMPLETE]);
+    expect(handleError).not.toHaveBeenCalled();
+  });
+
+  it('ends on a server error that comes without any data', async () => {
+    setup();
+
+    const failure = streaming(eventLine({ type: 'error', done: true }));
+
+    await expect(failure).rejects.toHaveProperty('message', 'Stream error');
+    expect(handleError).not.toHaveBeenCalled();
   });
 
   it('tells the user when the response has no body', async () => {

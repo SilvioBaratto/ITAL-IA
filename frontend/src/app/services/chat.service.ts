@@ -1,11 +1,11 @@
-import { Injectable, inject } from '@angular/core';
+import { ErrorHandler, Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, Subscriber } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import { ChatRequest, StreamChunk, UserLocation } from '../models/chat.model';
+import { readChunk } from './stream-chunk';
 
-const EVENT_PREFIX = 'data: ';
 const UNAUTHORIZED = 401;
 const SESSION_EXPIRED_MESSAGE = 'Sessione scaduta. Accedi di nuovo';
 
@@ -15,25 +15,25 @@ export const NO_ANSWER_MESSAGE = 'Nessuna risposta dal server';
 /** A failure whose message was written for the user, unlike a technical one. */
 export class UserFacingError extends Error {}
 
-// A line that is no event, or one cut short, is not worth losing the rest of the answer over.
-function parseChunk(line: string): StreamChunk | null {
-  const event = line.trim();
-  if (!event.startsWith(EVENT_PREFIX)) return null;
-  try {
-    return JSON.parse(event.slice(EVENT_PREFIX.length)) as StreamChunk | null;
-  } catch {
-    return null;
-  }
-}
-
 // The server's text is for the log only: it is not always Italian or meant for the user.
 function serverError(chunk: StreamChunk): Error {
-  return new Error(chunk.data?.text || 'Stream error');
+  return new Error(chunk.data.text || 'Stream error');
 }
 
 /** Hands one line of the stream on, and says whether it ended the stream. */
-function deliverLine(line: string, subscriber: Subscriber<StreamChunk>): boolean {
-  const chunk = parseChunk(line);
+function deliverLine(
+  line: string,
+  subscriber: Subscriber<StreamChunk>,
+  errorHandler: ErrorHandler,
+): boolean {
+  let chunk: StreamChunk | null;
+  try {
+    chunk = readChunk(line);
+  } catch (error) {
+    // The rest of the answer is worth more than the one line that cannot be used.
+    errorHandler.handleError(error);
+    return false;
+  }
   if (!chunk) return false;
   if (chunk.type === 'error') {
     subscriber.error(serverError(chunk));
@@ -47,6 +47,7 @@ function deliverLine(line: string, subscriber: Subscriber<StreamChunk>): boolean
 async function deliverChunks(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   subscriber: Subscriber<StreamChunk>,
+  errorHandler: ErrorHandler,
 ): Promise<void> {
   const decoder = new TextDecoder();
   let unfinishedLine = '';
@@ -55,7 +56,7 @@ async function deliverChunks(
   while (!read.done) {
     const lines = (unfinishedLine + decoder.decode(read.value, { stream: true })).split('\n');
     unfinishedLine = lines.pop() ?? '';
-    if (lines.some((line) => deliverLine(line, subscriber))) return;
+    if (lines.some((line) => deliverLine(line, subscriber, errorHandler))) return;
     read = await reader.read();
   }
   subscriber.complete();
@@ -68,6 +69,7 @@ async function deliverChunks(
 export class ChatService {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly errorHandler = inject(ErrorHandler);
   private readonly chatEndpoint = `${environment.apiUrl}chat/`;
 
   /**
@@ -115,7 +117,7 @@ export class ChatService {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const reader = response.body?.getReader();
     if (!reader) throw new UserFacingError(NO_ANSWER_MESSAGE);
-    await deliverChunks(reader, subscriber);
+    await deliverChunks(reader, subscriber, this.errorHandler);
   }
 
   // Mirrors `authInterceptor`, which `fetch` bypasses: on 401, refresh once and try again.

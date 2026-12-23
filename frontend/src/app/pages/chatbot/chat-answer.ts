@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { LucideDynamicIcon } from '@lucide/angular';
 
 import { ChatMessage } from '../../models/chat.model';
+import { citationKey, sourceAnchorId } from '../../shared/citation';
 import { icons } from '../../shared/icons';
 import { ChatAnswerMediaComponent } from './chat-answer-media';
 import { ChatAnswerTextComponent } from './chat-answer-text';
@@ -30,7 +31,11 @@ import { ChatAnswerTextComponent } from './chat-answer-text';
         <div class="table-scroll">
           <table>
             @if (table.title) {
-              <caption>{{ table.title }}</caption>
+              <caption>
+                {{
+                  table.title
+                }}
+              </caption>
             }
             <thead>
               <tr>
@@ -57,7 +62,7 @@ import { ChatAnswerTextComponent } from './chat-answer-text';
           <div class="sources-label">Fonti</div>
           <ol role="list" aria-label="Fonti citate">
             @for (source of rich.sources; track $index) {
-              <li [id]="'source-' + message().id + '-' + ($index + 1)">
+              <li [id]="sourceId($index + 1)">
                 <a target="_blank" rel="noopener" [href]="source.url" [attr.title]="source.title">
                   <span class="source-chip">
                     <span class="source-number" aria-hidden="true">{{ $index + 1 }}</span>
@@ -79,4 +84,8 @@ import { ChatAnswerTextComponent } from './chat-answer-text';
 export class ChatAnswerComponent {
   protected readonly icons = icons;
   readonly message = input.required<ChatMessage>();
+
+  protected sourceId(source: number): string {
+    return sourceAnchorId(citationKey(this.message().id, source));
+  }
 }

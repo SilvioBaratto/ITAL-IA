@@ -2,6 +2,8 @@ import { inject, Pipe, PipeTransform, SecurityContext } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { marked } from 'marked';
 
+import { CITATION_ATTRIBUTE, CITATION_CLASS, citationKey } from '../citation';
+
 const CITATION_PATTERN = /\[(\d+)\]/g;
 // The sanitiser writes `<` and `>` as they are only around tags: inside text and attribute values
 // they become entities, so splitting here can never cut an attribute in two.
@@ -10,12 +12,12 @@ const TAG_PATTERN = /(<[^>]*>)/;
 const VERBATIM_TAG_PATTERN = /^<(\/?)(?:a|code|pre)\b/;
 // marked ends a fenced block with a newline, which shows as an empty last line.
 const CODE_BLOCK_END_PATTERN = /\n(?=<\/code><\/pre>)/g;
-const NOT_AN_ID_CHARACTER = /[^\w-]/g;
 
 function citationButton(messageId: string, source: string): string {
+  const citation = `${CITATION_ATTRIBUTE}="${citationKey(messageId, source)}"`;
   return (
-    `<sup class="citation-ref"><button type="button" data-citation="${messageId}-${source}" ` +
-    `class="citation-link" aria-label="Fonte ${source}">[${source}]</button></sup>`
+    `<sup class="citation-ref"><button type="button" ${citation} class="${CITATION_CLASS}" ` +
+    `aria-label="Fonte ${source}">[${source}]</button></sup>`
   );
 }
 
@@ -63,8 +65,7 @@ export class MarkdownPipe implements PipeTransform {
     const parsed = marked.parse(value, { async: false }).replace(CODE_BLOCK_END_PATTERN, '');
     const sanitised = this.sanitizer.sanitize(SecurityContext.HTML, parsed) ?? '';
     // Only fixed markup of our own may be added from here on: nothing sanitises it again.
-    const idPrefix = messageId.replace(NOT_AN_ID_CHARACTER, '');
-    const html = wrapTables(addCitations(sanitised, idPrefix));
+    const html = wrapTables(addCitations(sanitised, messageId));
     return this.sanitizer.bypassSecurityTrustHtml(html);
   }
 }

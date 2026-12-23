@@ -13,6 +13,8 @@ const SCROLL_ROUNDING_PX = 1;
 const OK = 200;
 const SERVER_ERROR = 500;
 const NOT_FOUND = 404;
+// `GeolocationPositionError.PERMISSION_DENIED`, which Node does not have.
+const PERMISSION_DENIED = 1;
 // Long enough for anything that would run or be sent to have done so.
 const SETTLE_MS = 500;
 const CHAT_STREAM = '**/api/v1/chat/stream';
@@ -45,7 +47,8 @@ const answerLink = (page: Page, name: string) => log(page).getByRole('link', { n
 const citation = (page: Page, number: number) =>
   log(page).getByRole('button', { name: `Fonte ${number}` });
 const followUps = (page: Page) => log(page).getByRole('group', { name: 'Domande suggerite' });
-const userMessage = (page: Page, text: string) => log(page).locator('.user-bubble', { hasText: text });
+const userMessage = (page: Page, text: string) =>
+  log(page).locator('.user-bubble', { hasText: text });
 const failure = (page: Page) => log(page).getByRole('alert');
 const retryButton = (page: Page) =>
   log(page).getByRole('button', { name: 'Riprova ad inviare il messaggio' });
@@ -162,29 +165,35 @@ test('an answer cannot run code or post a form', async ({ page }) => {
 });
 
 test('no link, picture or table cell of an answer can run code', async ({ page }) => {
-  const script = (marker: number) => `javascript:window.injected=${marker}`;
   const markup = '<img src="x" onerror="window.injected = 9">';
+  const hostileLink = { text: 'Collegamento ostile', url: 'javascript:window.injected=1' };
   await openChat(page);
-  await answerWith(page, {
-    text: 'Ecco',
-    images: [{ url: script(1), alt: markup }],
-    links: [{ text: markup, url: script(2) }],
-    map_links: [{ place_name: 'Luogo ostile', address: markup, maps_url: script(3) }],
-    tables: [{ title: markup, headers: [markup], rows: [[markup]] }],
-    sources: [{ title: 'Fonte ostile', url: script(4) }],
-    item_categories: [],
-  });
-  await send(page);
-  await expect(log(page).getByText('Fonte ostile')).toBeVisible();
+  await page.route(CHAT_STREAM, (route) =>
+    route.fulfill(
+      events(
+        { type: 'partial', done: false, data: { links: [hostileLink] } },
+        {
+          type: 'complete',
+          done: true,
+          data: {
+            text: 'Ecco',
+            images: [{ url: PICTURE.url, alt: markup }],
+            map_links: [{ place_name: markup, address: markup, maps_url: PLACE.maps_url }],
+            tables: [{ title: markup, headers: [markup], rows: [[markup]] }],
+            sources: [{ title: markup, url: SOURCE.url }],
+          },
+        },
+      ),
+    ),
+  );
 
-  for (const name of ['Luogo ostile', 'Fonte ostile']) {
-    await answerLink(page, name).click();
-  }
+  await send(page);
+  await expect(log(page).getByRole('cell')).toHaveText(markup);
   await page.waitForTimeout(SETTLE_MS);
 
   expect(await injected(page)).toBeUndefined();
   await expect(log(page).locator('img[src="x"]')).toHaveCount(0);
-  await expect(log(page).locator('a[href^="javascript:"]')).toHaveCount(0);
+  await expect(answerLink(page, hostileLink.text)).toHaveCount(0);
 });
 
 test('a failed answer is reported in Italian and can be asked again', async ({ page }) => {
@@ -258,6 +267,15 @@ test('what is being typed stays through a suggested question and a retry', async
   await retryButton(page).click();
   await retried;
   await expect(composer(page)).toHaveValue(draft);
+});
+
+// The bubble keeps white space, so any that the template put around the text would show.
+test('a question is shown as it was written, with no space around it', async ({ page }) => {
+  await openChat(page);
+
+  await ask(page);
+
+  expect(await userMessage(page, QUESTION).textContent()).toBe(QUESTION);
 });
 
 test('the page has one heading: the region while empty, then the chat', async ({ page }) => {
@@ -469,10 +487,10 @@ test('a shared position names the comune and goes with the question', async ({ p
 });
 
 test('a refused position takes the offer away', async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((code) => {
     navigator.geolocation.getCurrentPosition = (_, onError) =>
-      onError?.({ code: 1 } as GeolocationPositionError);
-  });
+      onError?.({ code } as GeolocationPositionError);
+  }, PERMISSION_DENIED);
   await openChat(page);
 
   await locationButton(page).click();

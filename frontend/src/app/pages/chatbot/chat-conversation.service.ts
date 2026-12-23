@@ -97,7 +97,9 @@ export class ChatConversationService {
    */
   retry(failedAnswerId: string): void {
     const messages = this.messageList();
-    const failed = messages.findIndex((message) => message.id === failedAnswerId && message.isError);
+    const failed = messages.findIndex(
+      (message) => message.id === failedAnswerId && message.isError,
+    );
     const question = messages[failed - 1];
     if (this.answering() || question?.role !== 'user') return;
 

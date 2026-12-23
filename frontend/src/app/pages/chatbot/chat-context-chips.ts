@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ErrorHandler, inject, input } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { LucideDynamicIcon } from '@lucide/angular';
 
@@ -55,13 +55,16 @@ import { icons } from '../../shared/icons';
 export class ChatContextChipsComponent {
   protected readonly icons = icons;
   protected readonly geolocation = inject(GeolocationService);
+  private readonly errorHandler = inject(ErrorHandler);
 
   readonly regionName = input.required<string>();
   /** Whether the region has a knowledge base of its own to answer from. */
   readonly hasKb = input.required<boolean>();
 
   protected locate(): void {
-    // A refusal is kept on the service, which takes the button away; a timeout leaves it to retry.
-    this.geolocation.getCurrentPosition().catch(() => undefined);
+    // Nothing more to show: a refusal takes the button away, and a timeout leaves it to try again.
+    this.geolocation
+      .getCurrentPosition()
+      .catch((error: unknown) => this.errorHandler.handleError(error));
   }
 }
