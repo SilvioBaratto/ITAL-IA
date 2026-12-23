@@ -1,5 +1,6 @@
 $min-card-width: 13rem;
 $gap: 16px;
+$max-columns: 3;
 
 /// Lays place cards out in at most three columns, as many as fit at a readable width.
 ///
@@ -9,7 +10,13 @@ $gap: 16px;
   display: grid;
   grid-template-columns: repeat(
     auto-fill,
-    minmax(max(min(#{$min-card-width}, 100%), calc((100% - #{2 * $gap}) / 3)), 1fr)
+    minmax(
+      max(
+        min(#{$min-card-width}, 100%),
+        calc((100% - #{($max-columns - 1) * $gap}) / #{$max-columns})
+      ),
+      1fr
+    )
   );
   gap: $gap;
 }

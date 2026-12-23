@@ -41,9 +41,11 @@ const DETAIL_DIALOG_WIDTH = '560px';
 // The dialog's own limit of 80vw would narrow it in windows under 700px.
 const DETAIL_DIALOG_MAX_WIDTH = '92vw';
 const DETAIL_DIALOG_MAX_HEIGHT = '85dvh';
-// Both are styled by `saved-detail.scss`.
+// The classes are styled by `saved-detail.scss`.
 const DETAIL_DIALOG_CLASS = 'saved-detail-dialog';
 const DETAIL_SHEET_CLASS = 'saved-detail-sheet';
+// Naming a backdrop class replaces Material's, so its dimming one is named again.
+const DETAIL_DIALOG_BACKDROP_CLASSES = ['cdk-overlay-dark-backdrop', 'saved-detail-backdrop'];
 
 /** The places the user has bookmarked, filtered by region and category. */
 @Component({
@@ -161,8 +163,7 @@ export class SavedPageComponent {
         maxWidth: DETAIL_DIALOG_MAX_WIDTH,
         maxHeight: DETAIL_DIALOG_MAX_HEIGHT,
         panelClass: DETAIL_DIALOG_CLASS,
-        // Naming a backdrop class replaces Material's, so its dimming one is named again.
-        backdropClass: ['cdk-overlay-dark-backdrop', 'saved-detail-backdrop'],
+        backdropClass: DETAIL_DIALOG_BACKDROP_CLASSES,
       },
     );
     this.trackDetail(item, () => dialog.close(), dialog.afterClosed());
