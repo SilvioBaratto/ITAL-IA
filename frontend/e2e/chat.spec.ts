@@ -298,7 +298,10 @@ test('a suggested question is sent at once, in Italian', async ({ page }) => {
   await suggestedPrompt(page).click();
 
   expect((await sent).postDataJSON().user_question).toBe(FIRST_PROMPT.fullPrompt);
-  await expect(userMessage(page, FIRST_PROMPT.fullPrompt)).toHaveAttribute('lang', 'it');
+  const declaredLanguage = await userMessage(page, FIRST_PROMPT.fullPrompt).evaluate((element) =>
+    element.closest('[lang]')?.getAttribute('lang'),
+  );
+  expect(declaredLanguage).toBe('it');
   await expect(composer(page)).toHaveValue('');
 });
 

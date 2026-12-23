@@ -4,7 +4,6 @@
     {
       "id": "cosa-vedere",
       "label": "Cosa vedere",
-      "icon": "landmark",
       "prompts": [
         { "text": "Venezia senza folla", "fullPrompt": "Quali zone di Venezia visitare per evitare la folla e scoprire la città autentica?" },
         { "text": "Arena di Verona", "fullPrompt": "Come assistere a un'opera all'Arena di Verona e cosa vedere in città?" },
@@ -15,7 +14,6 @@
     {
       "id": "enogastronomia",
       "label": "Enogastronomia",
-      "icon": "utensils",
       "prompts": [
         { "text": "Colline del Prosecco", "fullPrompt": "Come visitare le colline del Prosecco di Conegliano e Valdobbiadene?" },
         { "text": "Cicchetti veneziani", "fullPrompt": "Dove fare un giro di cicchetti a Venezia e quali assaggiare?" },
@@ -26,7 +24,6 @@
     {
       "id": "natura",
       "label": "Natura e outdoor",
-      "icon": "mountain",
       "prompts": [
         { "text": "Dolomiti venete", "fullPrompt": "Quali escursioni fare sulle Dolomiti venete tra Cortina e le Tre Cime di Lavaredo?" },
         { "text": "Garda veneto", "fullPrompt": "Cosa fare sulla sponda veneta del Lago di Garda tra borghi e attività all'aperto?" },
@@ -37,7 +34,6 @@
     {
       "id": "cultura",
       "label": "Cultura e storia",
-      "icon": "book-open",
       "prompts": [
         { "text": "Carnevale di Venezia", "fullPrompt": "Come vivere il Carnevale di Venezia e qual è la sua storia secolare?" },
         { "text": "Cappella degli Scrovegni", "fullPrompt": "Perché la Cappella degli Scrovegni a Padova è un capolavoro di Giotto?" },

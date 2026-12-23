@@ -4,7 +4,6 @@
     {
       "id": "cosa-vedere",
       "label": "Cosa vedere",
-      "icon": "landmark",
       "prompts": [
         { "text": "Firenze in 3 giorni", "fullPrompt": "Quali sono le attrazioni imperdibili di Firenze per un itinerario di 3 giorni?" },
         { "text": "Torri di San Gimignano", "fullPrompt": "Cosa vedere a San Gimignano e perché è famosa per le sue torri medievali?" },
@@ -15,7 +14,6 @@
     {
       "id": "enogastronomia",
       "label": "Enogastronomia",
-      "icon": "utensils",
       "prompts": [
         { "text": "Vini del Chianti", "fullPrompt": "Quali cantine visitare nella zona del Chianti per degustare i migliori vini toscani?" },
         { "text": "Bistecca alla fiorentina", "fullPrompt": "Dove mangiare la migliore bistecca alla fiorentina a Firenze e dintorni?" },
@@ -26,7 +24,6 @@
     {
       "id": "natura",
       "label": "Natura e outdoor",
-      "icon": "mountain",
       "prompts": [
         { "text": "Terme naturali toscane", "fullPrompt": "Quali sono le migliori terme naturali gratuite e a pagamento in Toscana?" },
         { "text": "Trekking in Garfagnana", "fullPrompt": "Quali sentieri di trekking esplorare nella Garfagnana e sulle Alpi Apuane?" },
@@ -37,7 +34,6 @@
     {
       "id": "cultura",
       "label": "Cultura e storia",
-      "icon": "book-open",
       "prompts": [
         { "text": "Uffizi e arte rinascimentale", "fullPrompt": "Quali opere non perdere alla Galleria degli Uffizi e come organizzare la visita?" },
         { "text": "Siena e il Palio", "fullPrompt": "Cos'è il Palio di Siena e come vivere questa tradizione secolare?" },

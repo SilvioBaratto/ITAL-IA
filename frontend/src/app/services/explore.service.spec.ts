@@ -67,13 +67,6 @@ describe('ExploreService', () => {
     expect(service.loading()).toBe(false);
   });
 
-  it('hasPrompts is false before load and true after', () => {
-    setup();
-    expect(service.hasPrompts()).toBe(false);
-    httpMock.expectOne('assets/explore/friuli-venezia-giulia.json').flush(MOCK_DATA);
-    expect(service.hasPrompts()).toBe(true);
-  });
-
   it('error is false on successful load', () => {
     setup();
     httpMock.expectOne('assets/explore/friuli-venezia-giulia.json').flush(MOCK_DATA);

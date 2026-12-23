@@ -108,11 +108,11 @@ describe('ChatConversationService', () => {
   it('adds the question and an answer in progress, and empties the composer', () => {
     chatActions.draft.set('  Quali vini?  ');
 
-    service.send('  Quali vini?  ', 'it');
+    service.send('  Quali vini?  ');
 
-    expect(messages().map(({ role, content, lang }) => [role, content, lang])).toEqual([
-      ['user', 'Quali vini?', 'it'],
-      ['assistant', '', undefined],
+    expect(messages().map(({ role, content }) => [role, content])).toEqual([
+      ['user', 'Quali vini?'],
+      ['assistant', ''],
     ]);
     expect(lastMessage().isStreaming).toBe(true);
     expect(service.isAnswering()).toBe(true);
@@ -305,13 +305,12 @@ describe('ChatConversationService', () => {
   });
 
   it('asks a failed question again, in place of the failed exchange', () => {
-    service.send('Quali vini?', 'it');
+    service.send('Quali vini?');
     stream().chunks.error(new Error('HTTP 500'));
 
     service.retry(lastMessage().id);
 
     expect(contents()).toEqual(['Quali vini?', '']);
-    expect(messages()[0].lang).toBe('it');
     expect(sentHistory()).toEqual(['user: Quali vini?']);
   });
 

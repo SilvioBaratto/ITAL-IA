@@ -62,7 +62,7 @@ export class ChatbotComponent {
   }
 
   protected askSuggested(question: string): void {
-    this.conversation.send(question, 'it');
+    this.conversation.send(question);
     setTimeout(() => this.composer()?.focus());
   }
 

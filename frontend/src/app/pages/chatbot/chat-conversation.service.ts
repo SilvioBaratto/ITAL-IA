@@ -74,14 +74,13 @@ export class ChatConversationService {
    * is ignored.
    *
    * @param question - what to ask
-   * @param lang - set when the question comes from a prompt whose language is known
    */
-  send(question: string, lang?: string): void {
+  send(question: string): void {
     const typed = question.trim();
     const text = cutToLength(typed, QUESTION_MAX_LENGTH);
     if (!text || this.answering()) return;
 
-    const asked = questionMessage(text, lang);
+    const asked = questionMessage(text);
     const answer = pendingAnswer();
     const earlier = this.messageList().map((message) => ({ ...message, suggestions: undefined }));
     this.messageList.set([...earlier, asked, answer]);
@@ -107,7 +106,7 @@ export class ChatConversationService {
     if (this.answering() || question?.role !== 'user') return;
 
     this.messageList.set(messages.filter((_, index) => index !== failed && index !== failed - 1));
-    this.send(question.content, question.lang);
+    this.send(question.content);
   }
 
   private reset(): void {

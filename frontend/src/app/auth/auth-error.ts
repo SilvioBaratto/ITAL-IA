@@ -1,7 +1,6 @@
 type Translation = [pattern: RegExp, italian: (captured: string) => string];
 
 const TRANSLATIONS: Translation[] = [
-  [/invalid login credentials/i, () => 'Email o password non corretti'],
   [
     /rate limit|too many requests|for security purposes/i,
     () => 'Troppi tentativi. Riprova tra qualche minuto',

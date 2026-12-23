@@ -20,11 +20,10 @@ const noRichContent = (): RichContent => ({
 
 /**
  * @param content - the question
- * @param lang - set when the question comes from a prompt whose language is known
  * @returns the user's message
  */
-export function questionMessage(content: string, lang?: string): ChatMessage {
-  return { id: crypto.randomUUID(), role: 'user', content, lang };
+export function questionMessage(content: string): ChatMessage {
+  return { id: crypto.randomUUID(), role: 'user', content };
 }
 
 /** An answer of which nothing has arrived yet. */

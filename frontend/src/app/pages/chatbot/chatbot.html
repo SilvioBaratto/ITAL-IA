@@ -20,11 +20,7 @@
           @if (message.role === 'user') {
             <div class="user-row animate-fade-in-up">
               <!-- A binding, not interpolation: a line break around it would show in the bubble. -->
-              <div
-                class="user-bubble"
-                [attr.lang]="message.lang || null"
-                [textContent]="message.content"
-              ></div>
+              <div class="user-bubble" [textContent]="message.content"></div>
             </div>
           } @else if (message.isError) {
             <app-chat-error

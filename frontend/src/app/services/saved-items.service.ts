@@ -66,10 +66,6 @@ export class SavedItemsService {
     return this.savedItemsMap().has(this.buildKey(name, region, category));
   }
 
-  getSavedItem(name: string, region: string, category: string): SavedItem | undefined {
-    return this.savedItemsMap().get(this.buildKey(name, region, category));
-  }
-
   save(item: SaveItemRequest): Observable<SavedItem> {
     const key = this.buildKey(item.name, item.region, item.category);
     const previousItem = this.savedItemsMap().get(key);

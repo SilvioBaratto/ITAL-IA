@@ -4,7 +4,6 @@
     {
       "id": "cosa-vedere",
       "label": "Cosa vedere",
-      "icon": "landmark",
       "prompts": [
         { "text": "Patrimoni UNESCO italiani", "fullPrompt": "Quali sono i siti Patrimonio UNESCO più belli d'Italia?" },
         { "text": "Città d'arte imperdibili", "fullPrompt": "Quali città d'arte italiane dovrei visitare assolutamente?" },
@@ -14,7 +13,6 @@
     {
       "id": "enogastronomia",
       "label": "Enogastronomia",
-      "icon": "utensils",
       "prompts": [
         { "text": "Cucina regionale italiana", "fullPrompt": "Quali sono i piatti tipici più famosi della cucina regionale italiana?" },
         { "text": "Strade del vino", "fullPrompt": "Quali sono le migliori strade del vino in Italia?" },
@@ -24,7 +22,6 @@
     {
       "id": "natura",
       "label": "Natura e outdoor",
-      "icon": "mountain",
       "prompts": [
         { "text": "Parchi nazionali italiani", "fullPrompt": "Quali sono i parchi nazionali più belli d'Italia e cosa offrono?" },
         { "text": "Spiagge più belle", "fullPrompt": "Quali sono le spiagge più belle e meno affollate d'Italia?" },
@@ -34,7 +31,6 @@
     {
       "id": "cultura",
       "label": "Cultura e storia",
-      "icon": "book-open",
       "prompts": [
         { "text": "Siti archeologici romani", "fullPrompt": "Quali sono i siti archeologici romani più affascinanti d'Italia oltre al Colosseo?" },
         { "text": "Festival e tradizioni locali", "fullPrompt": "Quali festival e tradizioni popolari italiane meritano un viaggio?" },

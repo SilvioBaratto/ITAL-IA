@@ -108,8 +108,6 @@ describe('SavedItemsService', () => {
     expect(service.loading()).toBe(false);
   });
 
-  // ── isSaved / getSavedItem ────────────────────────────────────────────────
-
   it('isSaved returns true for a loaded item', () => {
     setup();
     flushInitialLoad([makeItem('1')]);
@@ -120,12 +118,6 @@ describe('SavedItemsService', () => {
     setup();
     flushInitialLoad();
     expect(service.isSaved('Unknown', 'friuli-venezia-giulia', 'RESTAURANT')).toBe(false);
-  });
-
-  it('getSavedItem returns the correct item', () => {
-    setup();
-    flushInitialLoad([makeItem('1', 'Trattoria')]);
-    expect(service.getSavedItem('Trattoria', 'friuli-venezia-giulia', 'RESTAURANT')?.id).toBe('1');
   });
 
   // ── hasMore ───────────────────────────────────────────────────────────────
@@ -169,9 +161,7 @@ describe('SavedItemsService', () => {
       httpMock
         .expectOne((r) => r.url === ENDPOINT && r.method === 'POST')
         .flush(makeItem('server-id', 'Trattoria'));
-      expect(service.getSavedItem('Trattoria', 'friuli-venezia-giulia', 'RESTAURANT')?.id).toBe(
-        'server-id',
-      );
+      expect(service.savedItems().map(({ id }) => id)).toEqual(['server-id']);
     });
 
     it('rolls back the optimistic addition on HTTP error', () => {

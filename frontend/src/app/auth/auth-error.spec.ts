@@ -2,7 +2,6 @@ import { toItalianAuthError } from './auth-error';
 
 describe('toItalianAuthError', () => {
   it.each([
-    ['Invalid login credentials', 'Email o password non corretti'],
     ['Email rate limit exceeded', 'Troppi tentativi. Riprova tra qualche minuto'],
     ['Too many requests', 'Troppi tentativi. Riprova tra qualche minuto'],
     [
