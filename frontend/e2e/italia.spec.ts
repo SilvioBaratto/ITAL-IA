@@ -33,28 +33,20 @@ import {
   regionSearch,
   removeSavedButton,
   saveButton,
+  SAVED_PATH,
   savedHeading,
   suggestedPrompt,
   themeChoice,
   themeControl,
 } from './support/app-elements';
-import { mockBackend } from './support/mock-backend';
 import { CHAT_ANSWER } from './support/mock-data';
+import { openChat } from './support/open-app';
 
 // The journeys that every visitor makes, run by both the desktop and the phone project.
 
 const THEME_KEY = 'italia-theme';
 
 const [PLACE] = CHAT_ANSWER.map_links;
-
-async function openChat(page: Page): Promise<void> {
-  await mockBackend(page);
-  await page.goto('/');
-  // The shell moves focus to the page shortly after it loads, which would undo an earlier focus.
-  await expect(mainContent(page)).toBeFocused();
-  // An answer that arrives before the prompts do gets no follow-up suggestions.
-  await expect(suggestedPrompt(page)).toBeVisible();
-}
 
 async function openPickerByKeyboard(page: Page): Promise<void> {
   await regionButton(page).focus();
@@ -87,7 +79,7 @@ test('the navigation moves between the chat and the saved places', async ({ page
   await expect(navigationForm(page, isMobile ? 'nav-bar' : 'sidebar')).toBeVisible();
 
   await navigationLink(page, 'Salvati').click();
-  await expect(page).toHaveURL('/saved');
+  await expect(page).toHaveURL(SAVED_PATH);
   await expect(savedHeading(page)).toBeVisible();
   await navigationLink(page, 'Chat').click();
 

@@ -7,6 +7,7 @@ import {
   GUEST_PAGES,
   INVALID_GRANT_REPLY,
   LOGIN_PATH,
+  LOGIN_URL,
   mismatchError,
   NEW_PASSWORD,
   newPasswordField,
@@ -17,10 +18,12 @@ import {
   RENEWED_TOKEN,
   renewedSession,
   SAVED_REQUEST,
+  SAVED_PATH,
   savedHeading,
   signOutButton,
   storedSession,
   UNAUTHORIZED_REPLY,
+  UPDATE_PASSWORD_PATH,
   updatePasswordButton,
 } from '../support/app-elements';
 import { HAS_TEST_ACCOUNT, NEEDS_TEST_ACCOUNT, signIn, test } from './support/account';
@@ -43,11 +46,11 @@ for (const path of GUEST_PAGES) {
 }
 
 test('a protected page opens after signing in', async ({ page }) => {
-  await page.goto('/saved');
+  await page.goto(SAVED_PATH);
   await expect(page).toHaveURL(/\/login\?returnUrl=/);
 
   await signIn(page);
-  await page.goto('/saved');
+  await page.goto(SAVED_PATH);
 
   await expect(savedHeading(page)).toBeVisible();
 });
@@ -55,7 +58,7 @@ test('a protected page opens after signing in', async ({ page }) => {
 test.describe('Update password', () => {
   test.beforeEach(async ({ page }) => {
     await signIn(page);
-    await page.goto('/auth/update-password');
+    await page.goto(UPDATE_PASSWORD_PATH);
   });
 
   test('shows the form to a signed-in user', async ({ page }) => {
@@ -116,11 +119,11 @@ test.describe('A token refused mid-session', () => {
         : route.fulfill({ ...UNAUTHORIZED_REPLY, headers });
     });
 
-    await page.goto('/saved');
+    await page.goto(SAVED_PATH);
 
     await expect(savedHeading(page)).toBeVisible();
     await expect.poll(() => tokensSent).toContain(`Bearer ${RENEWED_TOKEN}`);
-    await expect(page).toHaveURL('/saved');
+    await expect(page).toHaveURL(SAVED_PATH);
   });
 
   test('ends on the sign-in screen when it cannot be refreshed', async ({ page, baseURL }) => {
@@ -131,9 +134,9 @@ test.describe('A token refused mid-session', () => {
     );
     await page.route(ANY_API_REQUEST, (route) => route.fulfill({ ...UNAUTHORIZED_REPLY, headers }));
 
-    await page.goto('/saved');
+    await page.goto(SAVED_PATH);
 
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(LOGIN_URL);
     await expect(googleButton(page)).toBeVisible();
   });
 });

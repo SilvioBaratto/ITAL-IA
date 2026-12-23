@@ -1,0 +1,241 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  accountEmail,
+  accountMenuButton,
+  addressText,
+  answerLink,
+  askAQuestion,
+  askToDeleteAccount,
+  composer,
+  confirmation,
+  dialogContainer,
+  emailField,
+  firstSavedPlace,
+  FORGOT_PASSWORD_PATH,
+  headings,
+  HOME_REGION,
+  icons,
+  mainNavigation,
+  mapLink,
+  navigationForm,
+  newChatButton,
+  notFoundHeading,
+  OTHER_REGION,
+  otherRegionName,
+  pageHeading,
+  picker,
+  PLACE_PATH,
+  placePage,
+  PROFILE_PATH,
+  REGION_PATH,
+  regionButton,
+  regionOption,
+  SAVED_PATH,
+  sourceNumber,
+  subsectionHeadings,
+  UNKNOWN_PATH,
+} from './support/app-elements';
+import { boundingBoxOf, contrastOf, resolveStyle, smallText, spacedText } from './support/measures';
+import { SAVED_ITEMS } from './support/mock-data';
+import { openApp, openShell } from './support/open-app';
+import {
+  DESKTOP_WIDTH,
+  EXPANDED_MIN_WIDTH,
+  EXPANDED_WIDTH,
+  MEDIUM_WIDTH,
+  PHONE_WIDTH,
+  WIDTHS_ARE_SET_HERE,
+} from './support/viewports';
+
+// The details of the look that came over to Material from the design it replaces.
+
+const SMALL_TEXT_RATIO = 4.5;
+/** How far a 40px button answers beyond each of its edges. */
+const TAP_OVERHANG_PX = 4;
+/** The room that two such buttons need between them. */
+const MIN_BUTTON_GAP_PX = 2 * TAP_OVERHANG_PX;
+/** Just inside the composer's pill, above and below the line of text. */
+const PILL_EDGE_INSET_PX = 2;
+/** A share of the pill's width that is still over the field, clear of the send button. */
+const OVER_THE_FIELD = 0.25;
+const FOCUS_TIMEOUT_MS = 1000;
+const TAP_RETRY_TIMEOUT_MS = 5000;
+const LARGE_TITLE_SIZE = '36px';
+const AVATAR_SIZE = '36px';
+const SMALL_LABEL_SIZE = '13px';
+const BOLD = '700';
+
+test.skip(({ isMobile }) => isMobile, WIDTHS_ARE_SET_HERE);
+
+const cardActions = (page: Page) => page.locator('mat-card-actions').first();
+
+for (const [width, size] of [
+  [PHONE_WIDTH, '32px'],
+  [DESKTOP_WIDTH, LARGE_TITLE_SIZE],
+] as const) {
+  test(`the title of a region is ${size} at ${width}px`, async ({ page }) => {
+    await openApp(page, { width, path: REGION_PATH });
+
+    await expect(pageHeading(page, HOME_REGION)).toHaveCSS('font-size', size);
+  });
+}
+
+// Beside the side navigation a third column would leave the cards too narrow to read.
+for (const [width, columns] of [
+  [PHONE_WIDTH, 1],
+  [EXPANDED_MIN_WIDTH, 2],
+  [EXPANDED_WIDTH, 3],
+  [DESKTOP_WIDTH, 3],
+]) {
+  test(`a region lists ${columns} places a row at ${width}px`, async ({ page }) => {
+    await openApp(page, { width, path: REGION_PATH });
+    const grid = page.locator('.places').first();
+    await expect(grid).toBeVisible();
+
+    await expect
+      .poll(() =>
+        grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length),
+      )
+      .toBe(columns);
+  });
+}
+
+test(`the title of the missing page is ${LARGE_TITLE_SIZE}`, async ({ page }) => {
+  await openApp(page, { width: PHONE_WIDTH, path: UNKNOWN_PATH });
+
+  await expect(notFoundHeading(page)).toHaveCSS('font-size', LARGE_TITLE_SIZE);
+});
+
+test('a form sets its text without letter spacing', async ({ page }) => {
+  await openApp(page, { signedIn: false, path: FORGOT_PASSWORD_PATH });
+  await expect(emailField(page)).toBeVisible();
+
+  expect(await spacedText(page)).toEqual([]);
+});
+
+test('no text of an answer is set below 11px', async ({ page }) => {
+  await openApp(page, { width: PHONE_WIDTH });
+
+  await askAQuestion(page);
+
+  expect(await smallText(page)).toEqual([]);
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the brand colour stays readable on its own tint in ${theme}`, async ({ page }) => {
+    const expectReadable = (words: Locator) =>
+      expect.poll(() => contrastOf(words)).toBeGreaterThanOrEqual(SMALL_TEXT_RATIO);
+
+    await openApp(page, { theme, width: DESKTOP_WIDTH });
+    await askAQuestion(page);
+    await expectReadable(sourceNumber(page));
+    await expectReadable(answerLink(page));
+    await answerLink(page).hover();
+    await expectReadable(answerLink(page));
+
+    await page.goto(SAVED_PATH);
+    await expectReadable(page.locator('app-saved-category-badge.is-restaurant').first());
+
+    await page.goto(PLACE_PATH);
+    await expectReadable(placePage(page).locator('.badge'));
+  });
+}
+
+test('a tap at the top or bottom edge of the composer reaches its field', async ({ page }) => {
+  await openShell(page, { width: PHONE_WIDTH });
+  const pillBox = await boundingBoxOf(page.getByRole('form', { name: 'Invia un messaggio' }));
+
+  // Tried again as a whole: the shell's late move of the focus can follow the first tap.
+  const x = pillBox.x + pillBox.width * OVER_THE_FIELD;
+  for (const y of [
+    pillBox.y + PILL_EDGE_INSET_PX,
+    pillBox.y + pillBox.height - PILL_EDGE_INSET_PX,
+  ]) {
+    await expect(async () => {
+      await composer(page).blur();
+      await page.mouse.click(x, y);
+
+      await expect(composer(page)).toBeFocused({ timeout: FOCUS_TIMEOUT_MS });
+    }).toPass({ timeout: TAP_RETRY_TIMEOUT_MS });
+  }
+});
+
+test('the buttons at the end of the top bar each have 48px of their own', async ({ page }) => {
+  await openApp(page, { width: PHONE_WIDTH });
+
+  const newChatBox = await boundingBoxOf(newChatButton(page));
+  const accountBox = await boundingBoxOf(accountMenuButton(page));
+
+  expect(accountBox.x - (newChatBox.x + newChatBox.width)).toBeGreaterThanOrEqual(
+    MIN_BUTTON_GAP_PX,
+  );
+});
+
+test('the region sheet keeps its text sizes and spacing', async ({ page }) => {
+  await openApp(page, { width: PHONE_WIDTH });
+
+  await regionButton(page).click();
+
+  const title = headings(picker(page));
+  await expect(title).toHaveCSS('font-size', '17px');
+  await expect(title).toHaveCSS('font-weight', BOLD);
+  const regionLabel = otherRegionName(regionOption(page, OTHER_REGION));
+  await expect(regionLabel).toHaveCSS('font-size', '15px');
+  expect(await spacedText(page)).toEqual([]);
+});
+
+test('the account page and its confirmation keep their weights', async ({ page }) => {
+  await openShell(page, { path: PROFILE_PATH });
+
+  await askToDeleteAccount(page);
+
+  await expect(headings(confirmation(page))).toHaveCSS('font-weight', BOLD);
+  await expect(accountEmail(page)).toHaveCSS('font-weight', '500');
+  expect(await spacedText(page)).toEqual([]);
+});
+
+for (const [width, avatar] of [
+  [PHONE_WIDTH, (page: Page) => accountMenuButton(page).locator('.top-bar-avatar')],
+  [MEDIUM_WIDTH, (page: Page) => navigationForm(page, 'nav-rail').locator('.rail-avatar')],
+] as const) {
+  test(`the initials sit in a ${AVATAR_SIZE} circle at ${width}px`, async ({ page }) => {
+    await openApp(page, { width });
+
+    await expect(avatar(page)).toHaveCSS('width', AVATAR_SIZE);
+    await expect(avatar(page)).toHaveCSS('font-size', SMALL_LABEL_SIZE);
+  });
+}
+
+test('a saved card keeps its tinted actions and small print', async ({ page }) => {
+  await openApp(page, { width: DESKTOP_WIDTH, path: SAVED_PATH });
+
+  const tint = await resolveStyle(
+    page,
+    'color-mix(in srgb, var(--mat-sys-surface-container-highest) 50%, transparent)',
+    'background-color',
+  );
+
+  await expect(cardActions(page)).toHaveCSS('background-color', tint);
+  const map = mapLink(cardActions(page), SAVED_ITEMS[0].name);
+  await expect(map).toHaveCSS('font-size', SMALL_LABEL_SIZE);
+  await expect(addressText(page, SAVED_ITEMS[0])).toHaveCSS('font-weight', '400');
+});
+
+test('icons are drawn as thin as before', async ({ page }) => {
+  await openApp(page, { width: PHONE_WIDTH, path: SAVED_PATH });
+
+  for (const container of [mainNavigation(page), cardActions(page)]) {
+    await expect(icons(container).first()).toHaveAttribute('stroke-width', '1.5');
+  }
+});
+
+test('the saved detail has semibold block titles over a blurred page', async ({ page }) => {
+  await openShell(page, { width: DESKTOP_WIDTH, path: SAVED_PATH });
+
+  // The card's button lies over its name, so the click that lands there opens the detail.
+  await firstSavedPlace(page).click({ force: true });
+
+  const blockTitle = subsectionHeadings(dialogContainer(page)).first();
+  await expect(blockTitle).toHaveCSS('font-weight', '600');
+  await expect(page.locator('.cdk-overlay-backdrop')).toHaveCSS('backdrop-filter', 'blur(8px)');
+});

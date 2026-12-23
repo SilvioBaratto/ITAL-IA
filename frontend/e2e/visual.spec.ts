@@ -7,21 +7,36 @@ import {
   emailField,
   firstPasswordInput,
   firstSavedPlace,
+  FORGOT_PASSWORD_PATH,
   headingNamed,
   headings,
+  LANDING_PATH,
+  LOGIN_PATH,
   openDialog,
-  OTHER_REGION,
+  otherRegionName,
+  PLACE_PATH,
+  PROFILE_PATH,
   QUESTION,
   REGION_PATH,
-  regionName,
+  SAVED_PATH,
   shownTextArea,
+  UNKNOWN_PATH,
+  UPDATE_PASSWORD_PATH,
 } from './support/app-elements';
 import { mockBackend } from './support/mock-backend';
 import { CHAT_ANSWER, POIS, SAVED_ITEMS } from './support/mock-data';
+import { redraw } from './support/open-app';
+import {
+  DESKTOP_WIDTH,
+  EXPANDED_WIDTH,
+  MEDIUM_WIDTH,
+  PHONE_WIDTH,
+  VIEWPORT_HEIGHT,
+  WIDTHS_ARE_SET_HERE,
+} from './support/viewports';
 
 const SHOTS_SET = process.env['SHOTS_SET'];
-const WIDTHS = [390, 700, 1024, 1440];
-const MIN_HEIGHT = 844;
+const WIDTHS = [PHONE_WIDTH, MEDIUM_WIDTH, EXPANDED_WIDTH, DESKTOP_WIDTH];
 const MAX_HEIGHT = 6000;
 // A sheet sized in dvh grows with the viewport, so one pass does not absorb all it hides.
 const MAX_GROWTH_PASSES = 8;
@@ -55,9 +70,9 @@ async function settle(page: Page): Promise<void> {
         });
       }),
     );
-    // Under reduced motion a resized `dvh` layout keeps its old height until the next frame.
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
+  // Under reduced motion a resized `dvh` layout keeps its old height until the next frame.
+  await redraw(page);
 }
 
 // How much the most overflowing vertical scroll container still hides.
@@ -74,7 +89,7 @@ function hiddenHeight(page: Page): Promise<number> {
 
 // `fullPage` follows the document only, and this app scrolls inside its own containers.
 async function growViewportToContent(page: Page, width: number): Promise<void> {
-  let height = MIN_HEIGHT;
+  let height = VIEWPORT_HEIGHT;
   for (let pass = 0; pass < MAX_GROWTH_PASSES && height < MAX_HEIGHT; pass++) {
     const hidden = await hiddenHeight(page);
     if (hidden === 0) return;
@@ -87,7 +102,7 @@ async function growViewportToContent(page: Page, width: number): Promise<void> {
 // The first button in the log is a suggested prompt, so seeing it means they have loaded.
 const suggestedPrompts = showing((page) => buttons(anyLog(page)).first());
 
-async function askAQuestion(page: Page): Promise<void> {
+async function askOnEitherApp(page: Page): Promise<void> {
   // An answer that arrives before the prompts do gets no follow-up suggestions.
   await suggestedPrompts(page);
   await shownTextArea(page).fill(QUESTION);
@@ -107,29 +122,29 @@ async function openSavedDetail(page: Page): Promise<void> {
 const SCREENS: Screen[] = [
   {
     name: 'login',
-    path: '/login',
+    path: LOGIN_PATH,
     signedIn: false,
     reach: showing((page) => headings(page).first()),
   },
   {
     name: 'forgot-password',
-    path: '/auth/forgot-password',
+    path: FORGOT_PASSWORD_PATH,
     signedIn: false,
     reach: showing(emailField),
   },
   {
     name: 'update-password',
-    path: '/auth/update-password',
+    path: UPDATE_PASSWORD_PATH,
     reach: showing(firstPasswordInput),
   },
   { name: 'chat-empty', path: '/', reach: suggestedPrompts },
-  { name: 'chat-answer', path: '/', reach: askAQuestion },
-  { name: 'saved', path: '/saved', reach: showing(firstSavedPlace) },
-  { name: 'saved-detail', path: '/saved', reach: openSavedDetail },
+  { name: 'chat-answer', path: '/', reach: askOnEitherApp },
+  { name: 'saved', path: SAVED_PATH, reach: showing(firstSavedPlace) },
+  { name: 'saved-detail', path: SAVED_PATH, reach: openSavedDetail },
   {
     name: 'italiapedia',
-    path: '/italiapedia',
-    reach: showing((page) => regionName(page, OTHER_REGION).filter({ visible: true }).first()),
+    path: LANDING_PATH,
+    reach: showing((page) => otherRegionName(page).filter({ visible: true }).first()),
   },
   {
     name: 'italiapedia-region',
@@ -138,17 +153,17 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'italiapedia-poi',
-    path: `${REGION_PATH}/${POIS[0].id}`,
+    path: PLACE_PATH,
     reach: showing((page) => headingNamed(page, POIS[0].name)),
   },
   {
     name: 'profile',
-    path: '/profile',
+    path: PROFILE_PATH,
     reach: showing((page) => accountEmail(page).first()),
   },
   {
     name: 'not-found',
-    path: '/pagina-inesistente',
+    path: UNKNOWN_PATH,
     reach: showing((page) => headings(page).first()),
   },
 ];
@@ -175,7 +190,7 @@ test('signed-in shell renders with the fake backend', async ({ page }) => {
 
 test.describe('reference screenshots', () => {
   test.skip(!SHOTS_SET, 'Set SHOTS_SET to take them, so that a plain run keeps the baseline');
-  test.skip(({ isMobile }) => isMobile, 'Widths are set here: one project is enough');
+  test.skip(({ isMobile }) => isMobile, WIDTHS_ARE_SET_HERE);
 
   for (const screen of SCREENS) {
     for (const width of WIDTHS) {
@@ -186,7 +201,7 @@ test.describe('reference screenshots', () => {
           await makeRandomRepeatable(page);
           // An entry animation leaves text rasterised slightly differently from run to run.
           await page.emulateMedia({ reducedMotion: 'reduce' });
-          await page.setViewportSize({ width, height: MIN_HEIGHT });
+          await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
           await page.goto(screen.path);
           await screen.reach(page);
           await expect(page).toHaveURL(screen.path);

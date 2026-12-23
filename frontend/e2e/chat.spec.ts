@@ -6,11 +6,13 @@ import {
   answerPicture,
   answerSource,
   answerTable,
+  askAQuestion,
   buttons,
   cells,
   composer,
   errorAlert,
   followUpQuestions,
+  HOME_REGION,
   linkNamed,
   linkTo,
   log,
@@ -19,39 +21,47 @@ import {
   newChatButton,
   NOT_FOUND,
   noticeMessage,
+  OTHER_REGION_ID,
   pageHeading,
-  PHONE_HEIGHT,
   QUESTION,
   saveButton,
-  SMALL_PHONE,
+  SAVED_PATH,
+  sendQuestion,
+  SETTLE_MS,
   statuses,
   streamingCursor,
+  SUGGESTED_FULL_PROMPT,
   suggestedPrompt,
   tryAgainButton,
   typingDots,
   undoOrCancelButton,
   userMessage,
 } from './support/app-elements';
-import { mockBackend, type RecordedRequest } from './support/mock-backend';
+import { declaredLanguage, MIN_TOUCH_TARGET_PX, sidewaysOverflow } from './support/measures';
+import { mockBackend, savedItemRequests } from './support/mock-backend';
 import { CHAT_ANSWER, COMUNI } from './support/mock-data';
+import { openChat, rememberRegion } from './support/open-app';
+import {
+  answerReply,
+  BODILESS_FAILURE,
+  fakeExternalSites,
+  SAVED_LIST_URL,
+  streamReply,
+} from './support/spec-replies';
+import {
+  DESKTOP_WIDTH,
+  MEDIUM_WIDTH,
+  PHONE_WIDTH,
+  SMALL_PHONE_WIDTH,
+  VIEWPORT_HEIGHT,
+  WIDTHS_ARE_SET_HERE,
+} from './support/viewports';
 
-const PHONE = 390;
-const MEDIUM = 700;
-const DESKTOP = 1440;
-const MIN_TOUCH_TARGET = 48;
 const SCROLL_ROUNDING_PX = 1;
-const OK = 200;
-const SERVER_ERROR = 500;
 // `GeolocationPositionError.PERMISSION_DENIED`, which Node does not have.
 const PERMISSION_DENIED = 1;
-// Long enough for anything that would run or be sent to have done so.
-const SETTLE_MS = 500;
 const CHAT_STREAM = '**/api/v1/chat/stream';
-const SAVED_LIST_URL = /\/api\/v1\/saved-items(\?.*)?$/;
 const EXPLORE_PROMPTS = '**/assets/explore/*.json';
-const EXTERNAL_SITES = /^https:\/\/(maps\.)?example\.com\//;
-const CORS = { 'access-control-allow-origin': '*' };
-const SUGGESTED_FULL_PROMPT = 'Quali sono le migliori attrazioni da visitare a Trieste?';
 const FALLBACK_ERROR = 'Qualcosa è andato storto. Riprova';
 const QUESTION_LIMIT = 2000;
 const LIMIT_HINT = `Massimo ${QUESTION_LIMIT} caratteri`;
@@ -62,7 +72,7 @@ const [LINK] = CHAT_ANSWER.links;
 const [PICTURE] = CHAT_ANSWER.images;
 const [TABLE] = CHAT_ANSWER.tables;
 
-test.skip(({ isMobile }) => isMobile, 'Widths are set here: one project is enough');
+test.skip(({ isMobile }) => isMobile, WIDTHS_ARE_SET_HERE);
 
 const title = (page: Page) => pageHeading(mainContent(page));
 const answerLinkNamed = (page: Page, name: string) => linkNamed(log(page), name);
@@ -81,38 +91,8 @@ const limitRegion = (page: Page) =>
   mainContent(page).locator('app-chat-input [aria-live="polite"]');
 const anyBookmarkButton = (page: Page) => log(page).getByRole('button', { name: /preferiti/ });
 
-async function openChat(page: Page, width = DESKTOP): Promise<{ requests: RecordedRequest[] }> {
-  const backend = await mockBackend(page);
-  await page.setViewportSize({ width, height: PHONE_HEIGHT });
-  await page.goto('/');
-  // The shell moves focus to the page shortly after it loads, which would undo an earlier focus.
-  await expect(mainContent(page)).toBeFocused();
-  // An answer that arrives before the prompts do gets no follow-up suggestions.
-  await expect(suggestedPrompt(page)).toBeVisible();
-  return backend;
-}
-
-async function send(page: Page, question = QUESTION): Promise<void> {
-  await composer(page).fill(question);
-  await composer(page).press('Enter');
-}
-
-async function ask(page: Page): Promise<void> {
-  await send(page);
-  await expect(answerSource(page)).toBeVisible();
-}
-
-const events = (...chunks: StreamChunk[]) => ({
-  status: OK,
-  contentType: 'text/event-stream',
-  headers: CORS,
-  body: chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join(''),
-});
-
-const streamReply = (data: StreamChunk['data']) => events({ type: 'complete', done: true, data });
-
 async function answerWith(page: Page, data: StreamChunk['data']): Promise<void> {
-  await page.route(CHAT_STREAM, (route) => route.fulfill(streamReply(data)));
+  await page.route(CHAT_STREAM, (route) => route.fulfill(answerReply(data)));
 }
 
 /** Keeps every question unanswered until `release` is called. */
@@ -120,21 +100,18 @@ async function holdAnswers(page: Page) {
   const held: Route[] = [];
   await page.route(CHAT_STREAM, (route) => void held.push(route));
   return {
-    release: () => Promise.all(held.map((route) => route.fulfill(streamReply(CHAT_ANSWER)))),
+    release: () => Promise.all(held.map((route) => route.fulfill(answerReply(CHAT_ANSWER)))),
   };
 }
 
 const chatRequest = (request: Request) =>
   request.url().endsWith('/chat/stream') && request.method() === 'POST';
 
-const sentToSaved = (requests: RecordedRequest[], method: string) =>
-  requests.filter((request) => request.method === method && request.path.startsWith('saved-items'));
-
 const injected = (page: Page) => page.evaluate(() => Reflect.get(window, 'injected'));
 
 test('Enter on a citation highlights its source for a moment', async ({ page }) => {
-  await openChat(page);
-  await ask(page);
+  await openChat(page, DESKTOP_WIDTH);
+  await askAQuestion(page);
 
   await citation(page, 1).focus();
   await page.keyboard.press('Enter');
@@ -150,9 +127,9 @@ test('a citation without a source does nothing', async ({ page }) => {
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   await answerWith(page, { ...CHAT_ANSWER, text: 'Vedi [7].' });
-  await ask(page);
+  await askAQuestion(page);
 
   await citation(page, 7).click();
 
@@ -161,7 +138,7 @@ test('a citation without a source does nothing', async ({ page }) => {
 });
 
 test('an answer cannot run code or post a form', async ({ page }) => {
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   await answerWith(page, {
     ...CHAT_ANSWER,
     text: [
@@ -172,7 +149,7 @@ test('an answer cannot run code or post a form', async ({ page }) => {
       '[clicca](javascript:window.injected=4)',
     ].join('\n\n'),
   });
-  await ask(page);
+  await askAQuestion(page);
 
   await log(page).getByText('clicca').click();
   await page.waitForTimeout(SETTLE_MS);
@@ -184,10 +161,10 @@ test('an answer cannot run code or post a form', async ({ page }) => {
 test('no link, picture or table cell of an answer can run code', async ({ page }) => {
   const markup = '<img src="x" onerror="window.injected = 9">';
   const hostileLink = { text: 'Collegamento ostile', url: 'javascript:window.injected=1' };
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   await page.route(CHAT_STREAM, (route) =>
     route.fulfill(
-      events(
+      streamReply(
         { type: 'partial', done: false, data: { links: [hostileLink] } },
         {
           type: 'complete',
@@ -204,7 +181,7 @@ test('no link, picture or table cell of an answer can run code', async ({ page }
     ),
   );
 
-  await send(page);
+  await sendQuestion(page);
   await expect(cells(log(page))).toHaveText(markup);
   await page.waitForTimeout(SETTLE_MS);
 
@@ -214,14 +191,12 @@ test('no link, picture or table cell of an answer can run code', async ({ page }
 });
 
 test('a failed answer is reported in Italian and can be asked again', async ({ page }) => {
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   let attempts = 0;
   await page.route(CHAT_STREAM, (route) =>
-    ++attempts === 1
-      ? route.fulfill({ status: SERVER_ERROR, headers: CORS })
-      : route.fulfill(streamReply(CHAT_ANSWER)),
+    ++attempts === 1 ? route.fulfill(BODILESS_FAILURE) : route.fulfill(answerReply(CHAT_ANSWER)),
   );
-  await send(page);
+  await sendQuestion(page);
 
   await expect(failure(page)).toContainText(FALLBACK_ERROR);
   await expect(failure(page)).not.toContainText('500');
@@ -235,24 +210,24 @@ test('a failed answer is reported in Italian and can be asked again', async ({ p
 
 test('the text of a server error never reaches the page', async ({ page }) => {
   const serverText = 'Error generating response';
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   await page.route(CHAT_STREAM, (route) =>
-    route.fulfill(events({ type: 'error', done: true, data: { text: serverText } })),
+    route.fulfill(streamReply({ type: 'error', done: true, data: { text: serverText } })),
   );
 
-  await send(page);
+  await sendQuestion(page);
 
   await expect(failure(page)).toContainText(FALLBACK_ERROR);
   await expect(failure(page)).not.toContainText(serverText);
 });
 
 test('an answer whose stream ends early is finished all the same', async ({ page }) => {
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   await page.route(CHAT_STREAM, (route) =>
-    route.fulfill(events({ type: 'partial', done: false, data: CHAT_ANSWER })),
+    route.fulfill(streamReply({ type: 'partial', done: false, data: CHAT_ANSWER })),
   );
 
-  await send(page);
+  await sendQuestion(page);
 
   await expect(answerSource(page)).toBeVisible();
   await expect(streamingCursor(page)).toHaveCount(0);
@@ -260,10 +235,10 @@ test('an answer whose stream ends early is finished all the same', async ({ page
 });
 
 test('a stream with nothing in it is a failure that can be retried', async ({ page }) => {
-  await openChat(page);
-  await page.route(CHAT_STREAM, (route) => route.fulfill(events()));
+  await openChat(page, DESKTOP_WIDTH);
+  await page.route(CHAT_STREAM, (route) => route.fulfill(streamReply()));
 
-  await send(page);
+  await sendQuestion(page);
 
   await expect(failure(page)).toContainText('Nessuna risposta dal server');
   await expect(retryButton(page)).toBeEnabled();
@@ -272,8 +247,8 @@ test('a stream with nothing in it is a failure that can be retried', async ({ pa
 
 test('what is being typed stays through a suggested question and a retry', async ({ page }) => {
   const draft = 'Una domanda che sto scrivendo';
-  await openChat(page);
-  await page.route(CHAT_STREAM, (route) => route.fulfill({ status: SERVER_ERROR, headers: CORS }));
+  await openChat(page, DESKTOP_WIDTH);
+  await page.route(CHAT_STREAM, (route) => route.fulfill(BODILESS_FAILURE));
   await composer(page).fill(draft);
 
   await suggestedPrompt(page).click();
@@ -288,41 +263,38 @@ test('what is being typed stays through a suggested question and a retry', async
 
 // The bubble keeps white space, so any that the template put around the text would show.
 test('a question is shown as it was written, with no space around it', async ({ page }) => {
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
 
-  await ask(page);
+  await askAQuestion(page);
 
   expect(await userMessage(page, QUESTION).textContent()).toBe(QUESTION);
 });
 
 test('the page has one heading: the region while empty, then the chat', async ({ page }) => {
-  await openChat(page);
-  await expect(title(page)).toHaveText('Scopri Friuli Venezia Giulia');
+  await openChat(page, DESKTOP_WIDTH);
+  await expect(title(page)).toHaveText(`Scopri ${HOME_REGION}`);
 
-  await ask(page);
+  await askAQuestion(page);
 
   await expect(title(page)).toHaveText('Chat');
 });
 
 test('a suggested question is sent at once, in Italian', async ({ page }) => {
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   const sent = page.waitForRequest(chatRequest);
 
   await suggestedPrompt(page).click();
 
   expect((await sent).postDataJSON().user_question).toBe(SUGGESTED_FULL_PROMPT);
-  const declaredLanguage = await userMessage(page, SUGGESTED_FULL_PROMPT).evaluate((element) =>
-    element.closest('[lang]')?.getAttribute('lang'),
-  );
-  expect(declaredLanguage).toBe('it');
+  expect(await declaredLanguage(userMessage(page, SUGGESTED_FULL_PROMPT))).toBe('it');
   await expect(composer(page)).toHaveValue('');
 });
 
 test('only the latest answer offers follow-up questions, which are sent at once', async ({
   page,
 }) => {
-  await openChat(page);
-  await ask(page);
+  await openChat(page, DESKTOP_WIDTH);
+  await askAQuestion(page);
   const suggestion = buttons(followUpQuestions(page)).first();
   const question = (await suggestion.innerText()).trim();
 
@@ -348,10 +320,10 @@ test('suggested questions that fail to load can be asked for again', async ({ pa
 test('waiting for an answer is shown and announced, and no second question fits', async ({
   page,
 }) => {
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   const answers = await holdAnswers(page);
 
-  await send(page);
+  await sendQuestion(page);
 
   await expect(typingDots(page)).toHaveAttribute('aria-hidden', 'true');
   await expect(announcement(page)).toHaveText('Generazione risposta in corso...');
@@ -362,38 +334,38 @@ test('waiting for an answer is shown and announced, and no second question fits'
 });
 
 test('a new chat drops the answer on its way', async ({ page }) => {
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   await holdAnswers(page);
-  await send(page);
+  await sendQuestion(page);
   await expect(typingDots(page)).toBeVisible();
   const aborted = page.waitForEvent('requestfailed', chatRequest);
 
   await newChatButton(page).click();
 
   await aborted;
-  await expect(title(page)).toHaveText('Scopri Friuli Venezia Giulia');
+  await expect(title(page)).toHaveText(`Scopri ${HOME_REGION}`);
   await expect(composer(page)).toBeEnabled();
 });
 
 test('the conversation follows the newest message', async ({ page }) => {
   const belowTheFold = () =>
     log(page).evaluate((list) => list.scrollHeight - list.scrollTop - list.clientHeight);
-  await openChat(page, PHONE);
+  await openChat(page, PHONE_WIDTH);
   // A picture grows the list when it arrives, after the list has already been scrolled.
   await answerWith(page, { ...CHAT_ANSWER, images: [] });
-  await ask(page);
+  await askAQuestion(page);
   await log(page).evaluate((list) => (list.scrollTop = 0));
 
-  await send(page, 'Ancora uno?');
+  await sendQuestion(page, 'Ancora uno?');
 
   await expect(answerSource(page)).toHaveCount(2);
   await expect.poll(belowTheFold).toBeLessThanOrEqual(SCROLL_ROUNDING_PX);
 });
 
 test('pictures, links, places and tables of an answer are shown', async ({ page }) => {
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
 
-  await ask(page);
+  await askAQuestion(page);
 
   await expect(answerPicture(page)).toBeVisible();
   await expect(answerLink(page)).toHaveAttribute('href', LINK.url);
@@ -406,10 +378,10 @@ test('pictures, links, places and tables of an answer are shown', async ({ page 
 test('a picture that cannot be loaded is left out, but not its caption', async ({ page }) => {
   const url = 'https://example.com/missing.webp';
   await page.route(url, (route) => route.fulfill({ status: NOT_FOUND }));
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   await answerWith(page, { ...CHAT_ANSWER, images: [{ url, alt: PICTURE.alt }] });
 
-  await ask(page);
+  await askAQuestion(page);
 
   await expect(answerPicture(page)).toHaveCount(0);
   await expect(linkTo(log(page), url)).toHaveCount(0);
@@ -417,8 +389,8 @@ test('a picture that cannot be loaded is left out, but not its caption', async (
 });
 
 test('a bookmark is saved, said and undone', async ({ page }) => {
-  const { requests } = await openChat(page);
-  await ask(page);
+  const { requests } = await openChat(page, DESKTOP_WIDTH);
+  await askAQuestion(page);
   const posted = page.waitForRequest(
     (request) => request.method() === 'POST' && request.url().endsWith('/saved-items'),
   );
@@ -434,30 +406,28 @@ test('a bookmark is saved, said and undone', async ({ page }) => {
   await expect(noticeMessage(page)).toHaveText('Salvato nei preferiti');
   await undoOrCancelButton(page).click();
   await expect(saveButton(page, PLACE.place_name)).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(() => sentToSaved(requests, 'DELETE')).toHaveLength(1);
+  await expect.poll(() => savedItemRequests(requests, 'DELETE')).toHaveLength(1);
 });
 
 test('"Annulla" still works once the chat has been left', async ({ page }) => {
-  const { requests } = await openChat(page);
-  await ask(page);
+  const { requests } = await openChat(page, DESKTOP_WIDTH);
+  await askAQuestion(page);
   const saved = page.waitForResponse((response) => response.request().method() === 'POST');
   await saveButton(page, PLACE.place_name).click();
   await saved;
   await navigationLink(page, 'Salvati').click();
-  await expect(page).toHaveURL('/saved');
+  await expect(page).toHaveURL(SAVED_PATH);
 
   await undoOrCancelButton(page).click();
 
-  await expect.poll(() => sentToSaved(requests, 'DELETE')).toHaveLength(1);
+  await expect.poll(() => savedItemRequests(requests, 'DELETE')).toHaveLength(1);
 });
 
 test('a bookmark that cannot be saved is said in Italian and left unpressed', async ({ page }) => {
-  await openChat(page);
-  await ask(page);
+  await openChat(page, DESKTOP_WIDTH);
+  await askAQuestion(page);
   await page.route(SAVED_LIST_URL, (route) =>
-    route.request().method() === 'POST'
-      ? route.fulfill({ status: SERVER_ERROR, headers: CORS })
-      : route.fallback(),
+    route.request().method() === 'POST' ? route.fulfill(BODILESS_FAILURE) : route.fallback(),
   );
 
   await saveButton(page, LINK.text).click();
@@ -469,9 +439,9 @@ test('a bookmark that cannot be saved is said in Italian and left unpressed', as
 });
 
 test('links of an answer open in a new tab', async ({ page, context }) => {
-  await context.route(EXTERNAL_SITES, (route) => route.fulfill({ body: 'esterno' }));
-  await openChat(page);
-  await ask(page);
+  await fakeExternalSites(page);
+  await openChat(page, DESKTOP_WIDTH);
+  await askAQuestion(page);
   const opened = context.waitForEvent('page');
 
   await answerLinkNamed(page, SOURCE.title).click();
@@ -480,10 +450,10 @@ test('links of an answer open in a new tab', async ({ page, context }) => {
 });
 
 test('the chips above the composer show from 600px', async ({ page }) => {
-  await openChat(page, PHONE);
+  await openChat(page, PHONE_WIDTH);
   await expect(locationButton(page)).toBeHidden();
 
-  await page.setViewportSize({ width: MEDIUM, height: PHONE_HEIGHT });
+  await page.setViewportSize({ width: MEDIUM_WIDTH, height: VIEWPORT_HEIGHT });
 
   await expect(locationButton(page)).toBeVisible();
 });
@@ -492,14 +462,14 @@ test('a shared position names the comune and goes with the question', async ({ p
   const [{ name, latitude, longitude }] = COMUNI;
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude, longitude });
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
 
   await locationButton(page).click();
 
   await expect(mainContent(page).getByText(name, { exact: true })).toBeVisible();
   await expect(locationButton(page)).toHaveCount(0);
   const sent = page.waitForRequest(chatRequest);
-  await send(page);
+  await sendQuestion(page);
   expect((await sent).postDataJSON()).toMatchObject({
     comune_name: name,
     user_location: { latitude, longitude },
@@ -511,7 +481,7 @@ test('a refused position takes the offer away', async ({ page }) => {
     navigator.geolocation.getCurrentPosition = (_, onError) =>
       onError?.({ code } as GeolocationPositionError);
   }, PERMISSION_DENIED);
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
 
   await locationButton(page).click();
 
@@ -519,7 +489,7 @@ test('a refused position takes the offer away', async ({ page }) => {
 });
 
 test('a region without a knowledge base says so', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('italia-region', 'toscana'));
+  await rememberRegion(page, OTHER_REGION_ID);
   await mockBackend(page);
   await page.goto('/');
 
@@ -538,9 +508,11 @@ const touchTargetHeight = async (control: Locator) => {
 };
 
 test('what can be pressed in the chat is big enough to touch', async ({ page }) => {
-  await openChat(page, PHONE);
-  expect(await touchTargetHeight(suggestedPrompt(page))).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
-  await ask(page);
+  await openChat(page, PHONE_WIDTH);
+  expect(await touchTargetHeight(suggestedPrompt(page))).toBeGreaterThanOrEqual(
+    MIN_TOUCH_TARGET_PX,
+  );
+  await askAQuestion(page);
 
   const controls = [
     saveButton(page, PLACE.place_name),
@@ -552,14 +524,14 @@ test('what can be pressed in the chat is big enough to touch', async ({ page }) 
   ];
 
   for (const control of controls) {
-    expect(await touchTargetHeight(control)).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+    expect(await touchTargetHeight(control)).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
   }
 });
 
 test('all that is in the field is sent, even when Enter beats the next render', async ({
   page,
 }) => {
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
 
   // In one task, so that nothing can be rendered between the typing and the key.
   await composer(page).evaluate((field: HTMLTextAreaElement, question) => {
@@ -573,7 +545,7 @@ test('all that is in the field is sent, even when Enter beats the next render', 
 });
 
 test('the composer stops at the longest question the API takes, and says so', async ({ page }) => {
-  await openChat(page, PHONE);
+  await openChat(page, PHONE_WIDTH);
   const almostFull = 'a'.repeat(QUESTION_LIMIT - 1);
   await composer(page).fill(almostFull);
   // Already there with nothing in it: a live region that arrives with its words may not be read.
@@ -594,14 +566,14 @@ test('the composer stops at the longest question the API takes, and says so', as
 });
 
 test('nothing without a name is offered as a bookmark', async ({ page }) => {
-  await openChat(page);
+  await openChat(page, DESKTOP_WIDTH);
   await answerWith(page, {
     text: 'Ecco',
     links: [{ text: '', url: LINK.url }],
     map_links: [{ place_name: '', address: PLACE.address, maps_url: PLACE.maps_url }],
   });
 
-  await send(page);
+  await sendQuestion(page);
 
   await expect(answerLinkNamed(page, PLACE.address)).toBeVisible();
   await expect(linkTo(log(page), LINK.url)).toBeVisible();
@@ -610,7 +582,7 @@ test('nothing without a name is offered as a bookmark', async ({ page }) => {
 
 test('long names and wide tables never widen a small phone', async ({ page }) => {
   const long = 'Azienda Agricola San Giovanni al Natisone e Manzano di Sopra';
-  await openChat(page, SMALL_PHONE);
+  await openChat(page, SMALL_PHONE_WIDTH);
   await answerWith(page, {
     ...CHAT_ANSWER,
     text: `${long} https://example.com/${'a'.repeat(80)}`,
@@ -620,10 +592,8 @@ test('long names and wide tables never widen a small phone', async ({ page }) =>
     tables: [{ title: long, headers: [long, long], rows: [[long, long]] }],
     sources: [{ title: long, url: SOURCE.url }],
   });
-  await send(page);
+  await sendQuestion(page);
   await expect(removeButton(page, long).or(saveButton(page, long)).first()).toBeVisible();
 
-  const overflow = await log(page).evaluate((element) => element.scrollWidth - element.clientWidth);
-
-  expect(overflow).toBeLessThanOrEqual(0);
+  expect(await sidewaysOverflow(log(page))).toBeLessThanOrEqual(0);
 });

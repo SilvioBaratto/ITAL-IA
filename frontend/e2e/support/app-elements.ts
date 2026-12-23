@@ -1,34 +1,65 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import type { RichChatResponse } from '../../src/app/models/chat.model';
+import type { StreamChunk } from '../../src/app/models/chat.model';
 import { environment } from '../../src/environments/environment';
-import { CHAT_ANSWER, FAKE_USER, SAVED_ITEMS } from './mock-data';
+import { CHAT_ANSWER, FAKE_USER, POIS, SAVED_ITEMS } from './mock-data';
 
 // What several specs or support modules share: the app's elements, and the values, requests and
 // replies that go with them. `mock-backend.ts` imports from here, never the other way round.
 
 export const HOME_REGION = 'Friuli Venezia Giulia';
 export const OTHER_REGION = 'Toscana';
-export const REGION_PATH = '/italiapedia/friuli-venezia-giulia';
+export const OTHER_REGION_ID = 'toscana';
+/** The localStorage key under which the app keeps the chosen region. */
+export const REGION_STORAGE_KEY = 'italia-region';
+export const LANDING_PATH = '/italiapedia';
+export const REGION_PATH = `${LANDING_PATH}/friuli-venezia-giulia`;
+/** The page of the first faked place. */
+export const PLACE_PATH = `${REGION_PATH}/${POIS[0].id}`;
+export const SAVED_PATH = '/saved';
+export const PROFILE_PATH = '/profile';
+export const UPDATE_PASSWORD_PATH = '/auth/update-password';
+/** An address the app has no page for. */
+export const UNKNOWN_PATH = '/pagina-inesistente';
 export const QUESTION = 'Quali vini bianchi mi consigli?';
 export const SUGGESTED_PROMPT = 'Top cose da vedere a Trieste';
+/** What `SUGGESTED_PROMPT` asks in full. */
+export const SUGGESTED_FULL_PROMPT = 'Quali sono le migliori attrazioni da visitare a Trieste?';
+/** How a link that opens a new window keeps that window away from the app. */
+export const SAFE_LINK_REL = 'noopener noreferrer';
+/** The element of an open bottom sheet, for code that runs inside the page. */
+export const BOTTOM_SHEET_SELECTOR = 'mat-bottom-sheet-container';
 export const DARK_CLASS = /\bdark\b/;
+/** The class the `html` element carries while an overlay keeps the page from scrolling. */
+export const SCROLL_BLOCKED_CLASS = /cdk-global-scrollblock/;
+/** The ways of closing an overlay that every one of them has. */
+export const OVERLAY_DISMISSALS = [
+  { gesture: 'Escape', dismiss: (page: Page) => page.keyboard.press('Escape') },
+  // The top corner is backdrop at every width.
+  { gesture: 'a click outside', dismiss: (page: Page) => page.mouse.click(1, 1) },
+];
+/** Long enough for anything that would run or be sent to have done so. */
+export const SETTLE_MS = 500;
 export const NEW_PASSWORD = 'Password123!';
 export const OTHER_PASSWORD = 'DifferentPassword!';
 export const LOGIN_PATH = '/login';
+/** Matches the login page whatever query it was reached with. */
+export const LOGIN_URL = /\/login/;
+/** What the button that asks for the reset link is called while it is sending. */
+export const SENDING_LINK_LABEL = 'Invio in corso…';
 export const FORGOT_PASSWORD_PATH = '/auth/forgot-password';
 export const GUEST_PAGES = [LOGIN_PATH, FORGOT_PASSWORD_PATH];
 /** The name of a button that saves a place; its group is the place. */
 export const SAVE_LABEL = /^Salva (.+) nei preferiti$/;
-export const PHONE_HEIGHT = 844;
-export const SMALL_PHONE = 360;
-/** The smallest size the design sets text in. */
-const SMALLEST_TEXT_PX = 11;
 
+export const OK = 200;
 export const NO_CONTENT = 204;
 export const NOT_FOUND = 404;
+export const SERVER_ERROR = 500;
 export const UNAUTHORIZED_REPLY = { status: 401, json: { message: 'Unauthorized' } };
 export const INVALID_GRANT_REPLY = { status: 400, json: { error: 'invalid_grant' } };
 
+export const DELETE_ACCOUNT_REQUEST = /\/api\/v1\/auth\/account$/;
+export const SIGN_OUT_REQUEST = /\/auth\/v1\/logout/;
 export const RECOVER_REQUEST = /\/auth\/v1\/recover/;
 export const REFRESH_REQUEST = /\/auth\/v1\/token\?grant_type=refresh_token/;
 export const SAVED_REQUEST = /\/api\/v1\/saved-items/;
@@ -68,15 +99,24 @@ export const corsHeaders = (baseURL: string) => ({
 });
 
 /**
+ * Builds the reply of the chat stream.
+ *
+ * @param chunks - what the stream delivers, in order; none leaves it empty
+ * @returns the content type and body to fulfil the request with
+ */
+export const eventStream = (...chunks: StreamChunk[]) => ({
+  contentType: 'text/event-stream',
+  body: chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join(''),
+});
+
+/**
  * Builds the reply of the chat stream that delivers a whole answer at once.
  *
  * @param answer - what the model is to have answered
  * @returns the content type and body to fulfil the request with
  */
-export const answerStream = (answer: RichChatResponse) => ({
-  contentType: 'text/event-stream',
-  body: `data: ${JSON.stringify({ type: 'complete', done: true, data: answer })}\n\n`,
-});
+export const answerStream = (answer: StreamChunk['data']) =>
+  eventStream({ type: 'complete', done: true, data: answer });
 
 /** Where a locator looks: the whole page, or a part of it. */
 type Scope = Page | Locator;
@@ -122,6 +162,8 @@ export const namedRegion = (scope: Scope, name: string) =>
 export const statuses = (scope: Scope) => scope.getByRole('status');
 /** An error message, anywhere in `scope`. */
 export const errorAlert = (scope: Scope) => scope.getByRole('alert');
+/** The error that the page in the shell reports about itself. */
+export const pageError = (page: Page) => errorAlert(mainContent(page));
 /** The blocks in `scope` that stand for what is still on its way. */
 export const skeletons = (scope: Scope) => scope.locator('app-skeleton');
 /** The button of `scope` that asks again for what failed to load. */
@@ -209,6 +251,17 @@ export const saveButton = (page: Page, place?: string) =>
 export const newChatButton = (scope: Scope) => scope.getByRole('button', { name: 'Nuova chat' });
 
 /**
+ * Sends a question from the composer of the open chat, with the Enter key.
+ *
+ * @param page - a page that shows the composer
+ * @param question - what to ask
+ */
+export async function sendQuestion(page: Page, question = QUESTION): Promise<void> {
+  await composer(page).fill(question);
+  await composer(page).press('Enter');
+}
+
+/**
  * Asks `QUESTION` in the open chat and waits for the faked answer.
  *
  * @param page - a page that shows the chat
@@ -251,8 +304,10 @@ export const categoriesCount = (scope: Scope, count: number) =>
   scope.getByText(`${count} categorie`);
 /** Any number of places or categories that `scope` states. */
 export const anyCount = (scope: Scope) => scope.getByText(/\d+ (luoghi|categorie)/);
-/** The name of a region, as `scope` writes it. */
-export const regionName = (scope: Scope, name: string) => scope.getByText(name);
+/** The name of the home region, as `scope` writes it. */
+export const homeRegionName = (scope: Scope) => scope.getByText(HOME_REGION);
+/** The name of the other region, as `scope` writes it. */
+export const otherRegionName = (scope: Scope) => scope.getByText(OTHER_REGION);
 /** The label of `scope` that names a place a restaurant, in those words only when `exact`. */
 export const restaurantLabel = (scope: Scope, exact?: boolean) =>
   scope.getByText('Ristorante', { exact });
@@ -266,97 +321,6 @@ export const addressText = (scope: Scope, place: { address?: string | null }) =>
 export const askInChatButton = (scope: Scope) =>
   scope.getByRole('button', { name: 'Apri in chat' });
 
-/**
- * Measures how far the words of an element stand out from what is painted behind them: the
- * backgrounds of the element and of those around it, laid over one another.
- *
- * @param words - an element with a plain colour behind it, not a picture or a gradient
- * @returns the WCAG contrast ratio, from 1 to 21
- */
-export const contrastOf = (words: Locator) =>
-  words.evaluate((element) => {
-    // WCAG's formulas for relative luminance and contrast ratio, on 8-bit sRGB channels.
-    const CHANNEL_MAX = 255;
-    const LINEAR_UP_TO = 0.04045;
-    const LINEAR_DIVISOR = 12.92;
-    const GAMMA_OFFSET = 0.055;
-    const GAMMA = 2.4;
-    const [RED_WEIGHT, GREEN_WEIGHT, BLUE_WEIGHT] = [0.2126, 0.7152, 0.0722];
-    const FLARE = 0.05;
-    // One pixel is enough for the browser to lay one colour over another.
-    const PIXEL = 1;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = PIXEL;
-    const context = canvas.getContext('2d', { willReadFrequently: true })!;
-    const paint = (colour: string) => {
-      context.fillStyle = colour;
-      context.fillRect(0, 0, PIXEL, PIXEL);
-    };
-    const luminance = () => {
-      const channels = context.getImageData(0, 0, PIXEL, PIXEL).data;
-      const [red, green, blue] = Array.from(channels, (value) => {
-        const share = value / CHANNEL_MAX;
-        return share <= LINEAR_UP_TO
-          ? share / LINEAR_DIVISOR
-          : ((share + GAMMA_OFFSET) / (1 + GAMMA_OFFSET)) ** GAMMA;
-      });
-      return RED_WEIGHT * red + GREEN_WEIGHT * green + BLUE_WEIGHT * blue;
-    };
-    const paintBehind = (node: Element) => {
-      if (node.parentElement) paintBehind(node.parentElement);
-      paint(getComputedStyle(node).backgroundColor);
-    };
-    paintBehind(element);
-    const behind = luminance();
-    paint(getComputedStyle(element).color);
-    const [lighter, darker] = [luminance(), behind].sort((one, other) => other - one);
-    return (lighter + FLARE) / (darker + FLARE);
-  });
-
-const drawnText = (page: Page) =>
-  page.evaluate(() =>
-    Array.from(document.querySelectorAll('body *'))
-      .filter(
-        (element) =>
-          element.checkVisibility() &&
-          Array.from(element.childNodes).some(
-            (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-          ),
-      )
-      .map((element) => {
-        const style = getComputedStyle(element);
-        return {
-          words: element.textContent?.trim(),
-          size: parseFloat(style.fontSize),
-          spacing: style.letterSpacing,
-          isCapitals: style.textTransform === 'uppercase',
-        };
-      }),
-  );
-
-/**
- * Finds the text that is letter-spaced although it is not set in capitals, which the design never
- * does: any entry is spacing that a component brought with it.
- *
- * @param page - a page that has finished drawing
- * @returns each such run of words with its spacing
- */
-export const spacedText = async (page: Page) =>
-  (await drawnText(page))
-    .filter((run) => !run.isCapitals && parseFloat(run.spacing) > 0)
-    .map((run) => `${run.words}: ${run.spacing}`);
-
-/**
- * Finds the text set below the smallest size of the design.
- *
- * @param page - a page that has finished drawing
- * @returns each such run of words with its size
- */
-export const smallText = async (page: Page) =>
-  (await drawnText(page))
-    .filter((run) => run.size < SMALLEST_TEXT_PX)
-    .map((run) => `${run.words}: ${run.size}px`);
-
 /** The control that names the region and opens the picker. */
 export const regionButton = (scope: Scope) =>
   scope.getByRole('button', { name: /cambia regione/i });
@@ -365,7 +329,7 @@ export const picker = (page: Page) => page.getByRole('dialog', { name: 'Scegli l
 /** Whatever dialog or sheet is open. */
 export const openDialog = (page: Page) => page.getByRole('dialog');
 /** The container of an open bottom sheet. */
-export const bottomSheet = (page: Page) => page.locator('mat-bottom-sheet-container');
+export const bottomSheet = (page: Page) => page.locator(BOTTOM_SHEET_SELECTOR);
 /** The container of an open dialog. */
 export const dialogContainer = (page: Page) => page.locator('mat-dialog-container');
 /** The picker's search field. */
@@ -422,11 +386,21 @@ export const confirmation = (page: Page) => page.getByRole('alertdialog');
 export const confirmDeletionButton = (page: Page) =>
   confirmation(page).getByRole('button', { name: 'Elimina account' });
 
+/**
+ * Starts deleting the account and waits to be asked whether that is meant.
+ *
+ * @param page - a page that shows the profile
+ */
+export async function askToDeleteAccount(page: Page): Promise<void> {
+  await deleteAccountButton(page).click();
+  await expect(confirmation(page)).toBeVisible();
+}
+
 /** The email field of the form that asks for a reset link. */
 export const emailField = (page: Page) => page.getByLabel('Email');
 /** The button that asks for the reset link, also while it is sending and named after that. */
 export const sendLinkButton = (page: Page) =>
-  page.getByRole('button', { name: /^(Invia il link|Invio in corso…)$/ });
+  page.getByRole('button', { name: new RegExp(`^(Invia il link|${SENDING_LINK_LABEL})$`) });
 /** The title of the page that sets a new password. */
 export const newPasswordHeading = (page: Page) => pageHeading(page, 'Nuova password');
 /** The field for the new password. */

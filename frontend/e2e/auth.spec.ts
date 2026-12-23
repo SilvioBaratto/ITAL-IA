@@ -11,6 +11,7 @@ import {
   GUEST_PAGES,
   INVALID_GRANT_REPLY,
   LOGIN_PATH,
+  LOGIN_URL,
   mainLandmark,
   menuItem,
   mismatchError,
@@ -21,20 +22,25 @@ import {
   OTHER_PASSWORD,
   pageHeading,
   passwordUpdatedNotice,
+  PROFILE_PATH,
   RECOVER_REQUEST,
   REFRESH_REQUEST,
   RENEWED_TOKEN,
   renewedSession,
+  SAVED_PATH,
   SAVED_REQUEST,
+  SENDING_LINK_LABEL,
   sendLinkButton,
   SESSION_SECONDS,
   signOutButton,
   storedSession,
   UNAUTHORIZED_REPLY,
+  UPDATE_PASSWORD_PATH,
   updatePasswordButton,
 } from './support/app-elements';
-import { CORS, mockBackend } from './support/mock-backend';
+import { mockBackend } from './support/mock-backend';
 import { FAKE_USER } from './support/mock-data';
+import { CORS, heldAnswer } from './support/spec-replies';
 
 const REFUSED = { ...UNAUTHORIZED_REPLY, headers: CORS };
 const TOO_MANY_REQUESTS = 429;
@@ -44,8 +50,8 @@ const EMAIL_ADDRESS = 'test@example.com';
 // What Google's sign-in puts in the address when it sends the browser back to the app.
 const RETURNED_SESSION = `#access_token=e2e&refresh_token=e2e&expires_in=${SESSION_SECONDS}&token_type=bearer`;
 const PROTECTED_PAGES = [
-  { path: '/saved', heading: 'Salvati' },
-  { path: '/profile', heading: 'Profilo' },
+  { path: SAVED_PATH, heading: 'Salvati' },
+  { path: PROFILE_PATH, heading: 'Profilo' },
 ];
 
 /** Stands in for Google, which sends the browser back to the app already signed in. */
@@ -93,10 +99,9 @@ test.describe('Forgot password flow', () => {
   test('renders form, submits email, and shows confirmation message', async ({ page }) => {
     await mockBackend(page, { signedIn: false });
     // Held back so that the busy button can be inspected before the answer arrives.
-    let releaseAnswer!: () => void;
-    const answerReleased = new Promise<void>((resolve) => (releaseAnswer = resolve));
+    const answer = heldAnswer();
     await page.route(RECOVER_REQUEST, async (route) => {
-      await answerReleased;
+      await answer.released;
       await route.fallback();
     });
     await page.goto(FORGOT_PASSWORD_PATH);
@@ -107,9 +112,9 @@ test.describe('Forgot password flow', () => {
     await expect(page.getByText('Indirizzo email non valido')).toBeVisible();
     await emailField(page).fill(EMAIL_ADDRESS);
     await sendLinkButton(page).click();
-    await expect(sendLinkButton(page)).toHaveAccessibleName('Invio in corso…');
+    await expect(sendLinkButton(page)).toHaveAccessibleName(SENDING_LINK_LABEL);
     await expect(sendLinkButton(page)).toBeDisabled();
-    releaseAnswer();
+    answer.release();
 
     await expect(
       mainLandmark(page).getByText(
@@ -137,7 +142,7 @@ test.describe('Forgot password flow', () => {
 test.describe('Update password flow', () => {
   test('shows form when user is authenticated', async ({ page }) => {
     await mockBackend(page);
-    await page.goto('/auth/update-password');
+    await page.goto(UPDATE_PASSWORD_PATH);
 
     await expect(newPasswordHeading(page)).toBeVisible();
     await expect(newPasswordField(page)).toBeVisible();
@@ -147,7 +152,7 @@ test.describe('Update password flow', () => {
 
   test('mismatched passwords say so in Italian', async ({ page }) => {
     await mockBackend(page);
-    await page.goto('/auth/update-password');
+    await page.goto(UPDATE_PASSWORD_PATH);
 
     await newPasswordField(page).fill(NEW_PASSWORD);
     await confirmPasswordField(page).fill(OTHER_PASSWORD);
@@ -163,7 +168,7 @@ test.describe('Update password flow', () => {
 
   test('shows success message and redirects to home after update', async ({ page }) => {
     await mockBackend(page);
-    await page.goto('/auth/update-password');
+    await page.goto(UPDATE_PASSWORD_PATH);
 
     await newPasswordField(page).fill(NEW_PASSWORD);
     await confirmPasswordField(page).fill(NEW_PASSWORD);
@@ -175,7 +180,7 @@ test.describe('Update password flow', () => {
 
   test('says there is no recovery session when visited signed out', async ({ page }) => {
     await mockBackend(page, { signedIn: false });
-    await page.goto('/auth/update-password');
+    await page.goto(UPDATE_PASSWORD_PATH);
 
     await expect(page.getByText('Nessuna sessione di recupero trovata')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Reimposta la password' })).toBeVisible();
@@ -241,7 +246,7 @@ test.describe('Session', () => {
         : route.fulfill(REFUSED),
     );
 
-    await page.goto('/saved');
+    await page.goto(SAVED_PATH);
 
     await expect(firstSavedPlace(page)).toBeVisible();
   });
@@ -253,9 +258,9 @@ test.describe('Session', () => {
     );
     await page.route(ANY_API_REQUEST, (route) => route.fulfill(REFUSED));
 
-    await page.goto('/saved');
+    await page.goto(SAVED_PATH);
 
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(LOGIN_URL);
     await expect(googleButton(page)).toBeVisible();
   });
 });

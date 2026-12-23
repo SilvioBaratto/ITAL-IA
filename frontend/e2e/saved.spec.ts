@@ -2,15 +2,16 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import type { SavedItem } from '../src/app/models/saved-item.model';
 import {
   addressText,
+  BOTTOM_SHEET_SELECTOR,
   bottomSheet,
   categoryFilters,
   descriptionText,
   detailsButton,
   dialogContainer,
   documentRoot,
-  errorAlert,
   headingNamed,
   HOME_REGION,
+  homeRegionName,
   inertContent,
   linkNamed,
   listItems,
@@ -22,40 +23,51 @@ import {
   openDialog,
   optionNamed,
   OTHER_REGION,
+  OTHER_REGION_ID,
+  otherRegionName,
+  OVERLAY_DISMISSALS,
+  pageError,
   pageHeading,
-  PHONE_HEIGHT,
-  regionName,
   removeSavedButton,
   restaurantLabel,
+  SAFE_LINK_REL,
+  SAVED_PATH,
   savedHeading,
+  SCROLL_BLOCKED_CLASS,
   sectionHeading,
   skeletons,
   statuses,
   tryAgainButton,
   undoOrCancelButton,
 } from './support/app-elements';
-import { mockBackend, type RecordedRequest } from './support/mock-backend';
+import { declaredLanguage } from './support/measures';
+import { savedItemRequests } from './support/mock-backend';
 import { SAVED_ITEMS } from './support/mock-data';
+import { openShell, redraw, type Visit } from './support/open-app';
+import {
+  fakeExternalSites,
+  heldAnswer,
+  SAVED_ITEM_URL,
+  SAVED_LIST_URL,
+  savedListReply,
+  serverRefusal,
+} from './support/spec-replies';
+import {
+  DESKTOP_WIDTH,
+  EXPANDED_WIDTH,
+  NAVIGATION_WIDTHS,
+  PHONE_WIDTH,
+  VIEWPORT_HEIGHT,
+  WIDTHS_ARE_SET_HERE,
+} from './support/viewports';
 
-const PHONE = 390;
-const MEDIUM = 700;
-const EXPANDED = 1024;
-const DESKTOP = 1440;
-const HEADING_WIDTHS = [PHONE, MEDIUM, DESKTOP];
 const OUTLASTS_A_TIMED_NOTICE_MS = 6000;
 const PAST_THE_SWIPE_THRESHOLD_PX = 120;
 const SWIPE_X_PX = 100;
-const OK = 200;
-const SERVER_ERROR = 500;
-const PAGE_SIZE = 20;
-const EXTERNAL_SITES = /^https:\/\/(maps\.)?example\.com\//;
 const CROSSINGS = [
-  { change: 'widens', from: PHONE, to: EXPANDED },
-  { change: 'narrows', from: EXPANDED, to: PHONE },
+  { change: 'widens', from: PHONE_WIDTH, to: EXPANDED_WIDTH },
+  { change: 'narrows', from: EXPANDED_WIDTH, to: PHONE_WIDTH },
 ];
-const SAVED_LIST_URL = /\/api\/v1\/saved-items(\?.*)?$/;
-const SAVED_ITEM_URL = /\/api\/v1\/saved-items\/[^/?]+$/;
-const CORS = { 'access-control-allow-origin': '*' };
 
 const [OSTERIA, MUSEUM] = SAVED_ITEMS;
 const TUSCAN_PLACE: SavedItem = {
@@ -63,11 +75,11 @@ const TUSCAN_PLACE: SavedItem = {
   id: 'saved-3',
   name: 'Piazza del Campo',
   category: 'PLACE',
-  region: 'toscana',
+  region: OTHER_REGION_ID,
   address: 'Il Campo, Siena',
 };
 
-test.skip(({ isMobile }) => isMobile, 'Widths are set here: one project is enough');
+test.skip(({ isMobile }) => isMobile, WIDTHS_ARE_SET_HERE);
 
 const savedList = (page: Page) => mainContent(page).getByRole('list', { name: 'Elementi salvati' });
 const card = (page: Page, { name }: SavedItem) =>
@@ -85,36 +97,11 @@ const announcement = (page: Page) => statuses(mainContent(page)).first();
 async function expectNotice(page: Page, message: string): Promise<void> {
   await expect(noticeMessage(page)).toHaveText([message]);
 }
-const loadError = (page: Page) => errorAlert(mainContent(page));
 const retryButton = (page: Page) => tryAgainButton(mainContent(page));
 const loadMoreButton = (page: Page) =>
   mainContent(page).getByRole('button', { name: 'Carica altri elementi salvati' });
 const nothingMatches = (page: Page) =>
   mainContent(page).getByText('Nessun elemento con questi filtri');
-
-const sent = (requests: RecordedRequest[], method: string) =>
-  requests.filter((request) => request.method === method && request.path.startsWith('saved-items'));
-
-const listReply = (data: SavedItem[], total = data.length) => ({
-  status: OK,
-  contentType: 'application/json',
-  headers: CORS,
-  body: JSON.stringify({ data, total, limit: PAGE_SIZE, offset: 0 }),
-});
-
-const refusal = {
-  status: SERVER_ERROR,
-  contentType: 'application/json',
-  headers: CORS,
-  body: JSON.stringify({ message: 'Server error' }),
-};
-
-/** A server answer that is held back until the test has seen the state before it. */
-function heldAnswer() {
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => (release = resolve));
-  return { release, released };
-}
 
 async function onListRequest(
   page: Page,
@@ -127,21 +114,10 @@ async function onListRequest(
   });
 }
 
-interface SavedPageSetup {
-  width?: number;
-  /** Routes registered here take precedence over the fake backend's. */
-  intercept?: () => Promise<void>;
-}
-
-async function openSaved(page: Page, { width = DESKTOP, intercept }: SavedPageSetup = {}) {
-  const backend = await mockBackend(page);
-  await intercept?.();
-  await page.setViewportSize({ width, height: PHONE_HEIGHT });
-  await page.goto('/saved');
-  // The shell moves focus to the page shortly after it loads, which would pull it out of a dialog.
-  await expect(mainContent(page)).toBeFocused();
-  return backend;
-}
+const openSaved = (
+  page: Page,
+  { width = DESKTOP_WIDTH, intercept }: Pick<Visit, 'width' | 'intercept'> = {},
+) => openShell(page, { path: SAVED_PATH, width, intercept });
 
 async function openDetail(page: Page, item: SavedItem): Promise<void> {
   await detailsButton(page, item.name).click();
@@ -149,18 +125,11 @@ async function openDetail(page: Page, item: SavedItem): Promise<void> {
   await expect(detailHeading(page, item)).toBeFocused();
 }
 
-// An assertion that something stayed the same passes at once if it runs before the app has redrawn.
-async function redraw(page: Page): Promise<void> {
-  await page.evaluate(
-    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-  );
-}
-
 /** Returns how far down the sheet's surface still is at the moment the finger has lifted. */
 async function swipeDown(target: Locator): Promise<string> {
   return target.evaluate(
-    (element, { x, distance }) => {
-      const surface = element.closest<HTMLElement>('mat-bottom-sheet-container')!;
+    (element, { sheet, x, distance }) => {
+      const surface = element.closest<HTMLElement>(sheet)!;
       const touchAt = (clientY: number) =>
         new Touch({ identifier: 0, target: element, clientX: x, clientY });
       const fire = (type: string, touches: Touch[]) =>
@@ -171,13 +140,8 @@ async function swipeDown(target: Locator): Promise<string> {
       fire('touchend', []);
       return surface.style.translate;
     },
-    { x: SWIPE_X_PX, distance: PAST_THE_SWIPE_THRESHOLD_PX },
+    { sheet: BOTTOM_SHEET_SELECTOR, x: SWIPE_X_PX, distance: PAST_THE_SWIPE_THRESHOLD_PX },
   );
-}
-
-/** Keeps the sites that places link to off the network. */
-async function fakeExternalSites(page: Page): Promise<void> {
-  await page.context().route(EXTERNAL_SITES, (route) => route.fulfill({ body: 'external' }));
 }
 
 async function followInNewTab(page: Page, link: Locator): Promise<string> {
@@ -191,7 +155,7 @@ async function followInNewTab(page: Page, link: Locator): Promise<string> {
 }
 
 test.describe('Saved places', () => {
-  for (const width of HEADING_WIDTHS) {
+  for (const width of NAVIGATION_WIDTHS) {
     test(`one heading names the page at ${width}px`, async ({ page }) => {
       await openSaved(page, { width });
 
@@ -206,12 +170,12 @@ test.describe('Saved places', () => {
     const osteria = card(page, OSTERIA);
 
     await expect(restaurantLabel(osteria)).toBeVisible();
-    await expect(regionName(osteria, HOME_REGION)).toBeVisible();
+    await expect(homeRegionName(osteria)).toBeVisible();
     await expect(descriptionText(osteria, OSTERIA)).toBeVisible();
     await expect(addressText(osteria, OSTERIA)).toBeVisible();
     await expect(mapLink(osteria, OSTERIA.name)).toHaveAttribute('href', OSTERIA.mapsUrl!);
     await expect(mapLink(osteria, OSTERIA.name)).toHaveAttribute('target', '_blank');
-    await expect(mapLink(osteria, OSTERIA.name)).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(mapLink(osteria, OSTERIA.name)).toHaveAttribute('rel', SAFE_LINK_REL);
     await expect(mapLink(osteria, OSTERIA.name)).toHaveText('Maps');
   });
 
@@ -248,38 +212,31 @@ test.describe('Saved places', () => {
     await page.keyboard.press('Escape');
     await expect(dialogContainer(page)).toHaveCount(0);
 
-    await page.setViewportSize({ width: PHONE, height: PHONE_HEIGHT });
+    await page.setViewportSize({ width: PHONE_WIDTH, height: VIEWPORT_HEIGHT });
     await openDetail(page, OSTERIA);
     await expect(bottomSheet(page)).toBeVisible();
     await expect(dialogContainer(page)).toHaveCount(0);
   });
 
-  for (const width of [PHONE, DESKTOP]) {
+  for (const width of [PHONE_WIDTH, DESKTOP_WIDTH]) {
     test(`the detail shows everything about the place at ${width}px`, async ({ page }) => {
       await openSaved(page, { width });
+      const detail = openDialog(page);
 
       await openDetail(page, OSTERIA);
 
-      await expect(openDialog(page)).toHaveAccessibleName(OSTERIA.name);
-      await expect(restaurantLabel(openDialog(page))).toBeVisible();
-      await expect(regionName(openDialog(page), HOME_REGION)).toBeVisible();
-      await expect(descriptionText(openDialog(page), OSTERIA)).toBeVisible();
-      await expect(addressText(openDialog(page), OSTERIA)).toBeVisible();
-      await expect(openDialog(page).getByRole('img', { name: OSTERIA.name })).toHaveAttribute(
-        'src',
-        OSTERIA.imageUrl!,
-      );
-      await expect(mapLink(openDialog(page), OSTERIA.name)).toHaveAttribute(
-        'href',
-        OSTERIA.mapsUrl!,
-      );
-      await expect(mapLink(openDialog(page), OSTERIA.name)).toHaveText('Maps');
+      await expect(detail).toHaveAccessibleName(OSTERIA.name);
+      await expect(restaurantLabel(detail)).toBeVisible();
+      await expect(homeRegionName(detail)).toBeVisible();
+      await expect(descriptionText(detail, OSTERIA)).toBeVisible();
+      await expect(addressText(detail, OSTERIA)).toBeVisible();
+      const photo = detail.getByRole('img', { name: OSTERIA.name });
+      await expect(photo).toHaveAttribute('src', OSTERIA.imageUrl!);
+      await expect(mapLink(detail, OSTERIA.name)).toHaveAttribute('href', OSTERIA.mapsUrl!);
+      await expect(mapLink(detail, OSTERIA.name)).toHaveText('Maps');
       await expect(websiteLink(page, OSTERIA)).toHaveAttribute('href', OSTERIA.website!);
       await expect(websiteLink(page, OSTERIA)).toHaveAttribute('target', '_blank');
-      const declaredLanguage = await descriptionText(openDialog(page), OSTERIA).evaluate(
-        (element) => element.closest('[lang]')?.getAttribute('lang'),
-      );
-      expect(declaredLanguage).toBe('it');
+      expect(await declaredLanguage(descriptionText(detail, OSTERIA))).toBe('it');
     });
   }
 
@@ -294,13 +251,11 @@ test.describe('Saved places', () => {
   });
 
   const dismissals = [
-    { gesture: 'Escape', dismiss: (page: Page) => page.keyboard.press('Escape') },
+    ...OVERLAY_DISMISSALS,
     { gesture: 'the close button', dismiss: (page: Page) => closeButton(page).click() },
-    // The top corner is backdrop at every width.
-    { gesture: 'a click outside', dismiss: (page: Page) => page.mouse.click(1, 1) },
   ];
 
-  for (const width of [PHONE, DESKTOP]) {
+  for (const width of [PHONE_WIDTH, DESKTOP_WIDTH]) {
     for (const { gesture, dismiss } of dismissals) {
       test(`${gesture} closes the detail at ${width}px and keeps the place`, async ({ page }) => {
         const { requests } = await openSaved(page, { width });
@@ -310,7 +265,7 @@ test.describe('Saved places', () => {
 
         await expect(openDialog(page)).toHaveCount(0);
         await expect(detailsButton(page, OSTERIA.name)).toBeFocused();
-        expect(sent(requests, 'DELETE')).toHaveLength(0);
+        expect(savedItemRequests(requests, 'DELETE')).toHaveLength(0);
       });
     }
   }
@@ -343,12 +298,12 @@ test.describe('Saved places', () => {
       await openSaved(page, { width: from });
       await openDetail(page, OSTERIA);
 
-      await page.setViewportSize({ width: to, height: PHONE_HEIGHT });
+      await page.setViewportSize({ width: to, height: VIEWPORT_HEIGHT });
       await page.keyboard.press('Escape');
 
       await expect(openDialog(page)).toHaveCount(0);
       await expect(inertContent(page)).toHaveCount(0);
-      await expect(documentRoot(page)).not.toHaveClass(/cdk-global-scrollblock/);
+      await expect(documentRoot(page)).not.toHaveClass(SCROLL_BLOCKED_CLASS);
       await categoryFilter(page, 'Museo').click();
       await expect(card(page, MUSEUM)).toBeVisible();
       await expect(card(page, OSTERIA)).toHaveCount(0);
@@ -363,10 +318,12 @@ test.describe('Saved places', () => {
     await expect(notice(page)).toContainText(`"${OSTERIA.name}" rimosso dai salvati`);
     await expect(card(page, OSTERIA)).toHaveCount(0);
     await expect(openDialog(page)).toHaveCount(0);
-    expect(sent(requests, 'DELETE').map(({ path }) => path)).toEqual([`saved-items/${OSTERIA.id}`]);
+    expect(savedItemRequests(requests, 'DELETE').map(({ path }) => path)).toEqual([
+      `saved-items/${OSTERIA.id}`,
+    ]);
   });
 
-  for (const width of [PHONE, DESKTOP]) {
+  for (const width of [PHONE_WIDTH, DESKTOP_WIDTH]) {
     test(`Rimuovi in the detail closes it and removes the place at ${width}px`, async ({
       page,
     }) => {
@@ -378,7 +335,7 @@ test.describe('Saved places', () => {
       await expect(openDialog(page)).toHaveCount(0);
       await expect(card(page, OSTERIA)).toHaveCount(0);
       await expect(notice(page)).toContainText(`"${OSTERIA.name}" rimosso dai salvati`);
-      expect(sent(requests, 'DELETE').map(({ path }) => path)).toEqual([
+      expect(savedItemRequests(requests, 'DELETE').map(({ path }) => path)).toEqual([
         `saved-items/${OSTERIA.id}`,
       ]);
     });
@@ -395,7 +352,7 @@ test.describe('Saved places', () => {
 
     await expect(card(page, OSTERIA)).toBeVisible();
     await expect(notice(page)).toHaveCount(0);
-    expect(sent(requests, 'POST')).toHaveLength(1);
+    expect(savedItemRequests(requests, 'POST')).toHaveLength(1);
   });
 
   test('closing the removal notice keeps the place removed', async ({ page }) => {
@@ -406,7 +363,7 @@ test.describe('Saved places', () => {
 
     await expect(notice(page)).toHaveCount(0);
     await expect(card(page, OSTERIA)).toHaveCount(0);
-    expect(sent(requests, 'POST')).toHaveLength(0);
+    expect(savedItemRequests(requests, 'POST')).toHaveLength(0);
   });
 
   test('a removal the server refuses brings the place back', async ({ page }) => {
@@ -415,7 +372,7 @@ test.describe('Saved places', () => {
       intercept: () =>
         page.route(SAVED_ITEM_URL, async (route) => {
           await answer.released;
-          await route.fulfill(refusal);
+          await route.fulfill(serverRefusal());
         }),
     });
 
@@ -435,7 +392,7 @@ test.describe('Saved places', () => {
         page.route(SAVED_ITEM_URL, async (route) => {
           if (!route.request().url().endsWith(OSTERIA.id)) return route.fallback();
           await answer.released;
-          await route.fulfill(refusal);
+          await route.fulfill(serverRefusal());
         }),
     });
     await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
@@ -460,7 +417,7 @@ test.describe('Saved places', () => {
         page.route(SAVED_LIST_URL, async (route) => {
           if (route.request().method() !== 'POST') return route.fallback();
           await answer.released;
-          await route.fulfill(refusal);
+          await route.fulfill(serverRefusal());
         }),
     });
     await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
@@ -514,15 +471,15 @@ test.describe('Saved places', () => {
   test('a region filter narrows the list and drops the region from the cards', async ({ page }) => {
     await openSaved(page, {
       intercept: () =>
-        onListRequest(page, (route) => route.fulfill(listReply([OSTERIA, TUSCAN_PLACE]))),
+        onListRequest(page, (route) => route.fulfill(savedListReply([OSTERIA, TUSCAN_PLACE]))),
     });
-    await expect(regionName(card(page, TUSCAN_PLACE), OTHER_REGION)).toBeVisible();
+    await expect(otherRegionName(card(page, TUSCAN_PLACE))).toBeVisible();
 
     await regionFilter(page, OTHER_REGION).click();
 
     await expect(card(page, OSTERIA)).toHaveCount(0);
     await expect(card(page, TUSCAN_PLACE)).toBeVisible();
-    await expect(regionName(card(page, TUSCAN_PLACE), OTHER_REGION)).toHaveCount(0);
+    await expect(otherRegionName(card(page, TUSCAN_PLACE))).toHaveCount(0);
     await regionFilter(page, OTHER_REGION).click();
     await redraw(page);
     await expect(regionFilter(page, OTHER_REGION)).toHaveAttribute('aria-selected', 'true');
@@ -533,7 +490,7 @@ test.describe('Saved places', () => {
   test('filters that match nothing can be reset', async ({ page }) => {
     await openSaved(page, {
       intercept: () =>
-        onListRequest(page, (route) => route.fulfill(listReply([OSTERIA, TUSCAN_PLACE]))),
+        onListRequest(page, (route) => route.fulfill(savedListReply([OSTERIA, TUSCAN_PLACE]))),
     });
     await categoryFilter(page, 'Luogo').click();
     await regionFilter(page, HOME_REGION).click();
@@ -561,7 +518,7 @@ test.describe('Saved places', () => {
 
   test('an empty collection invites to the chat', async ({ page }) => {
     await openSaved(page, {
-      intercept: () => onListRequest(page, (route) => route.fulfill(listReply([]))),
+      intercept: () => onListRequest(page, (route) => route.fulfill(savedListReply([]))),
     });
     await expect(headingNamed(mainContent(page), 'Non hai ancora salvato nulla')).toBeVisible();
 
@@ -594,22 +551,22 @@ test.describe('Saved places', () => {
       intercept: () =>
         onListRequest(page, (route) => {
           attempts++;
-          return isServerDown ? route.fulfill(refusal) : route.fallback();
+          return isServerDown ? route.fulfill(serverRefusal()) : route.fallback();
         }),
     });
-    await expect(loadError(page)).toContainText('Impossibile caricare i salvati');
+    await expect(pageError(page)).toContainText('Impossibile caricare i salvati');
     // The page may have asked more than once by now, as the region list arrives after the start.
     await page.waitForLoadState('networkidle');
     const attemptsOnArrival = attempts;
 
     await retryButton(page).click();
     await expect.poll(() => attempts).toBe(attemptsOnArrival + 1);
-    await expect(loadError(page)).toBeVisible();
+    await expect(pageError(page)).toBeVisible();
 
     isServerDown = false;
     await retryButton(page).click();
     await expect(card(page, OSTERIA)).toBeVisible();
-    await expect(loadError(page)).toHaveCount(0);
+    await expect(pageError(page)).toHaveCount(0);
   });
 
   test('Carica altri adds the next page', async ({ page }) => {
@@ -618,7 +575,7 @@ test.describe('Saved places', () => {
       intercept: () =>
         onListRequest(page, (route, offset) => {
           offsets.push(offset);
-          return route.fulfill(listReply([offset === 0 ? OSTERIA : MUSEUM], 2));
+          return route.fulfill(savedListReply([offset === 0 ? OSTERIA : MUSEUM], 2));
         }),
     });
 
@@ -637,11 +594,11 @@ test.describe('Saved places', () => {
     await openSaved(page, {
       intercept: () =>
         onListRequest(page, async (route, offset) => {
-          if (offset === 0) return route.fulfill(listReply([OSTERIA], 2));
+          if (offset === 0) return route.fulfill(savedListReply([OSTERIA], 2));
           nextPageRequests++;
-          if (nextPageRequests > 1) return route.fulfill(listReply([MUSEUM], 2));
+          if (nextPageRequests > 1) return route.fulfill(savedListReply([MUSEUM], 2));
           await answer.released;
-          await route.fulfill(refusal);
+          await route.fulfill(serverRefusal());
         }),
     });
 
@@ -661,7 +618,7 @@ test.describe('Saved places on a touch screen', () => {
   test.use({ hasTouch: true });
 
   test('swiping the sheet down closes it and keeps the place', async ({ page }) => {
-    const { requests } = await openSaved(page, { width: PHONE });
+    const { requests } = await openSaved(page, { width: PHONE_WIDTH });
     await openDetail(page, OSTERIA);
 
     const restingPlace = await swipeDown(detailHeading(page, OSTERIA));
@@ -670,6 +627,6 @@ test.describe('Saved places on a touch screen', () => {
     expect(restingPlace).toBe(`0px ${PAST_THE_SWIPE_THRESHOLD_PX}px`);
     await expect(bottomSheet(page)).toHaveCount(0);
     await expect(card(page, OSTERIA)).toBeVisible();
-    expect(sent(requests, 'DELETE')).toHaveLength(0);
+    expect(savedItemRequests(requests, 'DELETE')).toHaveLength(0);
   });
 });

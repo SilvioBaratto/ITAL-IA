@@ -1,32 +1,30 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   accountEmail,
+  askToDeleteAccount,
   confirmation,
   confirmDeletionButton,
+  DELETE_ACCOUNT_REQUEST,
   deleteAccountButton,
-  errorAlert,
+  LOGIN_PATH,
+  LOGIN_URL,
   mainContent,
   mainLandmark,
   notFoundHeading,
+  OVERLAY_DISMISSALS,
+  pageError,
   pageHeading,
-  PHONE_HEIGHT,
+  PROFILE_PATH,
+  SIGN_OUT_REQUEST,
   signOutButton,
-  SMALL_PHONE,
   undoOrCancelButton,
+  UNKNOWN_PATH,
 } from './support/app-elements';
 import { mockBackend, type RecordedRequest } from './support/mock-backend';
 import { SAVED_ITEMS } from './support/mock-data';
-
-const HEADING_WIDTHS = [390, 700, 1440];
-const SERVER_ERROR = 500;
-const DELETE_ACCOUNT_URL = /\/api\/v1\/auth\/account$/;
-const SIGN_OUT_URL = /\/auth\/v1\/logout/;
-const UNKNOWN_PATH = '/pagina-inesistente';
-const DISMISSALS = [
-  { gesture: 'Escape', dismiss: (page: Page) => page.keyboard.press('Escape') },
-  // The top corner is backdrop at every width.
-  { gesture: 'a click outside', dismiss: (page: Page) => page.mouse.click(1, 1) },
-];
+import { openShell } from './support/open-app';
+import { heldAnswer, serverRefusal } from './support/spec-replies';
+import { NAVIGATION_WIDTHS, SMALL_PHONE_WIDTH } from './support/viewports';
 
 const profileHeading = (page: Page) => pageHeading(page, 'Profilo');
 const accountCard = (page: Page) => page.getByRole('region', { name: 'Account' });
@@ -34,38 +32,23 @@ const activityCard = (page: Page) => page.getByRole('region', { name: 'Attività
 const pageSignOutButton = (page: Page) => signOutButton(mainContent(page));
 const busyDeleteButton = (page: Page) =>
   mainContent(page).getByRole('button', { name: 'Eliminazione in corso…' });
-const deletionError = (page: Page) => errorAlert(mainContent(page));
 const cancelButton = (page: Page) => undoOrCancelButton(confirmation(page));
 const homeLink = (page: Page) => page.getByRole('link', { name: 'Torna alla home' });
 
 const deletions = (requests: RecordedRequest[]) =>
   requests.filter(({ method, path }) => method === 'DELETE' && path === 'auth/account');
 
-const serverRefusal = (message: string) => ({
-  status: SERVER_ERROR,
-  contentType: 'application/json',
-  headers: { 'access-control-allow-origin': '*' },
-  body: JSON.stringify({ message }),
-});
-
-async function openProfile(page: Page) {
-  const backend = await mockBackend(page);
-  await page.goto('/profile');
-  // The shell moves focus to the page shortly after it loads, which would pull it out of a dialog.
-  await expect(mainContent(page)).toBeFocused();
-  return backend;
-}
+const openProfile = (page: Page, width?: number) => openShell(page, { path: PROFILE_PATH, width });
 
 async function confirmDeletion(page: Page): Promise<void> {
-  await deleteAccountButton(page).click();
+  await askToDeleteAccount(page);
   await confirmDeletionButton(page).click();
 }
 
 test.describe('Profile', () => {
-  for (const width of HEADING_WIDTHS) {
+  for (const width of NAVIGATION_WIDTHS) {
     test(`the profile heading shows at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: PHONE_HEIGHT });
-      await openProfile(page);
+      await openProfile(page, width);
 
       await expect(profileHeading(page)).toBeVisible();
       await expect(pageHeading(page)).toHaveCount(1);
@@ -99,11 +82,10 @@ test.describe('Profile', () => {
     expect(deletions(requests)).toHaveLength(0);
   });
 
-  for (const { gesture, dismiss } of DISMISSALS) {
+  for (const { gesture, dismiss } of OVERLAY_DISMISSALS) {
     test(`${gesture} dismisses the confirmation without deleting`, async ({ page }) => {
       const { requests } = await openProfile(page);
-      await deleteAccountButton(page).click();
-      await expect(confirmation(page)).toBeVisible();
+      await askToDeleteAccount(page);
 
       await dismiss(page);
 
@@ -114,16 +96,14 @@ test.describe('Profile', () => {
   }
 
   test('the confirmation keeps clear of the edges of a small phone', async ({ page }) => {
-    await page.setViewportSize({ width: SMALL_PHONE, height: PHONE_HEIGHT });
-    await openProfile(page);
+    await openProfile(page, SMALL_PHONE_WIDTH);
 
-    await deleteAccountButton(page).click();
+    await askToDeleteAccount(page);
 
-    await expect(confirmation(page)).toBeVisible();
     // The pane rather than the dialog in it, which is still scaling up.
     const pane = await page.locator('.cdk-overlay-pane').boundingBox();
     expect(pane!.x).toBeGreaterThan(0);
-    expect(pane!.x + pane!.width).toBeLessThan(SMALL_PHONE);
+    expect(pane!.x + pane!.width).toBeLessThan(SMALL_PHONE_WIDTH);
   });
 
   test('confirming deletes the account', async ({ page }) => {
@@ -131,16 +111,15 @@ test.describe('Profile', () => {
 
     await confirmDeletion(page);
 
-    await expect(page).toHaveURL('/login');
+    await expect(page).toHaveURL(LOGIN_PATH);
     expect(deletions(requests)).toHaveLength(1);
   });
 
   test('a deletion in progress cannot be started again', async ({ page }) => {
     const { requests } = await openProfile(page);
-    let releaseAnswer!: () => void;
-    const answerReleased = new Promise<void>((resolve) => (releaseAnswer = resolve));
-    await page.route(DELETE_ACCOUNT_URL, async (route) => {
-      await answerReleased;
+    const answer = heldAnswer();
+    await page.route(DELETE_ACCOUNT_REQUEST, async (route) => {
+      await answer.released;
       await route.fallback();
     });
 
@@ -149,8 +128,8 @@ test.describe('Profile', () => {
     // Forced, because Playwright itself refuses to click a button marked as disabled.
     await busyDeleteButton(page).click({ force: true });
 
-    releaseAnswer();
-    await expect(page).toHaveURL('/login');
+    answer.release();
+    await expect(page).toHaveURL(LOGIN_PATH);
     // Checked only now: a dialog outlives this redirect, while one still opening would not be
     // counted yet.
     await expect(confirmation(page)).toHaveCount(0);
@@ -159,19 +138,19 @@ test.describe('Profile', () => {
 
   test('a failed deletion says so and can be tried again', async ({ page }) => {
     await openProfile(page);
-    await page.route(DELETE_ACCOUNT_URL, (route) =>
+    await page.route(DELETE_ACCOUNT_REQUEST, (route) =>
       route.fulfill(serverRefusal('Failed to delete account')),
     );
 
     await confirmDeletion(page);
 
-    await expect(deletionError(page)).toHaveText("Impossibile eliminare l'account");
-    await expect(page).toHaveURL('/profile');
+    await expect(pageError(page)).toHaveText("Impossibile eliminare l'account");
+    await expect(page).toHaveURL(PROFILE_PATH);
     await expect(deleteAccountButton(page)).toBeEnabled();
 
-    await page.unroute(DELETE_ACCOUNT_URL);
+    await page.unroute(DELETE_ACCOUNT_REQUEST);
     await confirmDeletion(page);
-    await expect(page).toHaveURL('/login');
+    await expect(page).toHaveURL(LOGIN_PATH);
   });
 
   test('signing out leaves for the login page', async ({ page }) => {
@@ -179,16 +158,16 @@ test.describe('Profile', () => {
 
     await pageSignOutButton(page).click();
 
-    await expect(page).toHaveURL('/login');
+    await expect(page).toHaveURL(LOGIN_PATH);
   });
 
   test('signing out leaves for the login page when the server refuses', async ({ page }) => {
     await openProfile(page);
-    await page.route(SIGN_OUT_URL, (route) => route.fulfill(serverRefusal('Sign-out failed')));
+    await page.route(SIGN_OUT_REQUEST, (route) => route.fulfill(serverRefusal('Sign-out failed')));
 
     await pageSignOutButton(page).click();
 
-    await expect(page).toHaveURL('/login');
+    await expect(page).toHaveURL(LOGIN_PATH);
   });
 });
 
@@ -209,6 +188,6 @@ test.describe('Page not found', () => {
 
     await homeLink(page).click();
 
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(LOGIN_URL);
   });
 });

@@ -12,51 +12,71 @@ import {
   errorAlert,
   headingNamed,
   HOME_REGION,
+  homeRegionName,
+  LANDING_PATH,
   linkNamed,
   links,
-  mainContent,
   namedRegion,
   navigationForm,
   noticeMessage,
   optionNamed,
   options,
   OTHER_REGION,
+  OTHER_REGION_ID,
   pageHeading,
-  PHONE_HEIGHT,
+  PLACE_PATH,
   placePage,
   placesCount,
   REGION_PATH,
-  regionName,
+  REGION_STORAGE_KEY,
   regionPage,
   restaurantLabel,
+  SAFE_LINK_REL,
   sectionHeading,
+  SERVER_ERROR,
+  SETTLE_MS,
   skeletons,
-  SMALL_PHONE,
   statuses,
   subsectionHeadings,
   tryAgainButton,
 } from './support/app-elements';
-import { mockBackend, POI_PAGE_SIZE, type RecordedRequest } from './support/mock-backend';
+import {
+  boundingBoxOf,
+  MIN_TOUCH_TARGET_PX,
+  scrolledSideways,
+  sidewaysOverflow,
+} from './support/measures';
+import { POI_PAGE_SIZE, RELATED_POI_COUNT, type RecordedRequest } from './support/mock-backend';
 import { COMUNI, POI_CATALOGUE, POIS, REGIONS } from './support/mock-data';
+import { openShell, rememberRegion, type Visit } from './support/open-app';
+import {
+  BODILESS_FAILURE,
+  CORS,
+  fakeExternalSites,
+  heldAnswer,
+  jsonReply,
+  SAVED_ITEM_URL,
+} from './support/spec-replies';
+import {
+  DESKTOP_WIDTH,
+  MEDIUM_WIDTH,
+  PHONE_WIDTH,
+  SMALL_PHONE_WIDTH,
+  VIEWPORT_HEIGHT,
+  WIDTHS_ARE_SET_HERE,
+} from './support/viewports';
 
-const DESKTOP = 1440;
-const EXPANDED = 1000;
-const MEDIUM = 700;
-const PHONE = 390;
+/** A window a little short of the width the other specs call expanded. */
+const SMALL_LAPTOP_WIDTH = 1000;
 const DRAG_DISTANCE_PX = 300;
 const NUMBERS_FAILURE = 'Impossibile caricare i numeri di questa regione';
-const MIN_TARGET_PX = 48;
 // The detail page gives each similar place a slot of 11rem.
 const SIMILAR_SLOT_PX = 176;
 const WHEEL_DISTANCE_PX = 300;
 const DRAG_STEPS = 10;
-const OK = 200;
-const SERVER_ERROR = 500;
 const PREVIEW_SIZE = 6;
 const HERO_NUMBER_COUNT = 2;
-const LANDING_PATH = '/italiapedia';
 const NEAR_TRIESTE = { latitude: 45.65, longitude: 13.77 };
-const CORS = { 'access-control-allow-origin': '*' };
 const REGIONS_URL = /\/api\/v1\/regions$/;
 const STATS_URL = /\/api\/v1\/poi\/stats(\?.*)?$/;
 const PLACE_LIST_URL = /\/api\/v1\/poi\?/;
@@ -72,8 +92,6 @@ const END_OF_RESTAURANTS = `${RESTAURANTS.length} risultati — nessun altro da 
 const UDINE_PLACE_COUNT = POI_CATALOGUE.filter((poi) => poi.comuneId === UDINE.id).length;
 const MUSEUM_COUNT = POI_CATALOGUE.filter((poi) => poi.category === 'MUSEUM').length;
 const ROME = { latitude: 41.9, longitude: 12.5 };
-// Long enough for a request that should not be made to have been made.
-const SETTLE_MS = 500;
 // Far enough to move the page, not so far that the first section leaves the screen.
 const SCROLLED_PX = 200;
 
@@ -86,7 +104,6 @@ const LONG_PLACE_COMUNE = `${LONG_PLACE.comune!.name} (${LONG_PLACE.comune!.prov
 
 // The first place has every field its page can show; the second has no website and no photo.
 const [PLACE, PLACE_WITHOUT_WEBSITE, OTHER_PLACE] = POIS;
-const PLACE_PATH = `${REGION_PATH}/${PLACE.id}`;
 const BARE_PLACE: PointOfInterest = {
   ...PLACE,
   address: null,
@@ -95,19 +112,15 @@ const BARE_PLACE: PointOfInterest = {
   imageUrl: null,
   description: null,
 };
-// What the fake backend offers as places like another one.
-const SIMILAR_COUNT = 3;
 const PLACE_FAILURE = 'Impossibile caricare il punto di interesse';
 const SIMILAR_FAILURE = 'Impossibile caricare i luoghi simili';
 const PLACE_URL = new RegExp(`/api/v1/poi/${PLACE.id}$`);
 const SIMILAR_URL = new RegExp(`/api/v1/poi/${PLACE.id}/related$`);
 // Without a query, which the request for the list has: only saving matches.
 const SAVE_URL = /\/api\/v1\/saved-items$/;
-const SAVED_ITEM_URL = /\/api\/v1\/saved-items\/[^/?]+$/;
 const PLACE_PHOTO = new RegExp(`${PLACE.imageUrl}$`);
-const EXTERNAL_SITES = /^https:\/\/(maps\.)?example\.com\//;
 
-test.skip(({ isMobile }) => isMobile, 'Widths are set here: one project is enough');
+test.skip(({ isMobile }) => isMobile, WIDTHS_ARE_SET_HERE);
 
 const landing = (page: Page) => page.locator('app-italiapedia-landing');
 const landingHeading = (page: Page) => pageHeading(page, 'Italiapedia');
@@ -130,7 +143,6 @@ const placeCard = (page: Page, name: string) =>
   links(page).filter({ has: subsectionHeadings(page, name) });
 const regionHeader = (page: Page, name = HOME_REGION) => namedRegion(page, name);
 const headerSkeletons = (page: Page) => skeletons(regionHeader(page));
-const categorySection = (page: Page, label: string) => namedRegion(page, label);
 const categoryChips = (page: Page) => page.getByRole('listbox', { name: 'Categorie' });
 const categoryChip = (page: Page, label: string) =>
   optionNamed(categoryChips(page), new RegExp(`^${label}`));
@@ -176,47 +188,15 @@ const similarPlaces = (page: Page) =>
   page.getByRole('region', { name: 'Punti di interesse simili' });
 const similarHeading = (page: Page) => headingNamed(page, `Simili in ${HOME_REGION}`);
 
-interface PageSetup {
-  path?: string;
-  width?: number;
-  /** Routes registered here take precedence over the fake backend's. */
-  intercept?: () => Promise<void>;
-}
+type PageSetup = Pick<Visit, 'path' | 'width' | 'intercept'>;
 
-async function open(
+const open = (
   page: Page,
-  { path = LANDING_PATH, width = DESKTOP, intercept }: PageSetup = {},
-): Promise<{ requests: RecordedRequest[] }> {
-  const backend = await mockBackend(page);
-  await intercept?.();
-  await page.setViewportSize({ width, height: PHONE_HEIGHT });
-  await page.goto(path);
-  // The shell moves focus to the page shortly after it loads, which would pull it off a row.
-  await expect(mainContent(page)).toBeFocused();
-  return backend;
-}
+  { path = LANDING_PATH, width = DESKTOP_WIDTH, intercept }: PageSetup = {},
+) => openShell(page, { path, width, intercept });
 
-const answerWith =
-  (page: Page, url: RegExp, payload: unknown, status = OK) =>
-  () =>
-    page.route(url, (route) =>
-      route.fulfill({
-        status,
-        contentType: 'application/json',
-        headers: CORS,
-        body: JSON.stringify(payload),
-      }),
-    );
-
-async function box(target: Locator) {
-  return (await target.boundingBox())!;
-}
-
-const sidewaysOverflow = (target: Locator) =>
-  target.evaluate((element) => element.scrollWidth - element.clientWidth);
-
-const scrolledSideways = (target: Locator) => () =>
-  target.evaluate((element) => element.scrollLeft);
+const answerWith = (page: Page, url: RegExp, payload: unknown, status?: number) => () =>
+  page.route(url, (route) => route.fulfill(jsonReply(payload, status)));
 
 /** Collects what Angular writes to the console under an error code, warnings included. */
 function angularMessages(page: Page): string[] {
@@ -260,7 +240,7 @@ const failingNumbers = (page: Page, failures: number) => async () => {
   await page.route(STATS_URL, (route) => {
     if (remaining === 0) return route.fallback();
     remaining -= 1;
-    return route.fulfill({ status: SERVER_ERROR, headers: CORS });
+    return route.fulfill(BODILESS_FAILURE);
   });
 };
 
@@ -282,7 +262,7 @@ function outage(
           return route.fallback();
         }
         count += 1;
-        return route.fulfill({ status: SERVER_ERROR, headers: CORS });
+        return route.fulfill(BODILESS_FAILURE);
       }),
     end: () => {
       ongoing = false;
@@ -366,7 +346,7 @@ test('Riprova asks for the numbers again, as often as it takes', async ({ page }
   await expect(retryNumbers(page)).toHaveCount(0);
 });
 
-for (const width of [PHONE, MEDIUM, EXPANDED, DESKTOP]) {
+for (const width of [PHONE_WIDTH, MEDIUM_WIDTH, SMALL_LAPTOP_WIDTH, DESKTOP_WIDTH]) {
   test(`at ${width}px the photos in view, and only those, are fetched first`, async ({ page }) => {
     const messages = angularMessages(page);
     await open(page, { width });
@@ -383,19 +363,18 @@ test('the photos keep their priority when the regions come back in another order
 }) => {
   const messages = angularMessages(page);
   const byName = [...REGIONS].sort((first, second) => first.name.localeCompare(second.name));
-  let answer = () => {};
-  const rendered = new Promise<void>((resolve) => (answer = resolve));
+  const answer = heldAnswer();
   await open(page, {
-    width: PHONE,
+    width: PHONE_WIDTH,
     intercept: () =>
       page.route(REGIONS_URL, async (route) => {
-        await rendered;
+        await answer.released;
         await route.fulfill({ json: byName, headers: CORS });
       }),
   });
   await largestPaintOfAPhoto(page);
 
-  answer();
+  answer.release();
 
   await expect(photoIn(northRow(page)).first()).toHaveAttribute('alt', 'Emilia-Romagna');
   expect(messages).toEqual([]);
@@ -451,7 +430,7 @@ test('a row of regions scrolls sideways with the wheel', async ({ page }) => {
 
 test('a row of regions scrolls sideways when dragged', async ({ page }) => {
   await open(page);
-  const { x, y, width, height } = await box(northRow(page));
+  const { x, y, width, height } = await boundingBoxOf(northRow(page));
 
   await page.mouse.move(x + width / 2, y + height / 2);
   await page.mouse.down();
@@ -465,7 +444,7 @@ test('a row dragged by the card of a region scrolls without opening it', async (
   await open(page);
   await friuliCard(page).scrollIntoViewIfNeeded();
   const start = await scrolledSideways(northRow(page))();
-  const { x, y, width, height } = await box(friuliCard(page));
+  const { x, y, width, height } = await boundingBoxOf(friuliCard(page));
 
   await page.mouse.move(x + width / 2, y + height / 2);
   await page.mouse.down();
@@ -479,7 +458,7 @@ test('a row dragged by the card of a region scrolls without opening it', async (
 test('after a row is dragged, Enter on a card still opens its region', async ({ page }) => {
   await open(page);
   await friuliCard(page).scrollIntoViewIfNeeded();
-  const { x, y, width, height } = await box(friuliCard(page));
+  const { x, y, width, height } = await boundingBoxOf(friuliCard(page));
   await page.mouse.move(x + width / 2, y + height / 2);
   await page.mouse.down();
   await page.mouse.move(x + width / 2 + DRAG_DISTANCE_PX, y + height / 2, { steps: DRAG_STEPS });
@@ -503,7 +482,7 @@ test('a row of regions is reached with Tab and scrolls with the arrow keys', asy
 });
 
 test('the landing page does not scroll sideways at 360px', async ({ page }) => {
-  await open(page, { width: SMALL_PHONE });
+  await open(page, { width: SMALL_PHONE_WIDTH });
   await expect(exploreLink(page)).toBeVisible();
   await expect(comingSoon(page, 'Sardegna')).toBeAttached();
 
@@ -556,10 +535,12 @@ test('the breadcrumb of a region leads back to the landing page', async ({ page 
   const trail = breadcrumb(page);
   const back = landingCrumb(page);
 
-  await expect(regionName(trail, HOME_REGION)).toHaveAttribute('aria-current', 'page');
+  await expect(homeRegionName(trail)).toHaveAttribute('aria-current', 'page');
   await expect(trail).not.toHaveAttribute('tabindex');
   // Rounded: layout at a fractional offset reports 48px as 47.999998.
-  expect(Math.round((await box(back)).height)).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+  expect(Math.round((await boundingBoxOf(back)).height)).toBeGreaterThanOrEqual(
+    MIN_TOUCH_TARGET_PX,
+  );
   await back.click();
 
   await expect(page).toHaveURL(LANDING_PATH);
@@ -572,14 +553,14 @@ test('a long name is cut short in the breadcrumb of a phone', async ({ page }) =
   );
   await open(page, {
     path: REGION_PATH,
-    width: SMALL_PHONE,
+    width: SMALL_PHONE_WIDTH,
     intercept: answerWith(page, REGIONS_URL, renamed),
   });
-  const current = regionName(breadcrumb(page), longName);
+  const current = breadcrumb(page).getByText(longName);
   await expect(current).toBeVisible();
 
-  const { x, width } = await box(current);
-  expect(x + width).toBeLessThanOrEqual(SMALL_PHONE);
+  const { x, width } = await boundingBoxOf(current);
+  expect(x + width).toBeLessThanOrEqual(SMALL_PHONE_WIDTH);
   expect(await sidewaysOverflow(current)).toBeGreaterThan(0);
   expect(await sidewaysOverflow(breadcrumb(page))).toBe(0);
 });
@@ -588,7 +569,7 @@ test('a place card fits long names on a phone and opens the place', async ({ pag
   const onlyTheLongPlace = { data: [LONG_PLACE], total: 1, limit: PREVIEW_SIZE, offset: 0 };
   await open(page, {
     path: REGION_PATH,
-    width: SMALL_PHONE,
+    width: SMALL_PHONE_WIDTH,
     intercept: answerWith(page, PLACE_LIST_URL, onlyTheLongPlace),
   });
   const card = placeCard(page, LONG_PLACE.name).first();
@@ -596,8 +577,8 @@ test('a place card fits long names on a phone and opens the place', async ({ pag
   await expect(card.getByText(LONG_PLACE_COMUNE)).toBeVisible();
   await expect(addressText(card, LONG_PLACE)).toBeVisible();
   await expect(descriptionText(card, LONG_PLACE)).toBeVisible();
-  const { x, width } = await box(card);
-  expect(x + width).toBeLessThanOrEqual(SMALL_PHONE);
+  const { x, width } = await boundingBoxOf(card);
+  expect(x + width).toBeLessThanOrEqual(SMALL_PHONE_WIDTH);
   expect(await sidewaysOverflow(card)).toBe(0);
   expect(await sidewaysOverflow(regionPage(page))).toBe(0);
   await card.click();
@@ -610,7 +591,7 @@ test('a place card keeps a long comune inside its slot among similar places', as
   const card = placeCard(page, POIS[1].name);
   await card.scrollIntoViewIfNeeded();
 
-  expect((await box(card)).width).toBeLessThanOrEqual(SIMILAR_SLOT_PX);
+  expect((await boundingBoxOf(card)).width).toBeLessThanOrEqual(SIMILAR_SLOT_PX);
   expect(await sidewaysOverflow(card)).toBe(0);
 });
 
@@ -632,8 +613,8 @@ test('a region counts its places and categories in its header', async ({ page })
   await expect(placesCount(regionHeader(page), POI_CATALOGUE.length)).toBeVisible();
   await expect(categoriesCount(regionHeader(page), CATEGORY_COUNT)).toBeVisible();
   await expect(headerSkeletons(page)).toHaveCount(0);
-  await expect(subsectionHeadings(categorySection(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
-  await expect(subsectionHeadings(categorySection(page, 'Museo'))).toHaveCount(MUSEUM_COUNT);
+  await expect(subsectionHeadings(namedRegion(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
+  await expect(subsectionHeadings(namedRegion(page, 'Museo'))).toHaveCount(MUSEUM_COUNT);
 });
 
 test('numbers of a region that cannot be loaded are said to be missing, and asked again', async ({
@@ -652,7 +633,7 @@ test('numbers of a region that cannot be loaded are said to be missing, and aske
 
   await expect(placesCount(regionHeader(page), POI_CATALOGUE.length)).toBeVisible();
   await expect(failure(page, NUMBERS_FAILURE)).toHaveCount(0);
-  await expect(subsectionHeadings(categorySection(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
+  await expect(subsectionHeadings(namedRegion(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
 });
 
 test('a comune whose numbers fail does not keep the counts of the whole region', async ({
@@ -686,12 +667,12 @@ test('a list of comuni that cannot be loaded is said to be missing, and asked ag
 test('a category that cannot be previewed says so and can be asked again', async ({ page }) => {
   const museums = outage(page, PLACE_LIST_URL, (query) => query.get('category') === 'MUSEUM');
   await openRegion(page, '', { intercept: museums.start });
-  const section = categorySection(page, 'Museo');
+  const section = namedRegion(page, 'Museo');
 
   await expect(errorAlert(section)).toContainText(
     'Impossibile caricare i luoghi di questa categoria',
   );
-  await expect(subsectionHeadings(categorySection(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
+  await expect(subsectionHeadings(namedRegion(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
   museums.end();
   await retry(page, 'Museo').click();
 
@@ -702,7 +683,7 @@ test('a category that cannot be previewed says so and can be asked again', async
 test('a category page that cannot be loaded says so and can be asked again', async ({ page }) => {
   const list = outage(page, PLACE_LIST_URL);
   await openRegion(page, '?category=MUSEUM', { intercept: list.start });
-  const section = categorySection(page, 'Museo');
+  const section = namedRegion(page, 'Museo');
 
   await expect(errorAlert(section)).toContainText(
     'Impossibile caricare i luoghi di questa categoria',
@@ -721,7 +702,7 @@ test('a failed next page keeps what is shown and waits to be asked again', async
     (query) => query.get('offset') === String(POI_PAGE_SIZE),
   );
   await openRegion(page, '?category=RESTAURANT', { intercept: nextPage.start });
-  const section = categorySection(page, 'Ristorante');
+  const section = namedRegion(page, 'Ristorante');
   await expect(subsectionHeadings(section)).toHaveCount(POI_PAGE_SIZE);
   await subsectionHeadings(section).last().scrollIntoViewIfNeeded();
 
@@ -738,7 +719,7 @@ test('a failed next page keeps what is shown and waits to be asked again', async
 
 test('Carica altri loads the next page', async ({ page }) => {
   await openRegion(page, '?category=RESTAURANT', { intercept: withoutAutomaticLoading(page) });
-  const section = categorySection(page, 'Ristorante');
+  const section = namedRegion(page, 'Ristorante');
   await expect(subsectionHeadings(section)).toHaveCount(POI_PAGE_SIZE);
 
   await loadMoreButton(page).click();
@@ -776,8 +757,8 @@ test('pressing Carica altri again while a page is on its way asks only once', as
 });
 
 test('scrolling to the end of a category loads its next page', async ({ page }) => {
-  await openRegion(page, '?category=RESTAURANT', { width: PHONE });
-  const section = categorySection(page, 'Ristorante');
+  await openRegion(page, '?category=RESTAURANT', { width: PHONE_WIDTH });
+  const section = namedRegion(page, 'Ristorante');
   await expect(subsectionHeadings(section)).toHaveCount(POI_PAGE_SIZE);
 
   await subsectionHeadings(section).last().scrollIntoViewIfNeeded();
@@ -794,20 +775,20 @@ test('a category chip shows that category alone and says how many places it has'
   await categoryChip(page, 'Museo').click();
 
   await expect(categoryChip(page, 'Museo')).toHaveAttribute('aria-selected', 'true');
-  await expect(categorySection(page, 'Ristorante')).toHaveCount(0);
-  await expect(subsectionHeadings(categorySection(page, 'Museo'))).toHaveCount(MUSEUM_COUNT);
+  await expect(namedRegion(page, 'Ristorante')).toHaveCount(0);
+  await expect(subsectionHeadings(namedRegion(page, 'Museo'))).toHaveCount(MUSEUM_COUNT);
   await expect(resultsAnnouncement(page)).toHaveText(`${MUSEUM_COUNT} risultati`);
   await expect(page).toHaveURL(`${REGION_PATH}?category=MUSEUM`);
 });
 
 test('the chosen category stays chosen when pressed again', async ({ page }) => {
   await openRegion(page, '?category=MUSEUM');
-  await expect(subsectionHeadings(categorySection(page, 'Museo'))).toHaveCount(MUSEUM_COUNT);
+  await expect(subsectionHeadings(namedRegion(page, 'Museo'))).toHaveCount(MUSEUM_COUNT);
 
   await categoryChip(page, 'Museo').click();
 
   await expect(categoryChip(page, 'Museo')).toHaveAttribute('aria-selected', 'true');
-  await expect(categorySection(page, 'Ristorante')).toHaveCount(0);
+  await expect(namedRegion(page, 'Ristorante')).toHaveCount(0);
   await expect(page).toHaveURL(`${REGION_PATH}?category=MUSEUM`);
 });
 
@@ -816,7 +797,7 @@ test('Tutti brings every category back', async ({ page }) => {
 
   await categoryChip(page, 'Tutti').click();
 
-  await expect(subsectionHeadings(categorySection(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
+  await expect(subsectionHeadings(namedRegion(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
   await expect(page).toHaveURL(REGION_PATH);
 });
 
@@ -831,7 +812,7 @@ test('a category is chosen with the arrow keys and Space, and keeps the focus', 
   await page.keyboard.press('Space');
 
   await expect(categoryChip(page, 'Ristorante')).toHaveAttribute('aria-selected', 'true');
-  await expect(categorySection(page, 'Museo')).toHaveCount(0);
+  await expect(namedRegion(page, 'Museo')).toHaveCount(0);
   await expect(page).toHaveURL(`${REGION_PATH}?category=RESTAURANT`);
   // The address changes a moment before the shell reacts to it.
   await page.waitForTimeout(SETTLE_MS);
@@ -839,23 +820,23 @@ test('a category is chosen with the arrow keys and Space, and keeps the focus', 
 });
 
 test('Vedi tutti opens the whole category from the top of the page', async ({ page }) => {
-  await openRegion(page, '', { width: PHONE });
+  await openRegion(page, '', { width: PHONE_WIDTH });
   const seeAll = page.getByRole('button', { name: `Vedi tutti ${RESTAURANTS.length}` });
   const scrolled = scrollTopOf(regionPage(page));
-  await expect(subsectionHeadings(categorySection(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
+  await expect(subsectionHeadings(namedRegion(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
   await regionPage(page).evaluate((host, top) => host.scrollTo({ top }), SCROLLED_PX);
   expect(await scrolled()).toBe(SCROLLED_PX);
 
   await seeAll.click();
 
-  await expect(categorySection(page, 'Museo')).toHaveCount(0);
+  await expect(namedRegion(page, 'Museo')).toHaveCount(0);
   await expect(seeAll).toHaveCount(0);
   await expect(categoryChip(page, 'Ristorante')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(scrolled).toBe(0);
 });
 
 test('the card of another region on a region page opens that region', async ({ page }) => {
-  await open(page, { path: '/italiapedia/veneto' });
+  await open(page, { path: `${LANDING_PATH}/veneto` });
   await expect(regionHeader(page, 'Veneto')).toBeVisible();
 
   await linkNamed(page, HOME_REGION).click();
@@ -863,7 +844,7 @@ test('the card of another region on a region page opens that region', async ({ p
   await expect(page).toHaveURL(REGION_PATH);
   await expect(regionHeader(page)).toBeVisible();
   await expect(regionHeader(page, 'Veneto')).toHaveCount(0);
-  await expect(subsectionHeadings(categorySection(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
+  await expect(subsectionHeadings(namedRegion(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
   expect(await scrollTopOf(regionPage(page))()).toBe(0);
 });
 
@@ -881,7 +862,7 @@ test('a comune is picked with the keyboard', async ({ page }) => {
   await filtered;
   await expect(page).toHaveURL(`${REGION_PATH}?comune=udine`);
   await expect(placesCount(regionHeader(page), UDINE_PLACE_COUNT)).toBeVisible();
-  await expect(subsectionHeadings(categorySection(page, 'Museo'))).toHaveText(['Museo del Duomo']);
+  await expect(subsectionHeadings(namedRegion(page, 'Museo'))).toHaveText(['Museo del Duomo']);
   await expect(comuneField(page)).toBeFocused();
 });
 
@@ -976,7 +957,7 @@ test('the clear button removes the comune filter', async ({ page }) => {
 test('picking the chosen comune again keeps its places', async ({ page }) => {
   await openRegion(page, '?category=MUSEUM');
   await pickComune(page, UDINE.name);
-  const section = categorySection(page, 'Museo');
+  const section = namedRegion(page, 'Museo');
   await expect(subsectionHeadings(section)).toHaveText(['Museo del Duomo']);
 
   await pickComune(page, UDINE.name);
@@ -986,42 +967,42 @@ test('picking the chosen comune again keeps its places', async ({ page }) => {
 });
 
 test('a very long comune name does not widen the page at 360px', async ({ page }) => {
-  await openRegion(page, '', { width: SMALL_PHONE });
+  await openRegion(page, '', { width: SMALL_PHONE_WIDTH });
 
   await comuneField(page).click();
   const option = comuneOption(page, LONG_COMUNE.name);
-  const panel = await box(option);
-  expect(panel.x).toBeGreaterThanOrEqual(0);
-  expect(panel.x + panel.width).toBeLessThanOrEqual(SMALL_PHONE);
+  const optionBox = await boundingBoxOf(option);
+  expect(optionBox.x).toBeGreaterThanOrEqual(0);
+  expect(optionBox.x + optionBox.width).toBeLessThanOrEqual(SMALL_PHONE_WIDTH);
   await option.click();
 
   await expect(comuneField(page)).toHaveValue(LONG_COMUNE.name);
-  await expect(subsectionHeadings(categorySection(page, 'Cantina'))).toHaveCount(1);
+  await expect(subsectionHeadings(namedRegion(page, 'Cantina'))).toHaveCount(1);
   expect(await sidewaysOverflow(regionPage(page))).toBe(0);
   expect(await sidewaysOverflow(documentRoot(page))).toBe(0);
-  const clear = await box(clearComune(page));
-  expect(clear.x + clear.width).toBeLessThanOrEqual(SMALL_PHONE);
+  const clearBox = await boundingBoxOf(clearComune(page));
+  expect(clearBox.x + clearBox.width).toBeLessThanOrEqual(SMALL_PHONE_WIDTH);
 });
 
 test('a very long comune name from the location stays inside a 360px page', async ({ page }) => {
   const { name, province, regionId, latitude, longitude } = LONG_COMUNE;
   await shareLocation(page, { latitude, longitude });
   await openRegion(page, '', {
-    width: SMALL_PHONE,
+    width: SMALL_PHONE_WIDTH,
     intercept: answerWith(page, NEAREST_URL, { name, province, regionId, distance_km: 0 }),
   });
 
   await expect(locationChip(page)).toContainText(name);
   expect(await sidewaysOverflow(regionPage(page))).toBe(0);
-  const remove = await box(removeLocationFilter(page));
-  expect(remove.x + remove.width).toBeLessThanOrEqual(SMALL_PHONE);
+  const removeBox = await boundingBoxOf(removeLocationFilter(page));
+  expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(SMALL_PHONE_WIDTH);
 
   await pickComune(page, UDINE.name);
 
   await expect(locationBanner(page)).toContainText(name);
   expect(await sidewaysOverflow(regionPage(page))).toBe(0);
-  const ignore = await box(ignoreSuggestion(page));
-  expect(ignore.x + ignore.width).toBeLessThanOrEqual(SMALL_PHONE);
+  const ignoreBox = await boundingBoxOf(ignoreSuggestion(page));
+  expect(ignoreBox.x + ignoreBox.width).toBeLessThanOrEqual(SMALL_PHONE_WIDTH);
 });
 
 test('the address chooses the category and the comune', async ({ page }) => {
@@ -1029,7 +1010,7 @@ test('the address chooses the category and the comune', async ({ page }) => {
 
   await expect(comuneField(page)).toHaveValue(UDINE.name);
   await expect(categoryChip(page, 'Museo')).toHaveAttribute('aria-selected', 'true');
-  await expect(subsectionHeadings(categorySection(page, 'Museo'))).toHaveText(['Museo del Duomo']);
+  await expect(subsectionHeadings(namedRegion(page, 'Museo'))).toHaveText(['Museo del Duomo']);
   await expect(page).toHaveURL(`${REGION_PATH}?category=MUSEUM&comune=udine`);
 });
 
@@ -1037,7 +1018,7 @@ test('a category the app does not know is ignored', async ({ page }) => {
   await openRegion(page, '?category=toString');
 
   await expect(categoryChip(page, 'Tutti')).toHaveAttribute('aria-selected', 'true');
-  await expect(subsectionHeadings(categorySection(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
+  await expect(subsectionHeadings(namedRegion(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
   await expect(page).toHaveURL(REGION_PATH);
 });
 
@@ -1166,19 +1147,18 @@ test('a comune of another region is offered as a way there', async ({ page }) =>
 });
 
 test('the chat button opens the chat about the region', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('italia-region', 'toscana'));
+  await rememberRegion(page, OTHER_REGION_ID);
   await openRegion(page);
 
   await page.getByRole('button', { name: 'Chatta su questa regione' }).click();
 
   await expect(page).toHaveURL('/');
-  expect(await page.evaluate(() => localStorage.getItem('italia-region'))).toBe(
-    'friuli-venezia-giulia',
-  );
+  const remembered = await page.evaluate((key) => localStorage.getItem(key), REGION_STORAGE_KEY);
+  expect(remembered).toBe('friuli-venezia-giulia');
 });
 
 test('an unknown region leads back to the landing page', async ({ page }) => {
-  await open(page, { path: '/italiapedia/atlantide' });
+  await open(page, { path: `${LANDING_PATH}/atlantide` });
 
   await expect(page).toHaveURL(LANDING_PATH);
 });
@@ -1198,7 +1178,7 @@ const openPlace = (page: Page, setup: Omit<PageSetup, 'path'> = {}) =>
   open(page, { ...setup, path: PLACE_PATH });
 
 async function bottomOf(target: Locator): Promise<number> {
-  const { y, height } = await box(target);
+  const { y, height } = await boundingBoxOf(target);
   return y + height;
 }
 
@@ -1251,9 +1231,9 @@ for (const [name, link, address] of [
   ['the website', websiteLink, PLACE.websiteUrl!],
 ] as const) {
   test(`${name} of a place opens in a new window`, async ({ page }) => {
-    await page.context().route(EXTERNAL_SITES, (route) => route.fulfill({ body: 'external' }));
+    await fakeExternalSites(page);
     await openPlace(page);
-    await expect(link(page)).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(link(page)).toHaveAttribute('rel', SAFE_LINK_REL);
 
     const opened = page.waitForEvent('popup');
     await link(page).click();
@@ -1312,7 +1292,7 @@ test('similar places that cannot be loaded say so and can be asked again', async
   similar.end();
   await retry(page, 'i luoghi simili').click();
 
-  await expect(subsectionHeadings(similarPlaces(page))).toHaveCount(SIMILAR_COUNT);
+  await expect(subsectionHeadings(similarPlaces(page))).toHaveCount(RELATED_POI_COUNT);
   await expect(placeFailures(page)).toHaveCount(0);
 });
 
@@ -1345,10 +1325,10 @@ test('a similar place opens its own page, with its own similar places', async ({
 test('the similar places scroll when dragged by one of them, and it does not open', async ({
   page,
 }) => {
-  await openPlace(page, { width: PHONE });
+  await openPlace(page, { width: PHONE_WIDTH });
   const card = placeCard(page, PLACE_WITHOUT_WEBSITE.name);
   await card.scrollIntoViewIfNeeded();
-  const { x, y, width, height } = await box(card);
+  const { x, y, width, height } = await boundingBoxOf(card);
 
   await page.mouse.move(x + width / 2, y + height / 2);
   await page.mouse.down();
@@ -1423,14 +1403,14 @@ test('Chiedi alla chat fills the composer without sending', async ({ page }) => 
 });
 
 test('the action bar shows only on phones', async ({ page }) => {
-  await openPlace(page, { width: PHONE });
+  await openPlace(page, { width: PHONE_WIDTH });
   await expect(mapsLink(actionBar(page))).toBeVisible();
   await expect(websiteLink(actionBar(page))).toBeVisible();
   await expect(bookmarkButton(actionBar(page))).toBeVisible();
   await expect(placeActions(page)).toHaveCount(1);
 
-  for (const width of [MEDIUM, DESKTOP]) {
-    await page.setViewportSize({ width, height: PHONE_HEIGHT });
+  for (const width of [MEDIUM_WIDTH, DESKTOP_WIDTH]) {
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
     await expect(actionBar(page)).toHaveCount(0);
     await expect(placeActions(page)).toHaveCount(1);
     await expect(mapsLink(page)).toBeVisible();
@@ -1438,13 +1418,13 @@ test('the action bar shows only on phones', async ({ page }) => {
 });
 
 test('saving on the narrowest phone does not move the actions', async ({ page }) => {
-  await openPlace(page, { width: SMALL_PHONE });
-  const before = await box(actionBar(page));
+  await openPlace(page, { width: SMALL_PHONE_WIDTH });
+  const boxBeforeSaving = await boundingBoxOf(actionBar(page));
 
   await bookmark(page);
   await expect(bookmarkButton(page)).toHaveText('Salvato');
 
-  expect(await box(actionBar(page))).toEqual(before);
+  expect(await boundingBoxOf(actionBar(page))).toEqual(boxBeforeSaving);
   const tops = await placeActions(page)
     .locator(':scope > *')
     .evaluateAll((actions) => actions.map((action) => action.getBoundingClientRect().top));
@@ -1454,28 +1434,32 @@ test('saving on the narrowest phone does not move the actions', async ({ page })
 test('the action bar rests on the navigation, and hides nothing at the end of the page', async ({
   page,
 }) => {
-  await openPlace(page, { width: PHONE });
+  await openPlace(page, { width: PHONE_WIDTH });
   const gapUnderBar = async () =>
-    (await box(navigationForm(page, 'nav-bar'))).y - (await bottomOf(actionBar(page)));
+    (await boundingBoxOf(navigationForm(page, 'nav-bar'))).y - (await bottomOf(actionBar(page)));
   await expect.poll(gapUnderBar).toBeCloseTo(0, 0);
 
   await placePage(page).evaluate((host) => host.scrollTo({ top: host.scrollHeight }));
 
   await expect.poll(gapUnderBar).toBeCloseTo(0, 0);
-  expect(await bottomOf(similarPlaces(page))).toBeLessThanOrEqual((await box(actionBar(page))).y);
+  expect(await bottomOf(similarPlaces(page))).toBeLessThanOrEqual(
+    (await boundingBoxOf(actionBar(page))).y,
+  );
 });
 
 test('a failure notice on a phone stays clear of the action bar', async ({ page }) => {
   // The notice scales in, so its box only holds still without motion.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const saving = outage(page, SAVE_URL);
-  await openPlace(page, { width: PHONE, intercept: saving.start });
+  await openPlace(page, { width: PHONE_WIDTH, intercept: saving.start });
 
   await bookmarkButton(page).click();
   await expect(noticeMessage(page)).toBeVisible();
 
   await expect
-    .poll(async () => (await box(actionBar(page))).y - (await bottomOf(noticeMessage(page))))
+    .poll(
+      async () => (await boundingBoxOf(actionBar(page))).y - (await bottomOf(noticeMessage(page))),
+    )
     .toBeGreaterThanOrEqual(0);
 });
 
@@ -1483,15 +1467,15 @@ test('a very long place name does not widen the page at 360px', async ({ page })
   const longPlace = { ...LONG_PLACE, websiteUrl: PLACE.websiteUrl };
   await open(page, {
     path: `${REGION_PATH}/${longPlace.id}`,
-    width: SMALL_PHONE,
+    width: SMALL_PHONE_WIDTH,
     intercept: answerWith(page, new RegExp(`/api/v1/poi/${longPlace.id}$`), longPlace),
   });
   await expect(placeHeading(page, longPlace.name)).toBeVisible();
 
   expect(await sidewaysOverflow(placePage(page))).toBe(0);
   expect(await sidewaysOverflow(documentRoot(page))).toBe(0);
-  const save = await box(bookmarkButton(page));
-  expect(save.x + save.width).toBeLessThanOrEqual(SMALL_PHONE);
+  const saveBox = await boundingBoxOf(bookmarkButton(page));
+  expect(saveBox.x + saveBox.width).toBeLessThanOrEqual(SMALL_PHONE_WIDTH);
 });
 
 test('a photo on its way has a placeholder', async ({ page }) => {

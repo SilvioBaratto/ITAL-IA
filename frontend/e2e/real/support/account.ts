@@ -2,10 +2,12 @@ import { expect, test as base, type Page } from '@playwright/test';
 import { environment } from '../../../src/environments/environment';
 import {
   corsHeaders,
+  DELETE_ACCOUNT_REQUEST,
   LOGIN_PATH,
   NO_CONTENT,
   NOT_FOUND,
   RECOVER_REQUEST,
+  SIGN_OUT_REQUEST,
   SUPABASE_STORAGE_KEY,
 } from '../../support/app-elements';
 
@@ -66,11 +68,11 @@ async function answerAccountChanges(page: Page, baseURL: string): Promise<void> 
       : route.fallback(),
   );
   await page.route(RECOVER_REQUEST, (route) => route.fulfill({ headers, json: {} }));
-  await page.route(/\/api\/v1\/auth\/account$/, (route) =>
+  await page.route(DELETE_ACCOUNT_REQUEST, (route) =>
     route.fulfill({ status: NO_CONTENT, headers }),
   );
   // A real sign-out ends every session of the account, those of its owner included.
-  await page.route(/\/auth\/v1\/logout/, (route) => route.fulfill({ status: NO_CONTENT, headers }));
+  await page.route(SIGN_OUT_REQUEST, (route) => route.fulfill({ status: NO_CONTENT, headers }));
 }
 
 function recordSavedPlaces(page: Page): Promise<SavedPlace>[] {

@@ -6,6 +6,7 @@ import {
   corsHeaders,
   NO_CONTENT,
   NOT_FOUND,
+  OK,
   SESSION_SECONDS,
   SUPABASE_STORAGE_KEY,
 } from './app-elements';
@@ -24,6 +25,16 @@ export interface RecordedRequest {
   path: string;
 }
 
+/**
+ * Picks out the calls about saved places that were made with one method.
+ *
+ * @param requests - the calls made so far
+ * @param method - the HTTP method, in capitals
+ * @returns those calls, in the order they were made
+ */
+export const savedItemRequests = (requests: RecordedRequest[], method: string) =>
+  requests.filter((request) => request.method === method && request.path.startsWith('saved-items'));
+
 interface Reply {
   status: number;
   contentType?: string;
@@ -38,18 +49,22 @@ interface ApiCall {
 
 type ApiRoute = [method: string, path: RegExp, reply: (call: ApiCall) => Reply];
 
-/** Lets the app read a reply that a spec serves itself in place of the fake backend's. */
-export const CORS = { 'access-control-allow-origin': '*' };
-
 /** The most places one request gets, whatever it asks for, so that paging shows with few of them. */
 export const POI_PAGE_SIZE = 8;
-const RELATED_POI_COUNT = 3;
+/** How many places the fake backend offers as places like another one. */
+export const RELATED_POI_COUNT = 3;
 const NEAREST_COMUNE_DISTANCE_KM = 1.2;
 const MS_PER_SECOND = 1000;
-const OK = 200;
 const CREATED = 201;
 
-const json = (payload: unknown, status = OK): Reply => ({
+/**
+ * Builds a JSON reply, without the headers that depend on who asks.
+ *
+ * @param payload - what the body holds
+ * @param status - the HTTP status, a success by default
+ * @returns the reply to complete with headers
+ */
+export const json = (payload: unknown, status = OK): Reply => ({
   status,
   contentType: 'application/json',
   body: JSON.stringify(payload),

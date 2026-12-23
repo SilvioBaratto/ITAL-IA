@@ -2,25 +2,26 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { RichChatResponse } from '../src/app/models/chat.model';
 import type { SavedItem, SavedItemCategory } from '../src/app/models/saved-item.model';
 import {
-  answerStream,
   breadcrumb,
   categoryFilters,
   CHAT_STREAM_REQUEST,
-  composer,
+  LANDING_PATH,
   log,
-  mainContent,
   optionNamed,
-  PHONE_HEIGHT,
+  OTHER_REGION_ID,
+  PLACE_PATH,
   REGION_PATH,
+  SAVED_PATH,
   SAVED_REQUEST,
-  SMALL_PHONE,
+  sendQuestion,
   tableNamed,
 } from './support/app-elements';
-import { CORS, mockBackend } from './support/mock-backend';
-import { CHAT_ANSWER, POIS, SAVED_ITEMS } from './support/mock-data';
+import { scrolledSideways } from './support/measures';
+import { CHAT_ANSWER, SAVED_ITEMS } from './support/mock-data';
+import { openShell } from './support/open-app';
+import { answerReply, savedListReply } from './support/spec-replies';
+import { DESKTOP_WIDTH, SMALL_PHONE_WIDTH, VIEWPORT_HEIGHT } from './support/viewports';
 
-/** Wide enough for every filter to show at once. */
-const WIDE = 1440;
 const WHEEL_STEP = 200;
 const DRAG_DISTANCE = 100;
 /** Far enough into the bar to take hold of its thumb, which starts at the left. */
@@ -30,18 +31,17 @@ const FOCUS_RING_REACH = 4;
 const TABLE_COLUMNS = 8;
 const CODE_LINE_WORDS = 40;
 const [, SAVED_MUSEUM] = SAVED_ITEMS;
-const PLACE_PATH = `${REGION_PATH}/${POIS[0].id}`;
 const REGION_ROWS = '.region-row';
 const PLACE_ROWS = '.row';
 const SAVED_FILTER_ROWS = '.saved-filters';
 const ROW_PAGES = [
-  { name: 'Italiapedia', path: '/italiapedia', rows: REGION_ROWS, count: 4 },
+  { name: 'Italiapedia', path: LANDING_PATH, rows: REGION_ROWS, count: 4 },
   { name: 'a region', path: REGION_PATH, rows: `${PLACE_ROWS}, ${REGION_ROWS}`, count: 2 },
   { name: 'a place', path: PLACE_PATH, rows: PLACE_ROWS, count: 1 },
-  { name: 'the saved places', path: '/saved', rows: SAVED_FILTER_ROWS, count: 2 },
+  { name: 'the saved places', path: SAVED_PATH, rows: SAVED_FILTER_ROWS, count: 2 },
 ];
 const ELSEWHERE: [region: string, category: SavedItemCategory][] = [
-  ['toscana', 'WINE'],
+  [OTHER_REGION_ID, 'WINE'],
   ['lazio', 'EVENT'],
   ['veneto', 'EXPERIENCE'],
   ['sicilia', 'PLACE'],
@@ -81,31 +81,19 @@ const roomAboveBar = (row: Locator) =>
     return barTop - Math.max(...Array.from(items, (item) => item.getBoundingClientRect().bottom));
   });
 
-async function openNarrow(page: Page, path: string): Promise<void> {
-  await mockBackend(page);
-  await page.route(SAVED_REQUEST, (route) =>
-    route.fulfill({
-      headers: CORS,
-      json: {
-        data: SPREAD_ITEMS,
-        total: SPREAD_ITEMS.length,
-        limit: SPREAD_ITEMS.length,
-        offset: 0,
-      },
-    }),
-  );
-  await page.setViewportSize({ width: SMALL_PHONE, height: PHONE_HEIGHT });
-  await page.goto(path);
-  await expect(mainContent(page)).toBeFocused();
-}
+/** Opens a page on the narrowest phone, with saved places enough to overflow their filters. */
+const openNarrow = (page: Page, path: string) =>
+  openShell(page, {
+    path,
+    width: SMALL_PHONE_WIDTH,
+    intercept: () =>
+      page.route(SAVED_REQUEST, (route) => route.fulfill(savedListReply(SPREAD_ITEMS))),
+  });
 
 async function openAnswer(page: Page, answer: RichChatResponse): Promise<void> {
   await openNarrow(page, '/');
-  await page.route(CHAT_STREAM_REQUEST, (route) =>
-    route.fulfill({ ...answerStream(answer), headers: CORS }),
-  );
-  await composer(page).fill('Quali vini?');
-  await composer(page).press('Enter');
+  await page.route(CHAT_STREAM_REQUEST, (route) => route.fulfill(answerReply(answer)));
+  await sendQuestion(page, 'Quali vini?');
 }
 
 test.describe('with a mouse', () => {
@@ -137,10 +125,10 @@ test.describe('with a mouse', () => {
   }
 
   test('a row that fits shows no bar', async ({ page }) => {
-    await openNarrow(page, '/saved');
+    await openNarrow(page, SAVED_PATH);
     await expect(savedFilters(page)).toHaveCount(2);
 
-    await page.setViewportSize({ width: WIDE, height: PHONE_HEIGHT });
+    await page.setViewportSize({ width: DESKTOP_WIDTH, height: VIEWPORT_HEIGHT });
 
     for (const filters of await savedFilters(page).all()) {
       expect(await measureScroller(filters)).toMatchObject({ overflows: false, bar: 0 });
@@ -148,7 +136,7 @@ test.describe('with a mouse', () => {
   });
 
   test('dragging the bar scrolls the row the way the thumb moves', async ({ page }) => {
-    await openNarrow(page, '/saved');
+    await openNarrow(page, SAVED_PATH);
     const filters = categoryFilters(page).locator('..');
     const bounds = (await filters.boundingBox())!;
     const barMiddle = bounds.y + bounds.height - (await measureScroller(filters)).bar / 2;
@@ -158,23 +146,23 @@ test.describe('with a mouse', () => {
     await page.mouse.move(bounds.x + THUMB_GRIP + DRAG_DISTANCE, barMiddle, { steps: 5 });
     await page.mouse.up();
 
-    await expect.poll(() => filters.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+    await expect.poll(scrolledSideways(filters)).toBeGreaterThan(0);
   });
 
   test('the wheel scrolls the saved filters that overflow', async ({ page }) => {
-    await openNarrow(page, '/saved');
+    await openNarrow(page, SAVED_PATH);
     await expect(savedFilters(page)).toHaveCount(2);
 
     for (const filters of await savedFilters(page).all()) {
       await filters.hover();
       await page.mouse.wheel(0, WHEEL_STEP);
 
-      await expect.poll(() => filters.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+      await expect.poll(scrolledSideways(filters)).toBeGreaterThan(0);
     }
   });
 
   test('a row that stops overflowing after a drag still takes clicks', async ({ page }) => {
-    await openNarrow(page, '/saved');
+    await openNarrow(page, SAVED_PATH);
     const museums = optionNamed(categoryFilters(page), 'Museo');
     const filtersBox = (await categoryFilters(page).boundingBox())!;
     const middleY = filtersBox.y + filtersBox.height / 2;
@@ -183,13 +171,13 @@ test.describe('with a mouse', () => {
     await page.mouse.move(filtersBox.x, middleY);
     await page.mouse.up();
 
-    await page.setViewportSize({ width: WIDE, height: PHONE_HEIGHT });
+    await page.setViewportSize({ width: DESKTOP_WIDTH, height: VIEWPORT_HEIGHT });
     await museums.click();
 
     await expect(museums).toHaveAttribute('aria-selected', 'true');
   });
 
-  for (const path of [REGION_PATH, PLACE_PATH, '/saved']) {
+  for (const path of [REGION_PATH, PLACE_PATH, SAVED_PATH]) {
     test(`the path at the top of ${path} draws no bar while it fits`, async ({ page }) => {
       await openNarrow(page, path);
       const trail = breadcrumb(page);

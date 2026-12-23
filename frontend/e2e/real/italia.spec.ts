@@ -31,6 +31,7 @@ import {
   savedHeading,
   sendButton,
   streamingCursor,
+  SUGGESTED_FULL_PROMPT,
   suggestedPrompt,
   themeChoice,
   themeControl,
@@ -91,7 +92,7 @@ async function savedNames(page: Page, session: Session): Promise<Set<string>> {
  * as saving and removing one of its own would lose it. Skips the test when the answer has none.
  */
 async function saveAPlace(page: Page, session: Session): Promise<string> {
-  await ask(page, 'Quali sono le migliori attrazioni da visitare a Trieste?');
+  await ask(page, SUGGESTED_FULL_PROMPT);
   const taken = await savedNames(page, session);
   const labels = await saveButton(page).evaluateAll((buttons) =>
     buttons.map((button) => button.getAttribute('aria-label')!),
