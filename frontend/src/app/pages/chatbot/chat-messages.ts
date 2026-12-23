@@ -55,6 +55,16 @@ export function withChunk(answer: ChatMessage, { data, done }: StreamChunk): Cha
 }
 
 /**
+ * @param answer - an answer of the assistant
+ * @returns whether it holds neither text nor anything else that would be shown
+ */
+export function hasNothingToShow({ content, richContent }: ChatMessage): boolean {
+  if (content) return false;
+  const { images, links, map_links, tables, sources } = richContent ?? noRichContent();
+  return [images, links, map_links, tables, sources].every((items) => items.length === 0);
+}
+
+/**
  * @param messages - the conversation
  * @returns what the model is told of it: the latest messages that are complete and say something
  */

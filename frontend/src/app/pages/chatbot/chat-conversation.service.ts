@@ -13,12 +13,13 @@ import { Observable, Subscription } from 'rxjs';
 
 import { ChatMessage, StreamChunk } from '../../models/chat.model';
 import { ChatActionsService } from '../../services/chat-actions.service';
-import { ChatService, UserFacingError } from '../../services/chat.service';
+import { ChatService, NO_ANSWER_MESSAGE, UserFacingError } from '../../services/chat.service';
 import { ExploreService } from '../../services/explore.service';
 import { GeolocationService } from '../../services/geolocation.service';
 import { RegionService } from '../../services/region.service';
 import {
   announcementOf,
+  hasNothingToShow,
   historyOf,
   pendingAnswer,
   questionMessage,
@@ -66,8 +67,9 @@ export class ChatConversationService {
   }
 
   /**
-   * Asks a question and streams the answer into the conversation. It empties the composer's draft.
-   * A blank question, or one asked while an answer is on its way, is ignored.
+   * Asks a question and streams the answer into the conversation. It empties the composer's draft
+   * if that is the question being asked. A blank question, or one asked while an answer is on its
+   * way, is ignored.
    *
    * @param question - what to ask
    * @param lang - set when the question comes from a prompt whose language is known
@@ -80,7 +82,8 @@ export class ChatConversationService {
     const answer = pendingAnswer();
     const earlier = this.messageList().map((message) => ({ ...message, suggestions: undefined }));
     this.messageList.set([...earlier, asked, answer]);
-    this.chatActions.draft.set('');
+    // A suggested or repeated question must not cost the user what they were typing.
+    if (this.chatActions.draft().trim() === text) this.chatActions.draft.set('');
     this.completedSummary.set('');
     this.answering.set(true);
     this.stream(text, answer.id, historyOf([...earlier, asked]));
@@ -148,13 +151,20 @@ export class ChatConversationService {
     this.answering.set(false);
   }
 
+  // The stream can close without any chunk having said that the answer is done.
   private finish(answerId: string, question: string): void {
-    const content = this.messageList().find((message) => message.id === answerId)?.content ?? '';
-    const suggestions = followUpSuggestions(question, this.exploreService.prompts());
-    if (suggestions.length) {
-      this.update(answerId, (answer) => ({ ...answer, suggestions }));
+    const answer = this.messageList().find((message) => message.id === answerId);
+    if (!answer || hasNothingToShow(answer)) {
+      this.fail(answerId, new UserFacingError(NO_ANSWER_MESSAGE));
+      return;
     }
-    this.completedSummary.set(announcementOf(content, suggestions.length));
+    const suggestions = followUpSuggestions(question, this.exploreService.prompts());
+    this.update(answerId, (finished) => ({
+      ...finished,
+      isStreaming: false,
+      suggestions: suggestions.length ? suggestions : undefined,
+    }));
+    this.completedSummary.set(announcementOf(answer.content, suggestions.length));
     this.answering.set(false);
   }
 

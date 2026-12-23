@@ -8,7 +8,9 @@ import { ChatRequest, StreamChunk, UserLocation } from '../models/chat.model';
 const EVENT_PREFIX = 'data: ';
 const UNAUTHORIZED = 401;
 const SESSION_EXPIRED_MESSAGE = 'Sessione scaduta. Accedi di nuovo';
-const NO_ANSWER_MESSAGE = 'Nessuna risposta dal server';
+
+/** What the user is told when a request brings back no answer at all. */
+export const NO_ANSWER_MESSAGE = 'Nessuna risposta dal server';
 
 /** A failure whose message was written for the user, unlike a technical one. */
 export class UserFacingError extends Error {}
@@ -24,9 +26,9 @@ function parseChunk(line: string): StreamChunk | null {
   }
 }
 
+// The server's text is for the log only: it is not always Italian or meant for the user.
 function serverError(chunk: StreamChunk): Error {
-  const written = chunk.data?.text;
-  return written ? new UserFacingError(written) : new Error('Stream error');
+  return new Error(chunk.data?.text || 'Stream error');
 }
 
 /** Hands one line of the stream on, and says whether it ended the stream. */

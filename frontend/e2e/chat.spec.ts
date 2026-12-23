@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Request, type Route } from '@playwright/test';
-import type { RichChatResponse } from '../src/app/models/chat.model';
+import type { StreamChunk } from '../src/app/models/chat.model';
 import { mockBackend, type RecordedRequest } from './support/mock-backend';
 import { CHAT_ANSWER, COMUNI } from './support/mock-data';
 
@@ -50,6 +50,7 @@ const failure = (page: Page) => log(page).getByRole('alert');
 const retryButton = (page: Page) =>
   log(page).getByRole('button', { name: 'Riprova ad inviare il messaggio' });
 const typingDots = (page: Page) => log(page).locator('.typing');
+const streamingCursor = (page: Page) => log(page).locator('.cursor');
 const announcement = (page: Page) => content(page).locator('[role="status"][aria-atomic="true"]');
 const saveButton = (page: Page, name: string) =>
   log(page).getByRole('button', { name: `Salva ${name} nei preferiti` });
@@ -81,17 +82,16 @@ async function ask(page: Page): Promise<void> {
   await expect(source(page)).toBeVisible();
 }
 
-const streamBody = (data: Partial<RichChatResponse>) =>
-  `data: ${JSON.stringify({ type: 'complete', done: true, data })}\n\n`;
-
-const streamReply = (data: Partial<RichChatResponse>) => ({
+const events = (...chunks: StreamChunk[]) => ({
   status: OK,
   contentType: 'text/event-stream',
   headers: CORS,
-  body: streamBody(data),
+  body: chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join(''),
 });
 
-async function answerWith(page: Page, data: Partial<RichChatResponse>): Promise<void> {
+const streamReply = (data: StreamChunk['data']) => events({ type: 'complete', done: true, data });
+
+async function answerWith(page: Page, data: StreamChunk['data']): Promise<void> {
   await page.route(CHAT_STREAM, (route) => route.fulfill(streamReply(data)));
 }
 
@@ -205,6 +205,59 @@ test('a failed answer is reported in Italian and can be asked again', async ({ p
   await expect(failure(page)).toHaveCount(0);
   await expect(userMessage(page, QUESTION)).toHaveCount(1);
   expect(attempts).toBe(2);
+});
+
+test('the text of a server error never reaches the page', async ({ page }) => {
+  const serverText = 'Error generating response';
+  await openChat(page);
+  await page.route(CHAT_STREAM, (route) =>
+    route.fulfill(events({ type: 'error', done: true, data: { text: serverText } })),
+  );
+
+  await send(page);
+
+  await expect(failure(page)).toContainText(FALLBACK_ERROR);
+  await expect(failure(page)).not.toContainText(serverText);
+});
+
+test('an answer whose stream ends early is finished all the same', async ({ page }) => {
+  await openChat(page);
+  await page.route(CHAT_STREAM, (route) =>
+    route.fulfill(events({ type: 'partial', done: false, data: CHAT_ANSWER })),
+  );
+
+  await send(page);
+
+  await expect(source(page)).toBeVisible();
+  await expect(streamingCursor(page)).toHaveCount(0);
+  await expect(announcement(page)).toContainText("Risposta dell'assistente:");
+});
+
+test('a stream with nothing in it is a failure that can be retried', async ({ page }) => {
+  await openChat(page);
+  await page.route(CHAT_STREAM, (route) => route.fulfill(events()));
+
+  await send(page);
+
+  await expect(failure(page)).toContainText('Nessuna risposta dal server');
+  await expect(retryButton(page)).toBeEnabled();
+  await expect(typingDots(page)).toHaveCount(0);
+});
+
+test('what is being typed stays through a suggested question and a retry', async ({ page }) => {
+  const draft = 'Una domanda che sto scrivendo';
+  await openChat(page);
+  await page.route(CHAT_STREAM, (route) => route.fulfill({ status: SERVER_ERROR, headers: CORS }));
+  await composer(page).fill(draft);
+
+  await suggestedPrompt(page).click();
+
+  await expect(failure(page)).toBeVisible();
+  await expect(composer(page)).toHaveValue(draft);
+  const retried = page.waitForRequest(chatRequest);
+  await retryButton(page).click();
+  await retried;
+  await expect(composer(page)).toHaveValue(draft);
 });
 
 test('the page has one heading: the region while empty, then the chat', async ({ page }) => {

@@ -30,6 +30,8 @@ const PROMPTS: ExploreCategory[] = [
   },
 ];
 const FALLBACK = 'Qualcosa è andato storto. Riprova';
+const NO_ANSWER = 'Nessuna risposta dal server';
+const LINK = { text: 'Strada', url: 'https://example.com' };
 
 /** One answer the fake chat service is streaming. */
 interface FakeStream {
@@ -54,10 +56,12 @@ describe('ChatConversationService', () => {
   const contents = () => messages().map((message) => message.content);
   const sentHistory = () => streamMessage.mock.lastCall![1] as string[];
 
-  function answer(text: string): void {
-    stream().chunks.next({ type: 'complete', data: { text }, done: true });
+  function answerWith(data: StreamChunk['data']): void {
+    stream().chunks.next({ type: 'complete', data, done: true });
     stream().chunks.complete();
   }
+
+  const answer = (text: string) => answerWith({ text });
 
   function openStream(): Observable<StreamChunk> {
     const opened: FakeStream = { chunks: new Subject(), aborted: false };
@@ -136,17 +140,74 @@ describe('ChatConversationService', () => {
       service.send(`domanda ${exchange}`);
       answer(`risposta ${exchange}`);
     }
-    service.send('senza risposta');
-    answer('');
+    service.send('solo collegamenti');
+    answerWith({ links: [LINK] });
 
     service.send('ultima');
 
     expect(sentHistory()).toHaveLength(20);
     expect(sentHistory().slice(-3)).toEqual([
       'assistant: risposta 11',
-      'user: senza risposta',
+      'user: solo collegamenti',
       'user: ultima',
     ]);
+  });
+
+  it('keeps what is typed when another question is sent', () => {
+    chatActions.draft.set('la mia bozza');
+
+    service.send('Top cose da vedere');
+
+    expect(chatActions.draft()).toBe('la mia bozza');
+  });
+
+  it('keeps what is typed when a failed question is asked again', () => {
+    service.send('Quali vini?');
+    stream().chunks.error(new Error('HTTP 500'));
+    chatActions.draft.set('la mia bozza');
+
+    service.retry(lastMessage().id);
+
+    expect(chatActions.draft()).toBe('la mia bozza');
+  });
+
+  it('finishes an answer whose stream ends without saying it is done', () => {
+    prompts.set(PROMPTS);
+    service.send('uno');
+    stream().chunks.next({ type: 'partial', data: { text: 'Ecco' }, done: false });
+
+    stream().chunks.complete();
+
+    expect(lastMessage()).toMatchObject({ content: 'Ecco', isStreaming: false });
+    expect(lastMessage().isError).toBeUndefined();
+    expect(lastMessage().suggestions).toHaveLength(3);
+    expect(service.isAnswering()).toBe(false);
+    expect(service.announcement()).toContain("Risposta dell'assistente: Ecco");
+  });
+
+  it.each<[string, StreamChunk[]]>([
+    ['no chunk', []],
+    ['only empty chunks', [{ type: 'partial', data: { text: '', links: [] }, done: false }]],
+  ])('shows a stream that brought %s as a failure to retry', (_, chunks) => {
+    service.send('Quali vini?');
+    chunks.forEach((chunk) => stream().chunks.next(chunk));
+
+    stream().chunks.complete();
+
+    expect(lastMessage()).toMatchObject({ content: NO_ANSWER, isError: true, isStreaming: false });
+    expect(handleError).toHaveBeenCalledOnce();
+    expect(service.isAnswering()).toBe(false);
+    service.retry(lastMessage().id);
+    expect(streamMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes an answer of rich content alone as an answer', () => {
+    service.send('Quali vini?');
+
+    answerWith({ links: [LINK] });
+
+    expect(lastMessage().isError).toBeUndefined();
+    expect(lastMessage().isStreaming).toBe(false);
   });
 
   it.each(['', '   '])('ignores the blank question %o', (question) => {
@@ -166,10 +227,9 @@ describe('ChatConversationService', () => {
   });
 
   it('fills the answer chunk by chunk, keeping what a chunk leaves out', () => {
-    const link = { text: 'Strada', url: 'https://example.com' };
     service.send('Quali vini?');
 
-    stream().chunks.next({ type: 'partial', data: { text: 'Il', links: [link] }, done: false });
+    stream().chunks.next({ type: 'partial', data: { text: 'Il', links: [LINK] }, done: false });
 
     expect(lastMessage().content).toBe('Il');
     expect(lastMessage().isStreaming).toBe(true);
@@ -177,7 +237,7 @@ describe('ChatConversationService', () => {
     stream().chunks.next({ type: 'complete', data: { text: 'Il Friuli' }, done: true });
 
     expect(lastMessage().content).toBe('Il Friuli');
-    expect(lastMessage().richContent?.links).toEqual([link]);
+    expect(lastMessage().richContent?.links).toEqual([LINK]);
     expect(lastMessage().isStreaming).toBe(false);
   });
 

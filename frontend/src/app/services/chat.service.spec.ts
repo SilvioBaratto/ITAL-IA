@@ -197,15 +197,19 @@ describe('ChatService', () => {
     expect(failure).toHaveProperty('message', 'Nessuna risposta dal server');
   });
 
-  it('passes on the message the server wrote for the user', async () => {
+  it('keeps the text of a server error for the log, not for the user', async () => {
     setup();
-    const errorChunk: StreamChunk = { type: 'error', data: { text: 'Riprova più tardi' }, done: true };
+    const errorChunk: StreamChunk = {
+      type: 'error',
+      data: { text: 'Error generating response' },
+      done: true,
+    };
     fetchSpy.mockReturnValue(Promise.resolve(makeStreamResponse(sseLines(errorChunk))));
 
     const failure = await failureOf(service.streamMessage('q', []));
 
-    expect(failure).toBeInstanceOf(UserFacingError);
-    expect(failure).toHaveProperty('message', 'Riprova più tardi');
+    expect(failure).not.toBeInstanceOf(UserFacingError);
+    expect(failure).toHaveProperty('message', 'Error generating response');
   });
 
   it.each([
