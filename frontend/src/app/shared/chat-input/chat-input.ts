@@ -1,8 +1,11 @@
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  inject,
+  Injector,
   input,
   output,
   viewChild,
@@ -10,11 +13,13 @@ import {
 import { MatIconButton } from '@angular/material/button';
 import { LucideDynamicIcon } from '@lucide/angular';
 
+import { QUESTION_MAX_LENGTH } from '../../models/chat.model';
 import { icons } from '../icons';
 
 /**
  * The chat composer: a pill holding a text field, which grows with its text up to a limit, and the
- * send button. It keeps no text of its own.
+ * send button. The field takes no more than the longest question the API accepts, and says when
+ * that is reached. It keeps no text of its own.
  */
 @Component({
   selector: 'app-chat-input',
@@ -25,7 +30,9 @@ import { icons } from '../icons';
         #inputEl
         cdkTextareaAutosize
         aria-label="Messaggio"
+        aria-describedby="chat-input-limit"
         placeholder="Chiedimi qualsiasi cosa sull'Italia"
+        [maxLength]="maxLength"
         [value]="userInput()"
         [disabled]="isLoading()"
         (input)="onInputChange($event)"
@@ -41,6 +48,12 @@ import { icons } from '../icons';
         <svg matButtonIcon [lucideIcon]="icons.arrowUp" strokeWidth="2" aria-hidden="true"></svg>
       </button>
     </form>
+    <!-- The region stays in the page: a screen reader may not read one that arrives with its words. -->
+    <div id="chat-input-limit" aria-live="polite">
+      @if (userInput().length >= maxLength) {
+        <p class="limit-hint">Massimo {{ maxLength }} caratteri</p>
+      }
+    </div>
   `,
   styleUrl: './chat-input.scss',
   // The document is declared English, and the composer is Italian.
@@ -49,6 +62,7 @@ import { icons } from '../icons';
 })
 export class ChatInputComponent {
   protected readonly icons = icons;
+  protected readonly maxLength = QUESTION_MAX_LENGTH;
   readonly userInput = input<string>('');
   readonly isLoading = input<boolean>(false);
 
@@ -56,6 +70,7 @@ export class ChatInputComponent {
   readonly inputChange = output<string>();
 
   private readonly inputEl = viewChild<ElementRef<HTMLTextAreaElement>>('inputEl');
+  private readonly injector = inject(Injector);
 
   protected onInputChange(event: Event): void {
     this.inputChange.emit((event.target as HTMLTextAreaElement).value);
@@ -69,9 +84,13 @@ export class ChatInputComponent {
   }
 
   protected onSend(): void {
-    const text = this.userInput().trim();
-    if (!text || this.isLoading()) return;
+    // Read from the field: the bound input lags behind the typing until the next render.
+    const field = this.inputEl()?.nativeElement;
+    const text = field?.value.trim();
+    if (!field || !text || this.isLoading()) return;
     this.send.emit(text);
+    // A draft typed and cleared within one render leaves the binding as it was, and the field full.
+    afterNextRender(() => (field.value = this.userInput()), { injector: this.injector });
   }
 
   /** Moves the keyboard focus to the text field. */

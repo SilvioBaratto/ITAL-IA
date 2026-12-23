@@ -11,12 +11,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription } from 'rxjs';
 
-import { ChatMessage, StreamChunk } from '../../models/chat.model';
+import { ChatMessage, QUESTION_MAX_LENGTH, StreamChunk } from '../../models/chat.model';
 import { ChatActionsService } from '../../services/chat-actions.service';
 import { ChatService, NO_ANSWER_MESSAGE, UserFacingError } from '../../services/chat.service';
 import { ExploreService } from '../../services/explore.service';
 import { GeolocationService } from '../../services/geolocation.service';
 import { RegionService } from '../../services/region.service';
+import { cutToLength } from '../../shared/cut-to-length';
 import {
   announcementOf,
   hasNothingToShow,
@@ -68,14 +69,16 @@ export class ChatConversationService {
 
   /**
    * Asks a question and streams the answer into the conversation. It empties the composer's draft
-   * if that is the question being asked. A blank question, or one asked while an answer is on its
-   * way, is ignored.
+   * if that is the question being asked. A question longer than the API accepts is shortened to
+   * that length, and shown as sent. A blank question, or one asked while an answer is on its way,
+   * is ignored.
    *
    * @param question - what to ask
    * @param lang - set when the question comes from a prompt whose language is known
    */
   send(question: string, lang?: string): void {
-    const text = question.trim();
+    const typed = question.trim();
+    const text = cutToLength(typed, QUESTION_MAX_LENGTH);
     if (!text || this.answering()) return;
 
     const asked = questionMessage(text, lang);
@@ -83,7 +86,7 @@ export class ChatConversationService {
     const earlier = this.messageList().map((message) => ({ ...message, suggestions: undefined }));
     this.messageList.set([...earlier, asked, answer]);
     // A suggested or repeated question must not cost the user what they were typing.
-    if (this.chatActions.draft().trim() === text) this.chatActions.draft.set('');
+    if (this.chatActions.draft().trim() === typed) this.chatActions.draft.set('');
     this.completedSummary.set('');
     this.answering.set(true);
     this.stream(text, answer.id, historyOf([...earlier, asked]));

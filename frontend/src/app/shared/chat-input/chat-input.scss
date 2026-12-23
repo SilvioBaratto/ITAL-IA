@@ -55,6 +55,14 @@ textarea {
   }
 }
 
+// In line with the text of the field above it.
+.limit-hint {
+  margin: 4px 0 0;
+  padding-inline: 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
 .composer-send {
   @include mat.icon-button-overrides(
     (

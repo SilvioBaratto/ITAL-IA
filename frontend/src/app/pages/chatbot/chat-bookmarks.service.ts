@@ -6,6 +6,7 @@ import { SavedItemCategory, SaveItemRequest } from '../../models/saved-item.mode
 import { RegionService } from '../../services/region.service';
 import { SavedItemsService } from '../../services/saved-items.service';
 import { ToastService } from '../../services/toast.service';
+import { cutToLength } from '../../shared/cut-to-length';
 
 /** The kinds of thing in an answer that can be bookmarked. */
 export type BookmarkKind = 'image' | 'link' | 'map';
@@ -21,6 +22,13 @@ export interface BookmarkTarget {
 
 const URL_FIELD = { image: 'imageUrl', link: 'website', map: 'mapsUrl' } as const;
 
+// The API refuses a bookmark whose name or address goes beyond these.
+const NAME_MAX_LENGTH = 500;
+const URL_MAX_LENGTH = 1000;
+// It takes an address only with its scheme and both slashes written out.
+const ABSOLUTE_WEB_ADDRESS = /^https?:\/\//i;
+const UNSENDABLE_ADDRESS_MESSAGE = 'Bookmark saved without its address: the API would refuse it';
+
 const NAME_CATEGORIES: [SavedItemCategory, RegExp][] = [
   ['RESTAURANT', /ristorante|osteria|trattoria|bar|café|cafe|pizzeria|locanda/],
   ['MUSEUM', /museo|galleria|pinacoteca|fondazione|mostra/],
@@ -30,6 +38,13 @@ const NAME_CATEGORIES: [SavedItemCategory, RegExp][] = [
 ];
 
 const removalFailure = (name: string) => `Impossibile rimuovere "${name}" dai preferiti`;
+
+// The name a thing is saved under, which is also the one it has to be looked up by.
+const savedName = (name: string) => cutToLength(name, NAME_MAX_LENGTH);
+
+function isSendable(url: string): boolean {
+  return url.length <= URL_MAX_LENGTH && ABSOLUTE_WEB_ADDRESS.test(url) && URL.canParse(url);
+}
 
 /**
  * The bookmarks offered inside chat answers. It belongs to the app rather than to the chat page,
@@ -60,23 +75,19 @@ export class ChatBookmarksService {
 
   /** Whether it is among the saved items of the selected region, as far as the loaded list tells. */
   isSaved(name: string, category: SavedItemCategory): boolean {
-    return this.savedItems.isSaved(name, this.regionService.selectedRegion().id, category);
+    const region = this.regionService.selectedRegion().id;
+    return this.savedItems.isSaved(savedName(name), region, category);
   }
 
   /**
    * Saves the thing, or removes it when it is saved, and offers to undo that. It does nothing while
    * the previous change of it is unanswered. A failure is told to the user and reported.
    *
-   * @param target - the thing to save or remove
+   * @param target - the thing to save or remove; a name longer than the API takes is shortened, and
+   *   an address it would refuse is left out and reported
    */
-  toggle({ kind, name, url, richContent }: BookmarkTarget): void {
-    const item: SaveItemRequest = {
-      name,
-      category: this.categoryOf(name, richContent),
-      region: this.regionService.selectedRegion().id,
-      description: name,
-      [URL_FIELD[kind]]: url,
-    };
+  toggle(target: BookmarkTarget): void {
+    const item = this.requestFor(target);
     const key = `${item.name}:${item.region}:${item.category}`;
     // The list changes before the server answers, so a second press would send the opposite
     // request while the first is still on its way.
@@ -84,6 +95,23 @@ export class ChatBookmarksService {
 
     if (this.isSaved(item.name, item.category)) this.removeWithUndo(key, item);
     else this.saveWithUndo(key, item);
+  }
+
+  private requestFor({ kind, name, url, richContent }: BookmarkTarget): SaveItemRequest {
+    const shortened = savedName(name);
+    return {
+      name: shortened,
+      category: this.categoryOf(name, richContent),
+      region: this.regionService.selectedRegion().id,
+      description: shortened,
+      ...this.addressOf(kind, url),
+    };
+  }
+
+  private addressOf(kind: BookmarkKind, url: string): Partial<SaveItemRequest> {
+    if (isSendable(url)) return { [URL_FIELD[kind]]: url };
+    this.errorHandler.handleError(new Error(UNSENDABLE_ADDRESS_MESSAGE));
+    return {};
   }
 
   private saveWithUndo(key: string, item: SaveItemRequest): void {

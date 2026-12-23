@@ -6,8 +6,9 @@ import { icons } from '../../shared/icons';
 import { ChatBookmarkButtonComponent } from './chat-bookmark-button';
 
 /**
- * The pictures, links and places of an answer, each with its bookmark. Their addresses come from
- * the model and reach the page only through bindings, which Angular sanitises.
+ * The pictures, links and places of an answer, each with a bookmark when it has a name to be saved
+ * under. Their addresses come from the model and reach the page only through bindings, which
+ * Angular sanitises.
  */
 @Component({
   selector: 'app-chat-answer-media',
@@ -57,12 +58,14 @@ import { ChatBookmarkButtonComponent } from './chat-bookmark-button';
               <svg [lucideIcon]="icons.externalLink" strokeWidth="2" aria-hidden="true"></svg>
               {{ link.text }}
             </a>
-            <app-chat-bookmark-button
-              kind="link"
-              [name]="link.text"
-              [url]="link.url"
-              [richContent]="richContent()"
-            />
+            @if (link.text) {
+              <app-chat-bookmark-button
+                kind="link"
+                [name]="link.text"
+                [url]="link.url"
+                [richContent]="richContent()"
+              />
+            }
           </span>
         }
       </div>
@@ -79,12 +82,14 @@ import { ChatBookmarkButtonComponent } from './chat-bookmark-button';
                 <span class="place-address">{{ place.address }}</span>
               </span>
             </a>
-            <app-chat-bookmark-button
-              kind="map"
-              [name]="place.place_name"
-              [url]="place.maps_url"
-              [richContent]="richContent()"
-            />
+            @if (place.place_name) {
+              <app-chat-bookmark-button
+                kind="map"
+                [name]="place.place_name"
+                [url]="place.maps_url"
+                [richContent]="richContent()"
+              />
+            }
           </div>
         }
       </div>

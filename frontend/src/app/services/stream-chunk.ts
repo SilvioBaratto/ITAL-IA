@@ -1,6 +1,7 @@
-import { RichChatResponse, StreamChunk } from '../models/chat.model';
+import { CHAT_ITEM_CATEGORIES, RichChatResponse, StreamChunk } from '../models/chat.model';
 
 const EVENT_PREFIX = 'data: ';
+const KNOWN_CATEGORIES: readonly unknown[] = CHAT_ITEM_CATEGORIES;
 const CHUNK_TYPES: unknown[] = ['partial', 'complete', 'error'];
 const WEB_PROTOCOLS = ['http:', 'https:'];
 // Says nothing of the line itself, which holds what the model wrote.
@@ -44,7 +45,8 @@ const DATA_CHECKS: Record<keyof RichChatResponse, Check> = {
   map_links: isListOf(hasFields({ place_name: isText, maps_url: isWebAddress })),
   tables: isListOf(hasFields({ headers: Array.isArray, rows: isListOf(Array.isArray) })),
   sources: isListOf(hasFields({ url: isWebAddress })),
-  item_categories: isListOf(hasFields({ name: isText, category: isText })),
+  // The category is not checked here: an unknown one must not cost the whole answer.
+  item_categories: isListOf(hasFields({ name: isText })),
 };
 
 function isData(data: unknown): boolean {
@@ -61,6 +63,13 @@ function isSentChunk(value: unknown): value is SentChunk {
   return isData(value['data']);
 }
 
+function withKnownCategories(data: StreamChunk['data']): StreamChunk['data'] {
+  const { item_categories } = data;
+  if (!item_categories) return data;
+  const known = item_categories.filter(({ category }) => KNOWN_CATEGORIES.includes(category));
+  return { ...data, item_categories: known };
+}
+
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -75,7 +84,8 @@ function parseJson(text: string): unknown {
  * shape is checked before the app relies on it.
  *
  * @param line - a line of the response, without its newline
- * @returns the chunk it carries, or `null` for a line that is no event
+ * @returns the chunk it carries, without the item categories the app does not know, or `null` for a
+ *   line that is no event
  * @throws when the line is an event that does not carry a chunk the app can use; the error does not
  *   repeat what the line held
  */
@@ -84,5 +94,5 @@ export function readChunk(line: string): StreamChunk | null {
   if (!event.startsWith(EVENT_PREFIX)) return null;
   const chunk = parseJson(event.slice(EVENT_PREFIX.length));
   if (!isSentChunk(chunk)) throw new Error(UNUSABLE_EVENT_MESSAGE);
-  return { ...chunk, data: chunk.data ?? {} };
+  return { ...chunk, data: withKnownCategories(chunk.data ?? {}) };
 }

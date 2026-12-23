@@ -16,6 +16,8 @@ import { BookmarkTarget, ChatBookmarksService } from './chat-bookmarks.service';
 const REGION = 'friuli-venezia-giulia';
 const NAME = 'Cantina Rossi';
 const URL = 'https://example.com/cantina';
+const NAME_LIMIT = 500;
+const URL_LIMIT = 1000;
 const LINK: BookmarkTarget = { kind: 'link', name: NAME, url: URL };
 const SAVE_REQUEST = {
   name: NAME,
@@ -126,6 +128,45 @@ describe('ChatBookmarksService', () => {
       [field]: URL,
     });
     expect(saving.timesSent()).toBe(1);
+  });
+
+  it.each([
+    ['a longer name is cut', 'a'.repeat(NAME_LIMIT + 100), 'a'.repeat(NAME_LIMIT)],
+    ['the cut halves no character', `${'a'.repeat(NAME_LIMIT - 1)}🍷`, 'a'.repeat(NAME_LIMIT - 1)],
+  ])('saves a name the API takes: %s', (_, name, sent) => {
+    service.toggle({ ...LINK, name });
+
+    expect(savedItems.save.mock.lastCall![0]).toMatchObject({ name: sent, description: sent });
+  });
+
+  it('finds a long name again under what it was saved as', () => {
+    service.isSaved('a'.repeat(NAME_LIMIT + 100), 'PLACE');
+
+    expect(savedItems.isSaved).toHaveBeenCalledWith('a'.repeat(NAME_LIMIT), REGION, 'PLACE');
+  });
+
+  it('keeps an address of the longest length the API takes', () => {
+    const url = `${URL}/${'a'.repeat(URL_LIMIT - URL.length - 1)}`;
+
+    service.toggle({ ...LINK, url });
+
+    expect(savedItems.save).toHaveBeenCalledWith({ ...SAVE_REQUEST, website: url });
+    expect(handleError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['one too long', `${URL}/${'a'.repeat(URL_LIMIT - URL.length)}`],
+    ['one within the app', '/cantina'],
+    ['one without its slashes', 'https:example.com'],
+  ])('saves without an address the API would refuse, and reports it: %s', (_, url) => {
+    service.toggle({ ...LINK, url });
+
+    const request = savedItems.save.mock.lastCall![0] as Record<string, unknown>;
+    expect(request).toMatchObject({ name: NAME, description: NAME });
+    expect(request['website']).toBeUndefined();
+    expect(handleError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Bookmark saved without its address: the API would refuse it'),
+    );
   });
 
   it('says what it saved and offers to take it back', () => {

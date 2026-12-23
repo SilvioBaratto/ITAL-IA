@@ -28,6 +28,8 @@ const FIRST_PROMPT = {
   fullPrompt: 'Quali sono le migliori attrazioni da visitare a Trieste?',
 };
 const FALLBACK_ERROR = 'Qualcosa è andato storto. Riprova';
+const QUESTION_LIMIT = 2000;
+const LIMIT_HINT = `Massimo ${QUESTION_LIMIT} caratteri`;
 
 const [SOURCE] = CHAT_ANSWER.sources;
 const [PLACE] = CHAT_ANSWER.map_links;
@@ -63,6 +65,8 @@ const noticeMessage = (page: Page) => page.locator('app-toast-snackbar .mat-mdc-
 const undoButton = (page: Page) => page.getByRole('button', { name: 'Annulla' });
 const locationButton = (page: Page) =>
   content(page).getByRole('button', { name: 'Usa la mia posizione' });
+const limitRegion = (page: Page) => content(page).locator('app-chat-input [aria-live="polite"]');
+const anyBookmarkButton = (page: Page) => log(page).getByRole('button', { name: /preferiti/ });
 
 async function openChat(page: Page, width = DESKTOP): Promise<{ requests: RecordedRequest[] }> {
   const backend = await mockBackend(page);
@@ -534,6 +538,58 @@ test('what can be pressed in the chat is big enough to touch', async ({ page }) 
   for (const control of controls) {
     expect(await touchTargetHeight(control)).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
   }
+});
+
+test('all that is in the field is sent, even when Enter beats the next render', async ({
+  page,
+}) => {
+  await openChat(page);
+
+  // In one task, so that nothing can be rendered between the typing and the key.
+  await composer(page).evaluate((field: HTMLTextAreaElement, question) => {
+    field.value = question;
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  }, QUESTION);
+
+  await expect(userMessage(page, QUESTION)).toBeVisible();
+  await expect(composer(page)).toHaveValue('');
+});
+
+test('the composer stops at the longest question the API takes, and says so', async ({ page }) => {
+  await openChat(page, PHONE);
+  const almostFull = 'a'.repeat(QUESTION_LIMIT - 1);
+  await composer(page).fill(almostFull);
+  // Already there with nothing in it: a live region that arrives with its words may not be read.
+  await expect(limitRegion(page)).toBeAttached();
+  await expect(limitRegion(page)).toHaveText('');
+
+  await composer(page).pressSequentially('bc');
+
+  await expect(composer(page)).toHaveValue(`${almostFull}b`);
+  await expect(limitRegion(page)).toHaveText(LIMIT_HINT);
+  await expect(limitRegion(page)).toBeInViewport();
+  await expect(composer(page)).toHaveAccessibleDescription(LIMIT_HINT);
+
+  await composer(page).press('Backspace');
+
+  await expect(limitRegion(page)).toHaveText('');
+  await expect(composer(page)).toHaveAccessibleDescription('');
+});
+
+test('nothing without a name is offered as a bookmark', async ({ page }) => {
+  await openChat(page);
+  await answerWith(page, {
+    text: 'Ecco',
+    links: [{ text: '', url: LINK.url }],
+    map_links: [{ place_name: '', address: PLACE.address, maps_url: PLACE.maps_url }],
+  });
+
+  await send(page);
+
+  await expect(answerLink(page, PLACE.address)).toBeVisible();
+  await expect(log(page).locator(`a[href="${LINK.url}"]`)).toBeVisible();
+  await expect(anyBookmarkButton(page)).toHaveCount(0);
 });
 
 test('long names and wide tables never widen a small phone', async ({ page }) => {

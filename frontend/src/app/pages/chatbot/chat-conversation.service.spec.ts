@@ -32,6 +32,13 @@ const PROMPTS: ExploreCategory[] = [
 const FALLBACK = 'Qualcosa è andato storto. Riprova';
 const NO_ANSWER = 'Nessuna risposta dal server';
 const LINK = { text: 'Strada', url: 'https://example.com' };
+// What the API takes, written out here so that a changed constant in the app does not pass unseen.
+const QUESTION_LIMIT = 2000;
+const ENTRY_LIMIT = 5000;
+const HISTORY_BYTES = 80_000;
+// One short of the limit, so that the two units of the character after it straddle the cut.
+const WIDEST_QUESTION = 'a'.repeat(QUESTION_LIMIT - 1);
+const WIDEST_ANSWER = 'a'.repeat(ENTRY_LIMIT - 'assistant: '.length - 1);
 
 /** One answer the fake chat service is streaming. */
 interface FakeStream {
@@ -377,5 +384,60 @@ describe('ChatConversationService', () => {
     page.destroy();
 
     expect(stream().aborted).toBe(true);
+  });
+
+  const sentQuestion = () => streamMessage.mock.lastCall![0] as string;
+
+  it.each([
+    ['at the limit', 'a'.repeat(QUESTION_LIMIT + 500), 'a'.repeat(QUESTION_LIMIT)],
+    ['before a character the cut would halve', `${WIDEST_QUESTION}🍷`, WIDEST_QUESTION],
+  ])('cuts a longer question %s, and shows it as sent', (_, question, sent) => {
+    service.send(question);
+
+    expect(sentQuestion()).toBe(sent);
+    expect(messages()[0].content).toBe(sent);
+  });
+
+  it('empties a draft that was sent cut short', () => {
+    const tooLong = 'a'.repeat(QUESTION_LIMIT + 1);
+    chatActions.draft.set(tooLong);
+
+    service.send(tooLong);
+
+    expect(chatActions.draft()).toBe('');
+  });
+
+  it.each([
+    ['at the limit', 'a'.repeat(ENTRY_LIMIT), ENTRY_LIMIT],
+    ['before a character the cut would halve', `${WIDEST_ANSWER}🍷`, ENTRY_LIMIT - 1],
+  ])('cuts a longer history entry %s', (_, content, length) => {
+    service.send('prima');
+    answer(content);
+
+    service.send('seconda');
+
+    expect(sentHistory()[1]).toBe(`assistant: ${content}`.slice(0, length));
+  });
+
+  it('leaves out the oldest history that would not fit in one request', () => {
+    // Three bytes to the character, so that a few answers already fill a request.
+    const wide = '中'.repeat(ENTRY_LIMIT);
+    for (let exchange = 1; exchange <= 10; exchange++) {
+      service.send(`domanda ${exchange}`);
+      answer(wide);
+    }
+
+    service.send('ultima');
+
+    const history = sentHistory();
+    const bytes = new TextEncoder().encode(JSON.stringify(history)).length;
+    expect(bytes).toBeLessThanOrEqual(HISTORY_BYTES);
+    // As much of the latest talk as fits, with no gap in it.
+    expect(bytes).toBeGreaterThan(HISTORY_BYTES / 2);
+    expect(history.slice(-3)).toEqual([
+      'user: domanda 10',
+      `assistant: ${wide}`.slice(0, ENTRY_LIMIT),
+      'user: ultima',
+    ]);
   });
 });

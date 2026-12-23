@@ -11,8 +11,11 @@ import { environment } from '../../environments/environment';
 
 const STREAM_URL = `${environment.apiUrl}chat/stream`;
 
-function sseLines(...chunks: StreamChunk[]): string[] {
-  return chunks.map((c) => `data: ${JSON.stringify(c)}\n`);
+/** A string is sent as the data of its event as it stands; anything else is written out as JSON. */
+function sseLines(...events: (string | object)[]): string[] {
+  return events.map(
+    (event) => `data: ${typeof event === 'string' ? event : JSON.stringify(event)}\n`,
+  );
 }
 
 function makeStreamResponse(lines: string[], status = 200): Response {
@@ -60,10 +63,6 @@ function errorChunkWithoutText(): Promise<Response> {
 }
 
 const COMPLETE: StreamChunk = { type: 'complete', data: { text: 'Il Friuli' }, done: true };
-
-function eventLine(payload: string | object): string {
-  return `data: ${typeof payload === 'string' ? payload : JSON.stringify(payload)}\n`;
-}
 
 const partialWith = (data: object) => ({ type: 'partial', data, done: false });
 
@@ -259,7 +258,7 @@ describe('ChatService', () => {
   it.each(UNUSABLE_EVENTS)('passes over and reports an event with %s', async (_, event) => {
     setup();
 
-    const received = await streaming(eventLine(event), eventLine(COMPLETE));
+    const received = await streaming(...sseLines(event, COMPLETE));
 
     expect(received).toEqual([COMPLETE]);
     expect(handleError).toHaveBeenCalledOnce();
@@ -270,16 +269,31 @@ describe('ChatService', () => {
   it.each(API_CHUNKS)('takes %s as the API sends it', async (_, chunk) => {
     setup();
 
-    const received = await streaming(eventLine(chunk), eventLine(COMPLETE));
+    const received = await streaming(...sseLines(chunk, COMPLETE));
 
     expect(received).toEqual(chunk.done ? [chunk] : [chunk, COMPLETE]);
     expect(handleError).not.toHaveBeenCalled();
   });
 
+  it('leaves out a category it does not know, and keeps the rest of the answer', async () => {
+    setup();
+    const known = { name: 'Cantina', category: 'WINE' };
+    const data = {
+      text: 'Il Collio',
+      item_categories: [known, { name: 'Lago', category: 'LAKE' }, { name: 'Bar' }],
+    };
+
+    const received = await streaming(...sseLines({ type: 'complete', done: true, data }));
+
+    expect(received.map((chunk) => chunk.data)).toEqual([
+      { text: 'Il Collio', item_categories: [known] },
+    ]);
+  });
+
   it('says nothing about lines that are no events', async () => {
     setup();
 
-    const received = await streaming('\n', ': ping\n', 'event: answer\n', eventLine(COMPLETE));
+    const received = await streaming('\n', ': ping\n', 'event: answer\n', ...sseLines(COMPLETE));
 
     expect(received).toEqual([COMPLETE]);
     expect(handleError).not.toHaveBeenCalled();
@@ -288,7 +302,7 @@ describe('ChatService', () => {
   it('ends on a server error that comes without any data', async () => {
     setup();
 
-    const failure = streaming(eventLine({ type: 'error', done: true }));
+    const failure = streaming(...sseLines({ type: 'error', done: true }));
 
     await expect(failure).rejects.toHaveProperty('message', 'Stream error');
     expect(handleError).not.toHaveBeenCalled();
@@ -331,20 +345,6 @@ describe('ChatService', () => {
 
     expect(failure).toBeInstanceOf(Error);
     expect(failure).not.toBeInstanceOf(UserFacingError);
-  });
-
-  it('skips malformed SSE lines and continues to valid chunks', async () => {
-    setup();
-    const lines = [
-      'data: {broken-json\n',
-      `data: ${JSON.stringify({ type: 'complete', data: { text: 'ok' }, done: true })}\n`,
-    ];
-    fetchSpy.mockReturnValue(Promise.resolve(makeStreamResponse(lines)));
-
-    const received = await collectChunks(service.streamMessage('q', []));
-
-    expect(received.length).toBe(1);
-    expect(received[0].data.text).toBe('ok');
   });
 
   it('aborts the request on unsubscription', async () => {
