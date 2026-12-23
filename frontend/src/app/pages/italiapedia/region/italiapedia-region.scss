@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use 'breakpoints' as bp;
+@use 'place-grid';
 @use '../../../shared/region-card/region-row';
 
 $column-width: 56rem;
@@ -86,17 +87,7 @@ $filters-backdrop: color-mix(in srgb, var(--mat-sys-surface) 85%, transparent);
 }
 
 .pending {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-
-  @include bp.up(medium) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @include bp.up(expanded) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  @include place-grid.grid;
 }
 
 .empty {

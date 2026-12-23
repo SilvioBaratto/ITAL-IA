@@ -1,4 +1,4 @@
-@use 'breakpoints' as bp;
+@use 'place-grid';
 
 $uppercase-tracking: 0.05em;
 $icon-size: 1rem;
@@ -37,17 +37,7 @@ $icon-size: 1rem;
 }
 
 .places {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-
-  @include bp.up(medium) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @include bp.up(expanded) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  @include place-grid.grid;
 }
 
 .below {

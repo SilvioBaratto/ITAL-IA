@@ -26,6 +26,8 @@ import { FAKE_USER, SAVED_ITEMS } from './support/mock-data';
 const PHONE = 390;
 const MEDIUM = 700;
 const DESKTOP = 1440;
+const EXPANDED_MIN_WIDTH = 840;
+const LAPTOP = 1024;
 
 const confirmation = (page: Page) => page.getByRole('alertdialog');
 const cardActions = (page: Page) => page.locator('mat-card-actions').first();
@@ -126,6 +128,24 @@ test.describe('the look carried over to Material', () => {
       await openAt(page, width, REGION_PATH);
 
       await expect(pageHeading(page, HOME_REGION)).toHaveCSS('font-size', size);
+    });
+  }
+
+  // Beside the side navigation a third column would leave the cards too narrow to read.
+  for (const [width, columns] of [
+    [PHONE, 1],
+    [EXPANDED_MIN_WIDTH, 2],
+    [LAPTOP, 3],
+    [DESKTOP, 3],
+  ]) {
+    test(`a region lists ${columns} places a row at ${width}px`, async ({ page }) => {
+      await openAt(page, width, REGION_PATH);
+      const grid = page.locator('.places').first();
+      await expect(grid).toBeVisible();
+
+      await expect
+        .poll(() => grid.evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length))
+        .toBe(columns);
     });
   }
 
