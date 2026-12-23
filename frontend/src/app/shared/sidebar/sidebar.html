@@ -66,10 +66,11 @@
     </button>
   }
 
-  <button type="button" class="sidebar-item" (click)="controls.toggleTheme()">
-    <svg [lucideIcon]="controls.isDark() ? icons.sun : icons.moon" aria-hidden="true"></svg>
+  <button type="button" class="sidebar-item" [matMenuTriggerFor]="themeMenu.menu()">
+    <svg [lucideIcon]="controls.isDark() ? icons.moon : icons.sun" aria-hidden="true"></svg>
     <span class="sidebar-item-text">{{ controls.themeLabel() }}</span>
   </button>
+  <app-theme-menu #themeMenu />
 
   <button type="button" class="sidebar-item" (click)="controls.signOut()">
     <svg [lucideIcon]="icons.logOut" aria-hidden="true"></svg>

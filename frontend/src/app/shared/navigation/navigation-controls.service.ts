@@ -5,10 +5,17 @@ import { AuthService } from '../../services/auth.service';
 import { ChatActionsService } from '../../services/chat-actions.service';
 import { GeolocationService } from '../../services/geolocation.service';
 import { RegionService } from '../../services/region.service';
-import { ThemeService } from '../../services/theme.service';
+import { ThemePreference, ThemeService } from '../../services/theme.service';
 import { RegionPickerService } from '../region-picker/region-picker.service';
 
 const MAX_INITIALS = 2;
+
+/** The theme choices, in the order the menu offers them. */
+export const THEME_CHOICES: readonly { preference: ThemePreference; label: string }[] = [
+  { preference: 'system', label: 'Come il sistema' },
+  { preference: 'light', label: 'Chiaro' },
+  { preference: 'dark', label: 'Scuro' },
+];
 
 /** How the location button reads at this moment. */
 export interface LocationControl {
@@ -34,9 +41,12 @@ export class NavigationControlsService {
   readonly regionButtonLabel = computed(() => `${this.regionName()}, cambia regione`);
 
   readonly isDark = computed(() => this.themeService.isDark());
-  readonly themeLabel = computed(() =>
-    this.isDark() ? 'Passa al tema chiaro' : 'Passa al tema scuro',
-  );
+  readonly themePreference = computed(() => this.themeService.theme());
+  /** Names the current choice on the control that opens the theme menu. */
+  readonly themeLabel = computed(() => {
+    const choice = THEME_CHOICES.find(({ preference }) => preference === this.themePreference())!;
+    return `Tema: ${choice.label.toLowerCase()}`;
+  });
 
   /** `null` when the browser has no location to offer, or the user has refused it. */
   readonly location = computed<LocationControl | null>(() => {
@@ -74,9 +84,13 @@ export class NavigationControlsService {
     this.regionPicker.open();
   }
 
-  /** Flips between the light and the dark look. */
-  toggleTheme(): void {
-    this.themeService.toggleTheme();
+  /**
+   * Applies a theme choice and remembers it.
+   *
+   * @param preference - the choice; `system` follows the OS
+   */
+  setTheme(preference: ThemePreference): void {
+    this.themeService.setTheme(preference);
   }
 
   /** Asks the browser for the current position. Never rejects. */

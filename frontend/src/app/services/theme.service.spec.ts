@@ -73,47 +73,45 @@ describe('ThemeService', () => {
     expect(service.theme()).toBe('system');
   });
 
-  for (const { os, prefersDark, override } of [
-    { os: 'light', prefersDark: false, override: 'dark' },
-    { os: 'dark', prefersDark: true, override: 'light' },
+  for (const { os, prefersDark } of [
+    { os: 'light', prefersDark: false },
+    { os: 'dark', prefersDark: true },
   ] as const) {
-    it(`toggleTheme flips the look on each press and then follows the ${os} OS again`, () => {
+    it(`choosing the ${os} theme of the OS keeps that look after the OS setting changes`, () => {
       const service = setup({ prefersDark });
 
-      service.toggleTheme();
-      expect(service.theme()).toBe(override);
-      expect(service.isDark()).toBe(!prefersDark);
+      service.setTheme(os);
+      changeHandler?.({ matches: !prefersDark } as Partial<MediaQueryListEvent>);
 
-      service.toggleTheme();
-      expect(service.theme()).toBe('system');
+      expect(service.theme()).toBe(os);
       expect(service.isDark()).toBe(prefersDark);
-    });
-
-    it(`toggleTheme flips the look of a stored preference that matches a ${os} OS`, () => {
-      const service = setup({ prefersDark, storedTheme: os });
-
-      service.toggleTheme();
-
-      expect(service.theme()).toBe(override);
-      expect(service.isDark()).toBe(!prefersDark);
     });
   }
 
-  it('toggleTheme persists each new value to localStorage', () => {
-    const service = setup();
+  it('setTheme(system) follows the OS again', () => {
+    const service = setup({ prefersDark: true, storedTheme: 'light' });
 
-    service.toggleTheme();
-    expect(localStorage.setItem).toHaveBeenLastCalledWith('italia-theme', 'dark');
+    service.setTheme('system');
+    expect(service.isDark()).toBe(true);
 
-    service.toggleTheme();
-    expect(localStorage.setItem).toHaveBeenLastCalledWith('italia-theme', 'system');
+    changeHandler?.({ matches: false } as Partial<MediaQueryListEvent>);
+    expect(service.isDark()).toBe(false);
   });
 
-  it('toggleTheme adds theme-transitioning class and removes it after 150ms', () => {
+  it('setTheme persists each choice to localStorage', () => {
+    const service = setup();
+
+    for (const preference of ['dark', 'light', 'system'] as const) {
+      service.setTheme(preference);
+      expect(localStorage.setItem).toHaveBeenLastCalledWith('italia-theme', preference);
+    }
+  });
+
+  it('setTheme adds theme-transitioning class and removes it after 150ms', () => {
     vi.useFakeTimers();
     try {
       const service = setup();
-      service.toggleTheme();
+      service.setTheme('dark');
       expect(document.documentElement.classList.contains('theme-transitioning')).toBe(true);
       vi.advanceTimersByTime(150);
       expect(document.documentElement.classList.contains('theme-transitioning')).toBe(false);

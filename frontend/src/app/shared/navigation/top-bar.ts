@@ -6,11 +6,20 @@ import { LucideDynamicIcon } from '@lucide/angular';
 
 import { icons } from '../icons';
 import { NavigationControlsService } from './navigation-controls.service';
+import { ThemeMenuComponent } from './theme-menu';
 
 /** The phone's top bar: wordmark, region, new chat and the account menu. */
 @Component({
   selector: 'app-top-bar',
-  imports: [MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink, LucideDynamicIcon],
+  imports: [
+    MatIconButton,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
+    RouterLink,
+    LucideDynamicIcon,
+    ThemeMenuComponent,
+  ],
   template: `
     <header aria-label="Barra superiore">
       <span class="top-bar-wordmark">ITAL-IA</span>
@@ -69,11 +78,11 @@ import { NavigationControlsService } from './navigation-controls.service';
         mat-menu-item
         type="button"
         class="account-menu-item"
-        (click)="controls.toggleTheme()"
+        [matMenuTriggerFor]="themeMenu.menu()"
       >
         <svg
           matMenuItemIcon
-          [lucideIcon]="controls.isDark() ? icons.sun : icons.moon"
+          [lucideIcon]="controls.isDark() ? icons.moon : icons.sun"
           aria-hidden="true"
         ></svg>
         <span>{{ controls.themeLabel() }}</span>
@@ -84,6 +93,8 @@ import { NavigationControlsService } from './navigation-controls.service';
         <span>Esci</span>
       </button>
     </mat-menu>
+
+    <app-theme-menu #themeMenu xPosition="before" />
   `,
   styleUrl: './top-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

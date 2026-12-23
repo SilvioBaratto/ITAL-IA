@@ -90,7 +90,7 @@ All state lives in signals. No external state library. Services hold shared stat
 - **region** — holds 20 hardcoded regions as initial state, refreshes `hasKb` from API. Persists selected region to localStorage.
 - **explore** — loads per-region quick-prompt JSON from `assets/explore/`. Falls back to `_default.json`.
 - **saved-items** — signal-based store backed by API. Optimistic updates with rollback.
-- **theme** — follows the system until the user picks light or dark. Persisted to localStorage, applies `.dark` class to `<html>`.
+- **theme** — the user chooses system (the default), light or dark from a menu; a chosen light or dark stays when the OS changes. Persisted to localStorage, applies `.dark` class to `<html>`.
 - **chat-actions** — the composer draft, and requests for a new chat from outside the chat page.
 - **italiapedia** — places, comuni and category counts for the Italiapedia pages.
 - **account**, **geolocation**, **toast** — account deletion, the user's position, snack bar notices.

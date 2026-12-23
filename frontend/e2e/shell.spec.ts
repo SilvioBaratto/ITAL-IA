@@ -222,7 +222,7 @@ test('the phone account menu offers profile, position, theme and sign out', asyn
   await expect(page.getByRole('menuitem')).toHaveText([
     'Profilo',
     'Usa la mia posizione',
-    'Passa al tema scuro',
+    'Tema: come il sistema',
     'Esci',
   ]);
   await page.getByRole('menuitem', { name: 'Esci' }).click();
@@ -233,12 +233,28 @@ test('the rail offers new chat, region, position, theme and profile', async ({ p
   await openAt(page, MEDIUM);
   const rail = page.getByTestId('nav-rail');
 
-  for (const name of [/Nuova chat/, /cambia regione/i, /Usa la mia posizione/, /Passa al tema/]) {
+  for (const name of [/Nuova chat/, /cambia regione/i, /Usa la mia posizione/, /^Tema:/]) {
     await expect(rail.getByRole('button', { name })).toBeVisible();
   }
   await rail.getByRole('link', { name: 'Profilo' }).click();
   await expect(page).toHaveURL('/profile');
 });
+
+for (const [width, form] of [
+  [MEDIUM, 'nav-rail'],
+  [EXPANDED, 'sidebar'],
+] as const) {
+  test(`the ${form} opens the theme choices`, async ({ page }) => {
+    await openAt(page, width);
+    const control = page.getByTestId(form).getByRole('button', { name: 'Tema: come il sistema' });
+
+    await control.click();
+    await page.getByRole('menuitemradio', { name: 'Scuro' }).click();
+
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+    await expect(page.getByTestId(form).getByRole('button', { name: 'Tema: scuro' })).toBeVisible();
+  });
+}
 
 test('the position control is hidden when location is denied', async ({ page }) => {
   await page.addInitScript(() => {

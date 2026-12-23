@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatFabButton, MatIconButton } from '@angular/material/button';
+import { MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
@@ -7,6 +8,7 @@ import { LucideDynamicIcon } from '@lucide/angular';
 import { icons } from '../icons';
 import { NavDestinationsComponent } from './nav-destinations';
 import { NavigationControlsService } from './navigation-controls.service';
+import { ThemeMenuComponent } from './theme-menu';
 
 /**
  * The narrow side navigation of a medium window: new chat, the destinations, then region,
@@ -17,11 +19,13 @@ import { NavigationControlsService } from './navigation-controls.service';
   imports: [
     MatFabButton,
     MatIconButton,
+    MatMenuTrigger,
     MatTooltip,
     RouterLink,
     RouterLinkActive,
     LucideDynamicIcon,
     NavDestinationsComponent,
+    ThemeMenuComponent,
   ],
   template: `
     <button
@@ -76,14 +80,15 @@ import { NavigationControlsService } from './navigation-controls.service';
         [attr.aria-label]="controls.themeLabel()"
         [matTooltip]="controls.themeLabel()"
         matTooltipPosition="after"
-        (click)="controls.toggleTheme()"
+        [matMenuTriggerFor]="themeMenu.menu()"
       >
         <svg
           matButtonIcon
-          [lucideIcon]="controls.isDark() ? icons.sun : icons.moon"
+          [lucideIcon]="controls.isDark() ? icons.moon : icons.sun"
           aria-hidden="true"
         ></svg>
       </button>
+      <app-theme-menu #themeMenu />
 
       <a
         matIconButton

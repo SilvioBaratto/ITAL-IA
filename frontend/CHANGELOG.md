@@ -20,7 +20,8 @@ The move to Angular Material 3.
 - Every screen is rebuilt on Angular Material 3, with the ITAL-IA colours and typefaces in light and
   dark.
 - Angular 22 and Node.js 24.
-- The theme control flips between light and dark, and follows the system again once the two agree.
+- The theme control opens a menu with three choices (as the system, light, dark) instead of
+  stepping through them, and names the current one.
 - One region picker, a bottom sheet on phones and a dialog on wider windows.
 - Citations in chat answers are buttons, so they work from the keyboard.
 - Unit tests run on Vitest instead of Karma. The browser tests need no account or backend.

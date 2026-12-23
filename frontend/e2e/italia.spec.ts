@@ -60,14 +60,26 @@ async function openPickerByKeyboard(page: Page): Promise<void> {
   await expect(regionSearch(page)).toBeFocused();
 }
 
+const themeChoice = (page: Page, name: string) => page.getByRole('menuitemradio', { name });
+
 /** The phone keeps the theme control in the account menu, wider windows in the side navigation. */
-async function pressThemeControl(page: Page, isMobile: boolean, name: string): Promise<void> {
+async function openThemeMenu(page: Page, isMobile: boolean, control: string): Promise<void> {
   if (isMobile) {
     await page.getByRole('button', { name: 'Menu account' }).click();
-    await page.getByRole('menuitem', { name }).click();
+    await page.getByRole('menuitem', { name: control }).click();
   } else {
-    await page.getByRole('button', { name }).click();
+    await page.getByRole('button', { name: control }).click();
   }
+}
+
+async function chooseTheme(
+  page: Page,
+  isMobile: boolean,
+  { control, choice }: { control: string; choice: string },
+): Promise<void> {
+  await openThemeMenu(page, isMobile, control);
+  await themeChoice(page, choice).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
 test('the navigation moves between the chat and the saved places', async ({ page, isMobile }) => {
@@ -199,21 +211,48 @@ test('changing the region starts the conversation over, for good', async ({ page
   await expect(log(page).getByText(QUESTION)).toHaveCount(0);
 });
 
-test('the theme control switches the look and remembers it', async ({ page, isMobile }) => {
+test('a chosen theme stays when the system changes, until it follows the system again', async ({
+  page,
+  isMobile,
+}) => {
   await openChat(page);
   const documentRoot = page.locator('html');
   const storedTheme = () => page.evaluate((key) => localStorage.getItem(key), THEME_KEY);
   await expect(documentRoot).not.toHaveClass(DARK_CLASS);
 
-  await pressThemeControl(page, isMobile, 'Passa al tema scuro');
-  await expect(documentRoot).toHaveClass(DARK_CLASS);
-  expect(await storedTheme()).toBe('dark');
+  await chooseTheme(page, isMobile, { control: 'Tema: come il sistema', choice: 'Chiaro' });
+  expect(await storedTheme()).toBe('light');
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
   await expect(mainContent(page)).toBeFocused();
-  await expect(documentRoot).toHaveClass(DARK_CLASS);
-  await pressThemeControl(page, isMobile, 'Passa al tema chiaro');
-
   await expect(documentRoot).not.toHaveClass(DARK_CLASS);
-  // The browser reports a light system, so the choice goes back to following it.
+
+  await chooseTheme(page, isMobile, { control: 'Tema: chiaro', choice: 'Come il sistema' });
+  await expect(documentRoot).toHaveClass(DARK_CLASS);
   expect(await storedTheme()).toBe('system');
+
+  await chooseTheme(page, isMobile, { control: 'Tema: come il sistema', choice: 'Scuro' });
+  expect(await storedTheme()).toBe('dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(documentRoot).toHaveClass(DARK_CLASS);
+});
+
+test('the theme menu checks the current choice, also by keyboard', async ({ page, isMobile }) => {
+  await openChat(page);
+  await openThemeMenu(page, isMobile, 'Tema: come il sistema');
+  const checkMark = (name: string) => themeChoice(page, name).locator('svg');
+
+  for (const [name, checked] of [
+    ['Come il sistema', true],
+    ['Chiaro', false],
+    ['Scuro', false],
+  ] as const) {
+    await expect(themeChoice(page, name)).toHaveAttribute('aria-checked', String(checked));
+    await expect(checkMark(name)).toBeVisible({ visible: checked });
+  }
+  await themeChoice(page, 'Scuro').focus();
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveClass(DARK_CLASS);
 });

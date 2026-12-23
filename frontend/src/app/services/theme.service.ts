@@ -53,22 +53,20 @@ export class ThemeService {
   }
 
   /**
-   * Flips between the light and the dark look and remembers the choice. The preference goes back
-   * to `system` whenever the OS already has the new look.
+   * Applies a theme choice and remembers it.
+   *
+   * @param preference - `light` or `dark` holds that look whatever the OS does; `system` follows
+   *   the OS
    */
-  toggleTheme(): void {
-    const target = this.isDark() ? 'light' : 'dark';
-    const osTheme = this.osDark() ? 'dark' : 'light';
-    const next: ThemePreference = target === osTheme ? 'system' : target;
-
+  setTheme(preference: ThemePreference): void {
     if (this.isBrowser) {
       const html = document.documentElement;
       html.classList.add('theme-transitioning');
       setTimeout(() => html.classList.remove('theme-transitioning'), THEME_TRANSITION_MS);
-      localStorage.setItem(STORAGE_KEY, next);
+      localStorage.setItem(STORAGE_KEY, preference);
     }
 
-    this.theme.set(next);
+    this.theme.set(preference);
   }
 
   private applyTheme(dark: boolean): void {
