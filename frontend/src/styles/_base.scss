@@ -1,11 +1,11 @@
-@use 'sass:map';
-@use 'breakpoints' as bp;
 @use 'thin-scrollbar';
 
 $line-ratio: 1.5;
 $tab-size: 4;
 // iOS zooms the page when a focused field is set smaller than this.
 $zoom-safe-field-size: 16px;
+// Narrower windows may be phones or small tablets, so their fields hold that size up to here.
+$zoom-safe-fields-below: 768px;
 $small-size: 80%;
 $script-size: 75%;
 $subscript-drop: -0.25em;
@@ -147,7 +147,7 @@ $theme-transition: 150ms;
 
   // `!important` in a layer also outranks component styles, which would otherwise win and bring the
   // zoom back.
-  @media (width < map.get(bp.$widths, medium)) {
+  @media (width < $zoom-safe-fields-below) {
     input,
     select,
     textarea {

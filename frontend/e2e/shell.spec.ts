@@ -14,6 +14,8 @@ const LANDSCAPE_PHONE_HEIGHT = 360;
 const COMPOSER_LINE_HEIGHT = 24;
 const COMPOSER_MAX_HEIGHT = 168;
 const NOTICE_MAX_GAP = 128;
+/** Below this width fields hold the size that keeps iOS from zooming in on them. */
+const ZOOM_SAFE_BELOW = 768;
 const NAVIGATIONS = ['nav-bar', 'nav-rail', 'sidebar'] as const;
 const SAVED_NAME = SAVED_ITEMS[0].name;
 
@@ -333,6 +335,20 @@ test('Enter sends and Shift+Enter adds a line', async ({ page }) => {
   await expect(composer(page)).toHaveValue('');
   await expect(answerSource(page)).toBeVisible();
 });
+
+for (const [width, fontSize] of [
+  [ZOOM_SAFE_BELOW - 1, '16px'],
+  [ZOOM_SAFE_BELOW, '17px'],
+] as const) {
+  test(`fields are set in ${fontSize} at ${width}px`, async ({ page }) => {
+    await openAt(page, width);
+    await expect(composer(page)).toHaveCSS('font-size', fontSize);
+
+    await page.goto('/auth/update-password');
+
+    await expect(page.getByLabel('Nuova password')).toHaveCSS('font-size', fontSize);
+  });
+}
 
 test('the composer grows with its text up to its limit and shrinks back', async ({ page }) => {
   await openAt(page, PHONE);
