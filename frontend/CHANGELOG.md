@@ -37,8 +37,7 @@ The move to Angular Material 3.
 - A place address can no longer make the app call another API endpoint.
 - Account deletion cannot be asked for twice.
 - A long answer no longer makes every later question fail; a question holds at most 2000 characters.
-- Sideways rows no longer grow under the pointer, and the saved-place filters can be scrolled with
-  the mouse wheel or by dragging.
+- The saved-place filters can be scrolled with the mouse wheel or by dragging.
 - A sideways row that no longer overflows, for example after the window is widened, takes clicks
   again if it had been dragged before.
 
