@@ -12,9 +12,12 @@ import { ProfilePageComponent } from './profile';
 
 const SERVER_ERROR = 500;
 
-/** The profile page with a user who confirms every question, over the given deletion. */
-function renderProfile(deletion: Observable<void>) {
-  const open = vi.fn(() => ({ afterClosed: () => of(true) }));
+/**
+ * The profile page over the given deletion, with a user who answers every question as `answer`
+ * does: by default they confirm at once.
+ */
+function renderProfile(deletion: Observable<void>, answer: Observable<boolean> = of(true)) {
+  const open = vi.fn(() => ({ afterClosed: () => answer }));
   const deleteAccount = vi.fn(() => deletion);
   const signOut = vi.fn(() => Promise.resolve());
   const handleError = vi.fn();
@@ -53,6 +56,28 @@ describe('ProfilePageComponent', () => {
 
     expect(open).toHaveBeenCalledTimes(1);
     expect(deleteAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks only once while the question is still unanswered', () => {
+    const answer = new Subject<boolean>();
+    const { open, deleteAccount, pressDelete } = renderProfile(new Subject<void>(), answer);
+    pressDelete();
+
+    pressDelete();
+
+    expect(open).toHaveBeenCalledTimes(1);
+    answer.next(true);
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after the question was turned down', () => {
+    const { open, deleteAccount, pressDelete } = renderProfile(new Subject<void>(), of(false));
+    pressDelete();
+
+    pressDelete();
+
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(deleteAccount).not.toHaveBeenCalled();
   });
 
   it('says that a deletion failed and lets it be tried again', async () => {

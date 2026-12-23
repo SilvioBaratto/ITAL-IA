@@ -6,6 +6,7 @@ import {
   confirmDeletionButton,
   DELETE_ACCOUNT_REQUEST,
   deleteAccountButton,
+  dialogContainer,
   LOGIN_PATH,
   LOGIN_URL,
   mainContent,
@@ -15,6 +16,7 @@ import {
   pageError,
   pageHeading,
   PROFILE_PATH,
+  SETTLE_MS,
   SIGN_OUT_REQUEST,
   signOutButton,
   undoOrCancelButton,
@@ -134,6 +136,19 @@ test.describe('Profile', () => {
     // counted yet.
     await expect(confirmation(page)).toHaveCount(0);
     expect(deletions(requests)).toHaveLength(1);
+  });
+
+  test('two quick presses of Enter ask for one confirmation', async ({ page }) => {
+    await openProfile(page);
+    await deleteAccountButton(page).focus();
+
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+
+    await expect(confirmation(page)).toBeVisible();
+    await page.waitForTimeout(SETTLE_MS);
+    // By element: a dialog under another is hidden from the accessibility tree.
+    await expect(dialogContainer(page)).toHaveCount(1);
   });
 
   test('a failed deletion says so and can be tried again', async ({ page }) => {

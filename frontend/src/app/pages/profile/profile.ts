@@ -71,11 +71,14 @@ export class ProfilePageComponent {
 
   protected readonly isDeleting = signal(false);
   protected readonly deleteError = signal('');
+  private awaitingConfirmation = false;
 
   protected confirmDelete(): void {
-    // The busy button is `disabledInteractive`, which on a `<button>` still delivers clicks.
-    if (this.isDeleting()) return;
+    // The button can be pressed again before the dialog has taken the focus from it, and while
+    // busy: it is `disabledInteractive`, which on a `<button>` still delivers clicks.
+    if (this.awaitingConfirmation || this.isDeleting()) return;
 
+    this.awaitingConfirmation = true;
     this.deleteError.set('');
     this.dialog
       .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
@@ -84,6 +87,7 @@ export class ProfilePageComponent {
       })
       .afterClosed()
       .subscribe((confirmed) => {
+        this.awaitingConfirmation = false;
         if (confirmed) void this.deleteAccount();
       });
   }
