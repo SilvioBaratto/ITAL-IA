@@ -4,7 +4,7 @@ All notable changes to this web app are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses
 [SemVer](https://semver.org/).
 
-## [1.0.0] - 2026-12-23
+## [Unreleased]
 
 The move to Angular Material 3.
 

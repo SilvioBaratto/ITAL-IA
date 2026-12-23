@@ -548,7 +548,7 @@ Run: `grep -rnE "tailwind|@apply|@theme|@utility|postcss" frontend/src frontend/
 Expected: no output.
 
 - [ ] **Step 4: Rewrite the old browser tests** — `italia.spec.ts` and `auth.spec.ts` use roles, labels and `data-testid`, in Italian; every behaviour they covered stays covered.
-- [ ] **Step 5: Docs** — update the frontend sections of `CLAUDE.md`; `CHANGELOG.md` entry `1.0.0` and the same version in `package.json`.
+- [ ] **Step 5: Docs** — update the frontend sections of `CLAUDE.md`; `CHANGELOG.md` entry `Unreleased`; `package.json` stays at `0.0.0`.
 - [ ] **Step 6: Commit** — `refactor(frontend): remove Tailwind and unused code`
 
 ---
