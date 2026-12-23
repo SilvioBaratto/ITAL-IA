@@ -111,6 +111,8 @@ The shell shows a top bar and bottom navigation bar below 600px, a navigation ra
 
 Playwright in `e2e/`, on desktop (1280x720) and mobile (Pixel 5) projects. The API and Supabase Auth are faked (`e2e/support/mock-backend.ts`), so no backend or account is needed. Run with `npx playwright test`.
 
+The specs in `e2e/real/` are the exception: they sign in to a real account and use the real backend and model, and skip unless `TEST_EMAIL` and `TEST_PASSWORD` are set. To run them, start the API on :3005 (`cd api && npm run start:dev`), set the two variables in the environment, and run `npx playwright test e2e/real --workers=1` — one at a time, since they share the account and the API's request limit. The API accepts the app from port 4200 or 4300 unless `CORS_ORIGINS` says otherwise. Password changes, mail, sign-out and account deletion are faked, and a place a test saves is removed again (`e2e/real/support/account.ts`).
+
 - `E2E_PORT` — port of the app under test (default 4200). Set it when another checkout already serves 4200.
 - `SHOTS_SET` — folder name under `e2e-screenshots/`; `visual.spec.ts` takes screenshots only when it is set.
 

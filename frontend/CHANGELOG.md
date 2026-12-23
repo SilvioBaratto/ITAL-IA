@@ -26,7 +26,8 @@ The move to Angular Material 3.
   stepping through them, and names the current one.
 - One region picker, a bottom sheet on phones and a dialog on wider windows.
 - Citations in chat answers are buttons, so they work from the keyboard.
-- Unit tests run on Vitest instead of Karma. The browser tests need no account or backend.
+- Unit tests run on Vitest instead of Karma. Browser tests run without an account or backend,
+  except the signed-in ones in `e2e/real/`, which need both.
 
 ### Fixed
 
