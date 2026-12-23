@@ -11,6 +11,7 @@ import { MatButton } from '@angular/material/button';
 import { ChatActionsService } from '../../services/chat-actions.service';
 import { ExploreService } from '../../services/explore.service';
 import { RegionService } from '../../services/region.service';
+import { SavedItemsService } from '../../services/saved-items.service';
 import { ChatInputComponent } from '../../shared/chat-input/chat-input';
 import { NoticeClearanceDirective } from '../../shared/toast/notice-clearance.directive';
 import { ChatAnswerComponent } from './chat-answer';
@@ -53,6 +54,9 @@ export class ChatbotComponent {
   private readonly composer = viewChild<ChatInputComponent>('composer');
 
   constructor() {
+    // It loads on creation, which would otherwise wait for the first bookmark button: that button
+    // would show its thing as unsaved until the load returned.
+    inject(SavedItemsService);
     // After rendering, so that what was just added is there to scroll to.
     afterRenderEffect(() => {
       const list = this.log().nativeElement;

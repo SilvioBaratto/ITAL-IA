@@ -206,6 +206,13 @@ test('an answer cannot lay a link over the app', async ({ page }) => {
   expect(linkOnTop).toBe(false);
 });
 
+test('the saved places are asked for as the chat opens', async ({ page }) => {
+  const { requests } = await openChat(page, DESKTOP_WIDTH);
+
+  // Before any answer: a bookmark button must not wait for them to know that its thing is saved.
+  await expect.poll(() => savedItemRequests(requests, 'GET').length).toBeGreaterThan(0);
+});
+
 test('a failed answer is reported in Italian and can be asked again', async ({ page }) => {
   await openChat(page, DESKTOP_WIDTH);
   let attempts = 0;
