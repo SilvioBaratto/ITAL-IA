@@ -8,7 +8,6 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription } from 'rxjs';
 
 import { ChatMessage, QUESTION_MAX_LENGTH, StreamChunk } from '../../models/chat.model';
@@ -43,7 +42,6 @@ export class ChatConversationService {
   private readonly exploreService = inject(ExploreService);
   private readonly chatActions = inject(ChatActionsService);
   private readonly errorHandler = inject(ErrorHandler);
-  private readonly destroyRef = inject(DestroyRef);
 
   private readonly messageList = signal<ChatMessage[]>([]);
   private readonly answering = signal(false);
@@ -65,6 +63,8 @@ export class ChatConversationService {
       this.chatActions.newChatRequests();
       untracked(() => this.reset());
     });
+    // Unsubscribed rather than completed, which would report the answer cut off here as missing.
+    inject(DestroyRef).onDestroy(() => this.answerStream?.unsubscribe());
   }
 
   /**
@@ -117,13 +117,11 @@ export class ChatConversationService {
   }
 
   private stream(question: string, answerId: string, history: string[]): void {
-    this.answerStream = this.requestAnswer(question, history)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (chunk) => this.update(answerId, (answer) => withChunk(answer, chunk)),
-        error: (error: unknown) => this.fail(answerId, error),
-        complete: () => this.finish(answerId, question),
-      });
+    this.answerStream = this.requestAnswer(question, history).subscribe({
+      next: (chunk) => this.update(answerId, (answer) => withChunk(answer, chunk)),
+      error: (error: unknown) => this.fail(answerId, error),
+      complete: () => this.finish(answerId, question),
+    });
   }
 
   private requestAnswer(question: string, history: string[]): Observable<StreamChunk> {

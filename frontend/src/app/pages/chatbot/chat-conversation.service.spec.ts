@@ -372,7 +372,7 @@ describe('ChatConversationService', () => {
     expect(stream().aborted).toBe(false);
   });
 
-  it('aborts the request when the chat page goes away', () => {
+  it('aborts the request when the chat page goes away, and reports no failure', () => {
     const page = createEnvironmentInjector(
       [ChatConversationService],
       TestBed.inject(EnvironmentInjector),
@@ -382,6 +382,7 @@ describe('ChatConversationService', () => {
     page.destroy();
 
     expect(stream().aborted).toBe(true);
+    expect(handleError).not.toHaveBeenCalled();
   });
 
   const sentQuestion = () => streamMessage.mock.lastCall![0] as string;
