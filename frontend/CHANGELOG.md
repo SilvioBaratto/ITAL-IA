@@ -39,7 +39,7 @@ The move to Angular Material 3.
 - "Annulla" on a removed saved place, pressed after choosing another region, no longer puts the
   place into the new region's list.
 - On a region page the keyboard focus is no longer lost after "Vedi tutti", "Filtra" or removing a
-  filter: it moves to the chosen category, or to the comune field.
+  filter: it moves to the chosen category.
 - Thin scrollbars show on scrolling pages with a mouse, as the design intends.
 - A chat answer whose stream ends early is finished, and server error text never reaches the page.
 - A place address can no longer make the app call another API endpoint.

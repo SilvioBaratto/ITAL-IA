@@ -1071,7 +1071,7 @@ test('a shared location filters its comune, and removing it is remembered', asyn
   await expect(locationBanner(page)).toHaveCount(0);
 });
 
-test('the location filter is removed from the keyboard, onto the comune field', async ({
+test('the location filter is removed from the keyboard, onto the chosen category', async ({
   page,
 }) => {
   await shareLocation(page);
@@ -1084,9 +1084,7 @@ test('the location filter is removed from the keyboard, onto the comune field', 
   await page.keyboard.press('Enter');
 
   await expect(locationChip(page)).toHaveCount(0);
-  await expect(comuneField(page)).toBeFocused();
-  // An open list would cover the places that the removal has just brought back.
-  await expect(comuneList(page)).toHaveCount(0);
+  await expect(categoryChip(page, 'Tutti')).toBeFocused();
 });
 
 test('a comune picked by hand is not marked as the location of the user', async ({ page }) => {

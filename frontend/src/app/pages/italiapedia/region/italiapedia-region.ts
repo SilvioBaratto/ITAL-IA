@@ -87,7 +87,6 @@ export class ItaliapediaRegionComponent implements OnInit {
   protected readonly skeletonCards = Array.from({ length: SKELETON_CARD_COUNT }, (_, card) => card);
   protected readonly cardSkeletonHeight = CARD_SKELETON_HEIGHT;
   protected readonly allFilter = ALL_FILTER;
-  private readonly comuneField = viewChild.required(ComuneComboboxComponent);
   private readonly categoryChips = viewChild.required(CategoryChipsComponent);
 
   protected readonly activeFilter = signal(
@@ -201,7 +200,8 @@ export class ItaliapediaRegionComponent implements OnInit {
 
   protected removeLocationFilter(): void {
     this.comuneFilter.removeLocationFilter();
-    this.comuneField().focus();
+    // Not the comune field, which would open the keyboard on a phone.
+    this.focusChosenChip();
   }
 
   protected removeComuneFilter(): void {

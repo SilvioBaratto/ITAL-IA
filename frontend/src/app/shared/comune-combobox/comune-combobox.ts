@@ -96,13 +96,6 @@ export class ComuneComboboxComponent {
     });
   }
 
-  /** Moves the focus to the field and leaves its list closed. */
-  focus(): void {
-    this.field()?.nativeElement.focus();
-    // Focusing opens the list, which would cover what the page has to show.
-    this.panelTrigger().closePanel();
-  }
-
   protected readonly nameOf = (value: Comune | string | null): string =>
     typeof value === 'string' ? value : (value?.name ?? '');
 
