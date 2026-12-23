@@ -124,7 +124,7 @@ export class ChatBookmarksService {
 
   private removeWithUndo(key: string, item: SaveItemRequest): void {
     const restore = () =>
-      this.send(key, this.savedItems.save(item), `Impossibile ripristinare "${item.name}"`);
+      this.send(key, this.savedItems.restore(item), `Impossibile ripristinare "${item.name}"`);
     const undo = () => this.onceAnswered(key, restore);
     this.toastService.show('Rimosso dai preferiti', undo);
     this.send(key, this.unsave(item), removalFailure(item.name), undo);

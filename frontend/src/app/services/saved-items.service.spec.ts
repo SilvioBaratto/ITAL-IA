@@ -217,6 +217,91 @@ describe('SavedItemsService', () => {
     });
   });
 
+  // ── After a removal ───────────────────────────────────────────────────────
+
+  describe('after a removal', () => {
+    const request: SaveItemRequest = {
+      name: 'Item',
+      category: 'RESTAURANT',
+      region: FRIULI.id,
+      description: 'Desc',
+    };
+
+    function removeFromList(item = makeItem('1')) {
+      flushInitialLoad([item]);
+      service.unsave(item.name, item.region, item.category).subscribe({ error: () => {} });
+      return httpMock.expectOne((r) => r.method === 'DELETE');
+    }
+
+    function restore(item = request) {
+      service.restore(item).subscribe();
+      return httpMock.expectOne((r) => r.method === 'POST');
+    }
+
+    function chooseToscana(): void {
+      regionSignal.set(TOSCANA);
+      TestBed.tick();
+      flushInitialLoad();
+    }
+
+    function expectNothingListed(): void {
+      expect(service.savedItems()).toEqual([]);
+      expect(service.total()).toBe(0);
+    }
+
+    it('restores the item into the list it was taken from', () => {
+      setup();
+      removeFromList().flush(null);
+
+      restore().flush(makeItem('2'));
+
+      expect(service.savedItems().map(({ id }) => id)).toEqual(['2']);
+      expect(service.total()).toBe(1);
+    });
+
+    it('restores nothing into the list of a region chosen since', () => {
+      setup();
+      removeFromList().flush(null);
+      chooseToscana();
+
+      restore().flush(makeItem('2'));
+
+      expectNothingListed();
+    });
+
+    it('restores nothing into a region chosen before the server answered', () => {
+      setup();
+      removeFromList().flush(null);
+      const restoring = restore();
+      chooseToscana();
+
+      restoring.flush(makeItem('2'));
+
+      expectNothingListed();
+    });
+
+    // "Carica altri" without a region filter brings places of other regions into the list.
+    it('restores an item of another region that the list held', () => {
+      setup();
+      removeFromList(makeItem('1', 'Item', TOSCANA.id)).flush(null);
+
+      restore({ ...request, region: TOSCANA.id }).flush(makeItem('2', 'Item', TOSCANA.id));
+
+      expect(service.savedItems()).toHaveLength(1);
+      expect(service.total()).toBe(1);
+    });
+
+    it('keeps a refused removal out of the list of a region chosen since', () => {
+      setup();
+      const removal = removeFromList();
+      chooseToscana();
+
+      removal.error(new ErrorEvent('error'));
+
+      expectNothingListed();
+    });
+  });
+
   // ── loadMore() ────────────────────────────────────────────────────────────
 
   it('loadMore merges new items into the existing map', () => {

@@ -5,6 +5,7 @@ import {
   BOTTOM_SHEET_SELECTOR,
   bottomSheet,
   categoryFilters,
+  chooseRegion,
   descriptionText,
   detailsButton,
   dialogContainer,
@@ -352,6 +353,28 @@ test.describe('Saved places', () => {
 
     await expect(card(page, OSTERIA)).toBeVisible();
     await expect(notice(page)).toHaveCount(0);
+    expect(savedItemRequests(requests, 'POST')).toHaveLength(1);
+  });
+
+  test('"Annulla" leaves alone the list of a region chosen since', async ({ page }) => {
+    const { requests } = await openSaved(page, {
+      intercept: () =>
+        onListRequest(page, (route) => {
+          const region = new URL(route.request().url()).searchParams.get('region');
+          const places = region === OTHER_REGION_ID ? [TUSCAN_PLACE] : [OSTERIA];
+          return route.fulfill(savedListReply(places));
+        }),
+    });
+    await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
+    await chooseRegion(page, OTHER_REGION);
+    await expect(card(page, TUSCAN_PLACE)).toBeVisible();
+    const restored = page.waitForResponse((response) => response.request().method() === 'POST');
+
+    await undoOrCancelButton(page).click();
+    await restored;
+    await redraw(page);
+
+    await expect(card(page, OSTERIA)).toHaveCount(0);
     expect(savedItemRequests(requests, 'POST')).toHaveLength(1);
   });
 

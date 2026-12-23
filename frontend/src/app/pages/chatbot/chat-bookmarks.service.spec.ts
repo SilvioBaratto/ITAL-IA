@@ -51,7 +51,7 @@ describe('ChatBookmarksService', () => {
   let service: ChatBookmarksService;
   let saving: ReturnType<typeof fakeRequest>;
   let removing: ReturnType<typeof fakeRequest>;
-  let savedItems: Record<'isSaved' | 'save' | 'unsave', ReturnType<typeof vi.fn>>;
+  let savedItems: Record<'isSaved' | 'save' | 'restore' | 'unsave', ReturnType<typeof vi.fn>>;
   let toast: Record<'show' | 'showFailure', ReturnType<typeof vi.fn>>;
   let handleError: ReturnType<typeof vi.fn>;
 
@@ -64,6 +64,7 @@ describe('ChatBookmarksService', () => {
     savedItems = {
       isSaved: vi.fn(() => false),
       save: vi.fn(() => saving.request$),
+      restore: vi.fn(() => saving.request$),
       unsave: vi.fn(() => removing.request$),
     };
     toast = { show: vi.fn(), showFailure: vi.fn() };
@@ -190,7 +191,7 @@ describe('ChatBookmarksService', () => {
     expect(toast.show.mock.calls[0][0]).toBe('Rimosso dai preferiti');
     expect(savedItems.unsave).toHaveBeenCalledWith(NAME, REGION, 'WINE');
     expect(removing.timesSent()).toBe(1);
-    expect(savedItems.save).toHaveBeenCalledWith(SAVE_REQUEST);
+    expect(savedItems.restore).toHaveBeenCalledWith(SAVE_REQUEST);
     expect(saving.timesSent()).toBe(1);
   });
 

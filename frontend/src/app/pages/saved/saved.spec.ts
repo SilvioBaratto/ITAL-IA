@@ -31,7 +31,7 @@ const openedDetail = () => document.querySelector('app-saved-detail');
 
 describe('SavedPageComponent', () => {
   const unsave = vi.fn();
-  const save = vi.fn();
+  const restore = vi.fn();
   const loadMore = vi.fn();
   const show = vi.fn();
   const showFailure = vi.fn();
@@ -39,7 +39,7 @@ describe('SavedPageComponent', () => {
   let fixture: ComponentFixture<SavedPageComponent>;
 
   beforeEach(async () => {
-    for (const mock of [save, loadMore, show, showFailure, handleError]) mock.mockReset();
+    for (const mock of [restore, loadMore, show, showFailure, handleError]) mock.mockReset();
     unsave.mockReset().mockReturnValue(of(undefined));
     TestBed.configureTestingModule({
       providers: [
@@ -62,7 +62,7 @@ describe('SavedPageComponent', () => {
             total: signal(1),
             savedItems: signal([OSTERIA]),
             unsave,
-            save,
+            restore,
             loadMore,
           },
         },
@@ -130,7 +130,7 @@ describe('SavedPageComponent', () => {
     });
 
     it('reports a failed "Annulla"', () => {
-      save.mockReturnValue(refusal());
+      restore.mockReturnValue(refusal());
       removeOsteria();
 
       offeredUndo()();

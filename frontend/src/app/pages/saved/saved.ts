@@ -194,7 +194,7 @@ export class SavedPageComponent {
     };
 
     const undo = (): void => {
-      this.savedItemsService.save(request).subscribe({
+      this.savedItemsService.restore(request).subscribe({
         error: this.failureReporter(`Impossibile ripristinare "${item.name}"`, undo),
       });
     };
