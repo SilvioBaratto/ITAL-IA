@@ -154,6 +154,27 @@ export const removeSavedButton = (page: Page, place: string) =>
 /** The notice at the edge of the window, the undo of a removal included. */
 export const notice = (page: Page) => page.locator('.app-toast');
 
+const drawnText = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll('body *'))
+      .filter(
+        (element) =>
+          element.checkVisibility() &&
+          Array.from(element.childNodes).some(
+            (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+          ),
+      )
+      .map((element) => {
+        const style = getComputedStyle(element);
+        return {
+          words: element.textContent?.trim(),
+          size: parseFloat(style.fontSize),
+          spacing: style.letterSpacing,
+          isCapitals: style.textTransform === 'uppercase',
+        };
+      }),
+  );
+
 /**
  * Finds the text that is letter-spaced although it is not set in capitals, which the design never
  * does: any entry is spacing that a component brought with it.
@@ -161,23 +182,21 @@ export const notice = (page: Page) => page.locator('.app-toast');
  * @param page - a page that has finished drawing
  * @returns each such run of words with its spacing
  */
-export const spacedText = (page: Page) =>
-  page.evaluate(() =>
-    Array.from(document.querySelectorAll('body *'))
-      .filter((element) =>
-        Array.from(element.childNodes).some(
-          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-        ),
-      )
-      .map((element) => ({ element, style: getComputedStyle(element) }))
-      .filter(
-        ({ element, style }) =>
-          element.checkVisibility() &&
-          style.textTransform !== 'uppercase' &&
-          parseFloat(style.letterSpacing) > 0,
-      )
-      .map(({ element, style }) => `${element.textContent?.trim()}: ${style.letterSpacing}`),
-  );
+export const spacedText = async (page: Page) =>
+  (await drawnText(page))
+    .filter((run) => !run.isCapitals && parseFloat(run.spacing) > 0)
+    .map((run) => `${run.words}: ${run.spacing}`);
+
+/**
+ * Finds the text set below 11px, the smallest size of the design.
+ *
+ * @param page - a page that has finished drawing
+ * @returns each such run of words with its size
+ */
+export const smallText = async (page: Page) =>
+  (await drawnText(page))
+    .filter((run) => run.size < 11)
+    .map((run) => `${run.words}: ${run.size}px`);
 
 /** The control that names the region and opens the picker. */
 export const regionButton = (scope: Scope) =>

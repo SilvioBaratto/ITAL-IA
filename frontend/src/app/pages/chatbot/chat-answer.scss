@@ -6,7 +6,6 @@ $cursor-width: 6px;
 $cursor-height: 16px;
 $column-max-width: 22rem;
 $source-number-size: 1rem;
-$source-number-font-size: 0.625rem;
 $source-icon-size: 0.625rem;
 $highlight-duration: 1.5s;
 
@@ -176,7 +175,7 @@ a {
   border-radius: 50%;
   background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
   color: var(--mat-sys-primary);
-  font-size: $source-number-font-size;
+  font-size: var(--mat-sys-label-small-size);
   font-weight: 600;
 }
 

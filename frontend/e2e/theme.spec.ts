@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   accountMenuButton,
+  askAQuestion,
   dialogContainer,
   emailField,
   firstSavedPlace,
@@ -18,6 +19,7 @@ import {
   REGION_PATH,
   regionButton,
   regionOption,
+  smallText,
   spacedText,
 } from './support/app-elements';
 import { mockBackend } from './support/mock-backend';
@@ -161,6 +163,14 @@ test.describe('the look carried over to Material', () => {
     await expect(emailField(page)).toBeVisible();
 
     expect(await spacedText(page)).toEqual([]);
+  });
+
+  test('no text of an answer is set below 11px', async ({ page }) => {
+    await openAt(page, PHONE, '/');
+
+    await askAQuestion(page);
+
+    expect(await smallText(page)).toEqual([]);
   });
 
   test('the region sheet keeps its text sizes and spacing', async ({ page }) => {
