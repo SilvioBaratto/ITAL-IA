@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use 'breakpoints' as bp;
+@use 'thin-scrollbar';
 
 $code-font: 'JetBrains Mono', monospace;
 $column-gap: 1.25rem;
@@ -88,6 +89,7 @@ $column-max-width: 22rem;
       overflow-x: auto;
       border-radius: var(--mat-sys-corner-small);
       background: var(--mat-sys-surface-container-highest);
+      @include thin-scrollbar.bar;
 
       code {
         padding: 0;

@@ -1,0 +1,26 @@
+$size: 6px;
+$thumb-radius: 3px;
+
+/// Gives a scroll container a thin bar where there is a mouse, since every bar is hidden by default.
+/// Touch screens keep none.
+@mixin bar {
+  @media (pointer: fine) {
+    scrollbar-width: thin;
+
+    // The `::-webkit-scrollbar` rules serve the Safari versions that lack `scrollbar-width`.
+    &::-webkit-scrollbar {
+      display: block;
+      width: $size;
+      height: $size;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--mat-sys-outline-variant);
+      border-radius: $thumb-radius;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  }
+}

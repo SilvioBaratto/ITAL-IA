@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use 'breakpoints' as bp;
+@use 'thin-scrollbar';
 
 $line-ratio: 1.5;
 $tab-size: 4;
@@ -11,8 +12,6 @@ $subscript-drop: -0.25em;
 $superscript-rise: -0.5em;
 $focus-ring-width: 2px;
 $focus-ring-radius: 4px;
-$scrollbar-size: 6px;
-$scrollbar-thumb-radius: 3px;
 $entry-rise: 8px;
 $entry-duration: 0.3s;
 $spin-period: 1s;
@@ -172,26 +171,8 @@ $theme-transition: 150ms;
     display: none;
   }
 
-  // The `::-webkit-scrollbar` rules serve the Safari versions that lack `scrollbar-width`.
-  @media (pointer: fine) {
-    .scroll-pane {
-      scrollbar-width: thin;
-    }
-
-    .scroll-pane::-webkit-scrollbar {
-      display: block;
-      width: $scrollbar-size;
-      height: $scrollbar-size;
-    }
-
-    .scroll-pane::-webkit-scrollbar-thumb {
-      background: var(--mat-sys-outline-variant);
-      border-radius: $scrollbar-thumb-radius;
-    }
-
-    .scroll-pane::-webkit-scrollbar-track {
-      background: transparent;
-    }
+  .scroll-pane {
+    @include thin-scrollbar.bar;
   }
 
   .sr-only {

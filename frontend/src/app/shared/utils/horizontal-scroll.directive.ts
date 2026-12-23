@@ -17,16 +17,16 @@ interface PointerSample {
 }
 
 /**
- * Lets a mouse scroll a container that overflows along the x axis: the vertical wheel moves it
- * sideways, and it can be dragged, gliding on after release. The click that ends a drag does not
- * reach what is under the pointer.
+ * Lets a mouse scroll a container that overflows along the x axis: it shows a thin scrollbar, the
+ * vertical wheel moves it sideways, and it can be dragged, gliding on after release. The click that
+ * ends a drag does not reach what is under the pointer.
  *
- * Touch screens are left alone, as they swipe such a container natively. While the content fits, the
- * wheel and clicks behave as usual.
+ * Touch screens are left alone, as they swipe such a container natively, without a bar. While the
+ * content fits, there is no bar, and the wheel and clicks behave as usual.
  *
  * Usage: `<div appHorizontalScroll>`.
  */
-@Directive({ selector: '[appHorizontalScroll]' })
+@Directive({ selector: '[appHorizontalScroll]', host: { class: 'scroll-pane' } })
 export class HorizontalScrollDirective implements OnInit, OnDestroy {
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly zone = inject(NgZone);
@@ -81,6 +81,8 @@ export class HorizontalScrollDirective implements OnInit, OnDestroy {
     this.hasMoved = false;
     const host = this.elementRef.nativeElement;
     if (host.scrollWidth <= host.clientWidth) return;
+    // A press on the scrollbar drags its thumb, which moves against a drag of the content.
+    if (event.target === host && event.offsetY >= host.clientHeight) return;
 
     this.cancelMomentum();
 

@@ -84,7 +84,7 @@
         @for (row of skeletonRows; track row) {
           <div class="region-group">
             <app-skeleton class="group-skeleton" width="3rem" height="0.75rem" />
-            <div class="region-row">
+            <div class="region-row scroll-pane">
               @for (card of skeletonCards; track card) {
                 <div class="card-slot">
                   <app-skeleton height="100%" radius="var(--mat-sys-corner-large)" />

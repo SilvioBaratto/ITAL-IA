@@ -103,7 +103,7 @@ The shell shows a top bar and bottom navigation bar below 600px, a navigation ra
 
 ### Styling
 
-`src/theme.scss` (the Material 3 theme) is the only global stylesheet; it uses the partials in `src/styles/`. Component styles are SCSS that reads `--mat-sys-*` and `--app-*` tokens, with no colour literals. Breakpoints are 600, 840, 1200 and 1600px (`styles/_breakpoints.scss`). Vertical scroll containers carry `.scroll-pane`. Icons come from Lucide.
+`src/theme.scss` (the Material 3 theme) is the only global stylesheet; it uses the partials in `src/styles/`. Component styles are SCSS that reads `--mat-sys-*` and `--app-*` tokens, with no colour literals. Breakpoints are 600, 840, 1200 and 1600px (`styles/_breakpoints.scss`). Scrollbars are hidden by default; a container that scrolls, up and down or sideways, carries `.scroll-pane` to show a thin bar to a mouse (`appHorizontalScroll` adds it to its host, and markdown code blocks use the mixin of `styles/_thin-scrollbar.scss`). Icons come from Lucide.
 
 `markdown.pipe.ts` renders a model's answer with `marked`, sanitises it and turns `[N]` markers into citation buttons.
 

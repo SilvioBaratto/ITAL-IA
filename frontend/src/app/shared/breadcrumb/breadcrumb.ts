@@ -15,7 +15,7 @@ export interface BreadcrumbItem {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, LucideDynamicIcon],
   template: `
-    <nav aria-label="Percorso">
+    <nav class="scroll-pane" aria-label="Percorso">
       <ol role="list">
         @for (crumb of crumbs(); track crumb.label; let last = $last) {
           <li>
