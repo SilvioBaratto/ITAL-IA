@@ -35,6 +35,8 @@ The move to Angular Material 3.
 
 ### Fixed
 
+- The spinner of a busy button, such as "Accedi con Google", turns as a full ring instead of a
+  small arc circling its own spot.
 - Chat answers are sanitised before they are shown, and cannot use the app's own styles.
 - "Annulla" on a removed saved place, pressed after choosing another region, no longer puts the
   place into the new region's list.
