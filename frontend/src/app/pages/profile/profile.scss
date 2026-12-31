@@ -1,7 +1,7 @@
 @use '@angular/material' as mat;
 @use 'breakpoints' as bp;
+@use 'page-column';
 
-$column-width: 36rem;
 $header-height: 64px;
 $sign-out-height: 48px;
 $icon-size: 1rem;
@@ -16,9 +16,13 @@ $danger-button-outline: color-mix(in srgb, var(--mat-sys-error) 40%, transparent
 // A phone already has the app's top bar above the title, so the title gets a bar of its own only
 // from medium up.
 .profile-header {
-  padding: 24px 16px 0;
+  padding: 24px page-column.$gutter 0;
 
   h1 {
+    // The bar spans the pane, while its title starts where the cards below it do.
+    width: 100%;
+    max-width: page-column.$content-width;
+    margin-inline: auto;
     font: var(--mat-sys-title-large);
     font-weight: 700;
     letter-spacing: -0.025em;
@@ -31,24 +35,18 @@ $danger-button-outline: color-mix(in srgb, var(--mat-sys-error) 40%, transparent
     display: flex;
     align-items: center;
     height: $header-height;
-    padding: 0 24px;
+    padding: 0 page-column.$gutter-wide;
     border-bottom: 1px solid var(--mat-sys-outline-variant);
     background: var(--mat-sys-surface-container);
   }
 }
 
-// `content-box`, so that the column's width does not include the page's padding.
 .profile-content {
-  box-sizing: content-box;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: $column-width;
-  padding: 24px 16px;
 
-  @include bp.up(medium) {
-    padding: 24px;
-  }
+  @include page-column.column;
 }
 
 .profile-card {

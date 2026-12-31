@@ -1,9 +1,8 @@
 @use '@angular/material' as mat;
-@use 'breakpoints' as bp;
 @use 'chip-row';
+@use 'page-column';
 @use './saved-actions' as actions;
 
-$column-width: 56rem;
 $card-min-width: 14rem;
 $message-width: 20rem;
 $message-height: 18rem;
@@ -26,19 +25,12 @@ svg {
   flex: none;
 }
 
-// `content-box`, so that the column's width does not include the page's padding.
 .saved-page {
-  box-sizing: content-box;
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-width: $column-width;
-  margin-inline: auto;
-  padding: 24px 16px;
 
-  @include bp.up(medium) {
-    padding: 32px;
-  }
+  @include page-column.column;
 }
 
 .saved-stats {

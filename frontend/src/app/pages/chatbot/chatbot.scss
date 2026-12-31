@@ -1,7 +1,6 @@
 @use '@angular/material' as mat;
-@use 'breakpoints' as bp;
+@use 'page-column';
 
-$column-width: 56rem;
 $fade-height: 80px;
 $dock-blur: 12px;
 $follow-up-height: 44px;
@@ -23,17 +22,15 @@ $bubble-max-width: 80%;
 
 .chat-log {
   height: 100%;
-  padding: 24px 16px;
+  padding-block: 24px;
   overflow-y: auto;
 
-  @include bp.up(expanded) {
-    padding-inline: 32px;
-  }
+  @include page-column.gutters;
 }
 
 .chat-column {
   width: 100%;
-  max-width: $column-width;
+  max-width: page-column.$content-width;
   margin-inline: auto;
 }
 
@@ -118,11 +115,7 @@ $bubble-max-width: 80%;
 }
 
 .chat-inset {
-  padding-inline: 16px;
-
-  @include bp.up(expanded) {
-    padding-inline: 32px;
-  }
+  @include page-column.gutters;
 }
 
 .chat-composer {

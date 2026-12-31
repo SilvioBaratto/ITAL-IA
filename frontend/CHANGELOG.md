@@ -25,6 +25,9 @@ The move to Angular Material 3.
 - The theme control opens a menu with three choices (as the system, light, dark) instead of
   stepping through them, and names the current one.
 - One region picker, a bottom sheet on phones and a dialog on wider windows.
+- The chat, Italiapedia, Saved and Profile share one column, so nothing moves or changes width from
+  page to page: 832px wide on large screens, with the same side margins. Profile is centred like the
+  others, and a place's description keeps its short lines.
 - Citations in chat answers are buttons, so they work from the keyboard.
 - One notice at a time, where up to three were stacked: a newer one replaces the one on screen.
 - The notice for a removed saved place stays until it is closed, so "Annulla" does not expire.

@@ -15,8 +15,11 @@ import {
   headings,
   HOME_REGION,
   icons,
+  LANDING_PATH,
+  mainContent,
   mainNavigation,
   mapLink,
+  namedRegion,
   navigationForm,
   newChatButton,
   notFoundHeading,
@@ -61,9 +64,12 @@ const OVER_THE_FIELD = 0.25;
 const FOCUS_TIMEOUT_MS = 1000;
 const TAP_RETRY_TIMEOUT_MS = 5000;
 const LARGE_TITLE_SIZE = '36px';
+const CHAT_PATH = '/';
 const AVATAR_SIZE = '36px';
 const SMALL_LABEL_SIZE = '13px';
 const BOLD = '700';
+const WIDEST_CARD_PX = 832;
+const LONGEST_TEXT_LINE_PX = 600;
 
 test.skip(({ isMobile }) => isMobile, WIDTHS_ARE_SET_HERE);
 
@@ -99,6 +105,61 @@ for (const [width, columns] of [
       .toBe(columns);
   });
 }
+
+const firstCard = (page: Page) => mainContent(page).locator('mat-card').first();
+
+// What spans the column of each page of the shell, beyond the Italiapedia landing page.
+const COLUMN_CONTENT: [path: string, content: (page: Page) => Locator][] = [
+  [REGION_PATH, firstCard],
+  [PLACE_PATH, firstCard],
+  [SAVED_PATH, (page) => page.getByRole('list', { name: 'Elementi salvati' })],
+  [PROFILE_PATH, firstCard],
+  [CHAT_PATH, (page) => page.getByRole('form', { name: 'Invia un messaggio' })],
+  // The chat's opening screen, which is laid out apart from the composer.
+  [CHAT_PATH, (page) => page.locator('app-chat-empty-state')],
+];
+
+async function sidesOf(content: Locator) {
+  await expect(content).toBeVisible();
+  const { x, width } = await boundingBoxOf(content);
+  return { x, width };
+}
+
+// One column for every page of the shell, so that nothing moves or changes width on the way from one
+// page to the next.
+for (const width of [
+  PHONE_WIDTH,
+  MEDIUM_WIDTH,
+  EXPANDED_MIN_WIDTH,
+  EXPANDED_WIDTH,
+  DESKTOP_WIDTH,
+]) {
+  test(`the pages of the app share one column at ${width}px`, async ({ page }) => {
+    await openShell(page, { width, path: LANDING_PATH });
+    const landing = await sidesOf(firstCard(page));
+
+    for (const [path, content] of COLUMN_CONTENT) {
+      await page.goto(path);
+      expect.soft(await sidesOf(content(page)), path).toEqual(landing);
+    }
+
+    if (width === DESKTOP_WIDTH) expect(landing.width).toBe(WIDEST_CARD_PX);
+  });
+}
+
+test('the title of the profile page starts where its cards do', async ({ page }) => {
+  await openShell(page, { width: DESKTOP_WIDTH, path: PROFILE_PATH });
+  const title = await sidesOf(pageHeading(page, 'Profilo'));
+
+  expect(title.x).toBe((await sidesOf(firstCard(page))).x);
+});
+
+test('the lines of a place description stay short in the wide card', async ({ page }) => {
+  await openShell(page, { width: DESKTOP_WIDTH, path: PLACE_PATH });
+  const description = namedRegion(page, 'Descrizione').locator('p');
+
+  expect((await boundingBoxOf(description)).width).toBeLessThanOrEqual(LONGEST_TEXT_LINE_PX);
+});
 
 test(`the title of the missing page is ${LARGE_TITLE_SIZE}`, async ({ page }) => {
   await openApp(page, { width: PHONE_WIDTH, path: UNKNOWN_PATH });

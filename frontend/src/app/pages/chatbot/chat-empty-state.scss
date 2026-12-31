@@ -1,7 +1,7 @@
 @use '@angular/material' as mat;
 @use 'breakpoints' as bp;
+@use 'page-column';
 
-$column-width: 56rem;
 $intro-width: 42rem;
 // Below twice this and the gap, the groups stack.
 $group-min-width: 17.5rem;
@@ -12,7 +12,7 @@ $uppercase-tracking: 0.05em;
 
 :host {
   display: block;
-  max-width: $column-width;
+  max-width: page-column.$content-width;
   margin-inline: auto;
   padding-top: 32px;
 
