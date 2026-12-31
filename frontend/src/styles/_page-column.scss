@@ -1,0 +1,33 @@
+@use 'breakpoints' as bp;
+
+// The column of the pages in the shell, in one place so that their widths cannot drift apart.
+
+// What a card, or the chat's messages, get on a large screen: 832px.
+$content-width: 52rem;
+$padding-block: 24px;
+$gutter: 16px;
+$gutter-wide: 32px;
+
+/// Pads a box by the column's side gutters, for a layout that pads an ancestor of its column, such
+/// as the chat with its full-width scroll pane and dock.
+@mixin gutters {
+  padding-inline: $gutter;
+
+  @include bp.up(medium) {
+    padding-inline: $gutter-wide;
+  }
+}
+
+/// Lays a page out as a centred column between the gutters, whose content is at most
+/// `$content-width` wide.
+@mixin column {
+  width: 100%;
+  max-width: calc(#{$content-width} + 2 * #{$gutter-wide});
+  margin-inline: auto;
+  padding-block: $padding-block;
+  @include gutters;
+
+  @include bp.up(medium) {
+    padding-block: $gutter-wide;
+  }
+}

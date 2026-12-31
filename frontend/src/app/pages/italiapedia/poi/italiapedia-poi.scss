@@ -1,12 +1,14 @@
 @use '@angular/material' as mat;
 @use 'breakpoints' as bp;
+@use 'page-column';
 
-$column-width: 42rem;
 $title-tracking: -0.025em;
 $pin-size: 0.875rem;
 $icon-size: 1rem;
 $icon-gap: 8px;
 $badge-tint: 10%;
+// The cards are wider than a line of text is comfortable to follow.
+$text-measure: 57ch;
 $ask-outline: color-mix(in srgb, var(--mat-sys-primary) 20%, transparent);
 // What each badge other than the primary one is tinted with.
 $tones: (
@@ -32,14 +34,8 @@ $tones: (
   flex: 1 0 auto;
   flex-direction: column;
   gap: 24px;
-  width: 100%;
-  max-width: $column-width;
-  margin-inline: auto;
-  padding: 24px 16px;
 
-  @include bp.up(medium) {
-    padding: 32px 24px;
-  }
+  @include page-column.column;
 }
 
 .heading {
@@ -112,6 +108,7 @@ h2 {
 }
 
 .text {
+  max-width: $text-measure;
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-medium);
   overflow-wrap: anywhere;
