@@ -69,7 +69,6 @@ const AVATAR_SIZE = '36px';
 const SMALL_LABEL_SIZE = '13px';
 const BOLD = '700';
 const WIDEST_CARD_PX = 832;
-const LONGEST_TEXT_LINE_PX = 600;
 
 test.skip(({ isMobile }) => isMobile, WIDTHS_ARE_SET_HERE);
 
@@ -154,12 +153,21 @@ test('the title of the profile page starts where its cards do', async ({ page })
   expect(title.x).toBe((await sidesOf(firstCard(page))).x);
 });
 
-test('the lines of a place description stay short in the wide card', async ({ page }) => {
-  await openShell(page, { width: DESKTOP_WIDTH, path: PLACE_PATH });
-  const description = namedRegion(page, 'Descrizione').locator('p');
+const TEXT_CARDS: [name: string, path: string, card: (page: Page) => Locator][] = [
+  ['a place description', PLACE_PATH, (page) => namedRegion(page, 'Descrizione')],
+  ['a region introduction', REGION_PATH, (page) => page.locator('app-region-header mat-card')],
+];
 
-  expect((await boundingBoxOf(description)).width).toBeLessThanOrEqual(LONGEST_TEXT_LINE_PX);
-});
+for (const [name, path, card] of TEXT_CARDS) {
+  // Room that differs from one side to the other reads as lines broken too early.
+  test(`${name} runs the full width of its card`, async ({ page }) => {
+    await openShell(page, { width: DESKTOP_WIDTH, path });
+    const outer = await sidesOf(card(page));
+    const text = await sidesOf(card(page).locator('p'));
+
+    expect(outer.x + outer.width - (text.x + text.width)).toBeCloseTo(text.x - outer.x, 0);
+  });
+}
 
 test(`the title of the missing page is ${LARGE_TITLE_SIZE}`, async ({ page }) => {
   await openApp(page, { width: PHONE_WIDTH, path: UNKNOWN_PATH });
