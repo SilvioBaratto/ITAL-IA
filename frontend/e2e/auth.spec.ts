@@ -17,6 +17,7 @@ import {
   mismatchError,
   navigationLink,
   NEW_PASSWORD,
+  NO_CONTENT,
   newPasswordField,
   newPasswordHeading,
   OTHER_PASSWORD,
@@ -53,6 +54,9 @@ const PROTECTED_PAGES = [
   { path: SAVED_PATH, heading: 'Salvati' },
   { path: PROFILE_PATH, heading: 'Profilo' },
 ];
+// The arcs of Material's indeterminate spinner: one for each half and one across the seam.
+const SPINNER_DRAWINGS = '.mdc-circular-progress__indeterminate-circle-graphic';
+const SPINNER_DRAWING_COUNT = 3;
 
 /** Stands in for Google, which sends the browser back to the app already signed in. */
 async function answerGoogleSignIn(page: Page, baseURL: string): Promise<void> {
@@ -92,6 +96,31 @@ test.describe('Sign-in screen', () => {
     const query = new URL((await authorization).url()).searchParams;
     expect(query.get('provider')).toBe('google');
     expect(query.get('redirect_to')).toBe(new URL(baseURL!).origin);
+  });
+
+  test('draws the whole spinner while the browser leaves for Google', async ({ page }) => {
+    await mockBackend(page, { signedIn: false });
+    // A reply with no content keeps the browser on the page, so the button stays busy.
+    await page.route(AUTHORIZE_REQUEST, (route) => route.fulfill({ status: NO_CONTENT }));
+    await page.goto(LOGIN_PATH);
+
+    await googleButton(page).click();
+    const spinner = page.getByRole('progressbar');
+    await expect(spinner).toBeVisible();
+
+    // Each drawing is as wide as the whole spinner and clipped by a narrower parent. Held to that
+    // parent's width, it shows a small arc that orbits instead of a ring that turns.
+    const { diameter, drawingWidths } = await spinner.evaluate(
+      (host, selector) => ({
+        diameter: host.clientWidth,
+        drawingWidths: [...host.querySelectorAll(selector)].map((drawing) =>
+          parseFloat(getComputedStyle(drawing).width),
+        ),
+      }),
+      SPINNER_DRAWINGS,
+    );
+    expect(drawingWidths).toHaveLength(SPINNER_DRAWING_COUNT);
+    for (const width of drawingWidths) expect(width).toBeCloseTo(diameter, 0);
   });
 });
 

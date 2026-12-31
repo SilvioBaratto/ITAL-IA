@@ -82,12 +82,13 @@ $theme-transition: 150ms;
   canvas,
   iframe {
     display: block;
-    max-width: 100%;
     vertical-align: middle;
   }
 
+  // Never `svg`: Material's spinner is drawn wider than the parents that clip it.
   img,
   video {
+    max-width: 100%;
     height: auto;
   }
 
