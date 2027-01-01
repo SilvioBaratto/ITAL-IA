@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Observable, Subscription } from 'rxjs';
+import { Observable, Subscription, timeout, TimeoutError } from 'rxjs';
 
 import { ChatMessage, QUESTION_MAX_LENGTH, StreamChunk } from '../../models/chat.model';
 import { ChatActionsService } from '../../services/chat-actions.service';
@@ -28,7 +28,16 @@ import {
 import { followUpSuggestions } from './follow-up-suggestions';
 
 const FAILURE_MESSAGE = 'Qualcosa è andato storto. Riprova';
+const TIMEOUT_MESSAGE = 'La risposta non è arrivata in tempo. Riprova';
+const STOPPED_MESSAGE = 'Risposta interrotta';
 const ANSWERING_ANNOUNCEMENT = 'Generazione risposta in corso...';
+// The API sends no heartbeat, so a silence has to be long before it counts as a stall.
+const STALL_TIMEOUT_MS = 90_000;
+
+function failureMessage(error: unknown): string {
+  if (error instanceof UserFacingError) return error.message;
+  return error instanceof TimeoutError ? TIMEOUT_MESSAGE : FAILURE_MESSAGE;
+}
 
 /**
  * The conversation on the chat page and the answer being streamed into it. It starts over with
@@ -88,7 +97,27 @@ export class ChatConversationService {
     if (this.chatActions.draft().trim() === typed) this.chatActions.draft.set('');
     this.completedSummary.set('');
     this.answering.set(true);
-    this.stream(text, answer.id, historyOf([...earlier, asked]));
+    // Without the question being asked: the API appends that one itself.
+    this.stream(text, answer.id, historyOf(earlier));
+  }
+
+  /**
+   * Stops the answer on its way and aborts its request. What has arrived of it is kept; an answer
+   * of which nothing has arrived becomes a failed one, which can be asked again. It does nothing
+   * while no answer is on its way.
+   */
+  stop(): void {
+    const answer = this.messageList().at(-1);
+    if (!this.answering() || !answer) return;
+
+    this.answerStream?.unsubscribe();
+    if (hasNothingToShow(answer)) {
+      this.end(answer.id, { failure: STOPPED_MESSAGE });
+      return;
+    }
+    // The failure above is announced by the alert that shows it; this one has none.
+    this.end(answer.id, {});
+    this.completedSummary.set(STOPPED_MESSAGE);
   }
 
   /**
@@ -100,7 +129,7 @@ export class ChatConversationService {
   retry(failedAnswerId: string): void {
     const messages = this.messageList();
     const failed = messages.findIndex(
-      (message) => message.id === failedAnswerId && message.isError,
+      (message) => message.id === failedAnswerId && message.failure,
     );
     const question = messages[failed - 1];
     if (this.answering() || question?.role !== 'user') return;
@@ -126,30 +155,31 @@ export class ChatConversationService {
 
   private requestAnswer(question: string, history: string[]): Observable<StreamChunk> {
     const position = this.geolocation.position();
-    return this.chatService.streamMessage(
-      question,
-      history,
-      this.regionService.selectedRegion().name,
-      position
-        ? {
-            latitude: position.latitude,
-            longitude: position.longitude,
-            accuracy: position.accuracy,
-          }
-        : undefined,
-      this.geolocation.comuneName() ?? undefined,
-    );
+    return this.chatService
+      .streamMessage(
+        question,
+        history,
+        this.regionService.selectedRegion().name,
+        position
+          ? {
+              latitude: position.latitude,
+              longitude: position.longitude,
+              accuracy: position.accuracy,
+            }
+          : undefined,
+        this.geolocation.comuneName() ?? undefined,
+      )
+      .pipe(timeout({ each: STALL_TIMEOUT_MS }));
   }
 
   private fail(answerId: string, error: unknown): void {
     this.errorHandler.handleError(error);
-    const content = error instanceof UserFacingError ? error.message : FAILURE_MESSAGE;
-    this.update(answerId, (answer) => ({
-      ...answer,
-      content,
-      isStreaming: false,
-      isError: true,
-    }));
+    this.end(answerId, { failure: failureMessage(error) });
+  }
+
+  // Keeps what had arrived of the answer, however it ended.
+  private end(answerId: string, outcome: Partial<ChatMessage>): void {
+    this.update(answerId, (answer) => ({ ...answer, ...outcome, isStreaming: false }));
     this.answering.set(false);
   }
 
@@ -161,13 +191,8 @@ export class ChatConversationService {
       return;
     }
     const suggestions = followUpSuggestions(question, this.exploreService.prompts());
-    this.update(answerId, (finished) => ({
-      ...finished,
-      isStreaming: false,
-      suggestions: suggestions.length ? suggestions : undefined,
-    }));
     this.completedSummary.set(announcementOf(answer.content, suggestions.length));
-    this.answering.set(false);
+    this.end(answerId, { suggestions: suggestions.length ? suggestions : undefined });
   }
 
   private update(messageId: string, change: (message: ChatMessage) => ChatMessage): void {

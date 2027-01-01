@@ -29,7 +29,7 @@ const CATEGORY_BADGE_CONFIG: Record<PoiCategory, CategoryBadgeConfig> = {
   AGRITURISMO: { label: 'Agriturismo', tone: 'success' },
   FESTIVAL: { label: 'Festa', tone: 'gold' },
   DANCE: { label: 'Discoteca', tone: 'tertiary' },
-  STREET_FOOD: { label: 'Street Food', tone: 'warning' },
+  STREET_FOOD: { label: 'Street food', tone: 'warning' },
   PUB: { label: 'Pub', tone: 'tertiary' },
 };
 

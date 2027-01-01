@@ -49,11 +49,20 @@ const COMMON_WORDS = new Set([
   'circa',
   'oltre',
   'lungo',
+  // What is left of an article or a demonstrative once its apostrophe is split off.
+  'dell',
+  'nell',
+  'dall',
+  'sull',
+  'quell',
+  'quest',
 ]);
+// Everything but letters and digits, so that the question mark does not stay on the last word.
+const WORD_BOUNDARY_PATTERN = /[^\p{L}\p{N}]+/u;
 
 function significantWords(question: string): string[] {
   return question
-    .split(/\s+/)
+    .split(WORD_BOUNDARY_PATTERN)
     .filter((word) => word.length >= SIGNIFICANT_WORD_LENGTH && !COMMON_WORDS.has(word));
 }
 

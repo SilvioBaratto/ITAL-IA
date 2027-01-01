@@ -1,4 +1,4 @@
-<div class="place animate-fade-in-up">
+<div #page class="place animate-fade-in-up" tabindex="-1">
   @if (place(); as place) {
     <app-breadcrumb [crumbs]="breadcrumbs()" />
 
@@ -47,7 +47,7 @@
     <mat-card appearance="outlined" class="ask" role="region" aria-label="Chiedi alla chat">
       <h2>Chiedi alla chat</h2>
       <p class="text">"{{ chatPrompt() }}"</p>
-      <button matButton="filled" type="button" (click)="openInChat()">
+      <button #askButton="matButton" matButton="filled" type="button" (click)="openInChat()">
         Apri in chat
         <svg
           matButtonIcon
@@ -63,16 +63,25 @@
       [places]="similar()"
       [regionName]="regionName()"
       [failed]="similarFailed()"
-      (retry)="loadSimilar()"
+      (retry)="retrySimilar(askButton)"
     />
   } @else {
     <h1 class="sr-only">Punto di interesse</h1>
 
-    @if (placeFailed()) {
+    @if (placeMissing() || placeFailed()) {
+      <app-breadcrumb [crumbs]="breadcrumbs()" />
+    }
+
+    @if (placeMissing()) {
+      <div class="missing">
+        <p role="alert">Questo luogo non esiste più</p>
+        <a matButton="filled" [routerLink]="guide().route">Esplora {{ guide().label }}</a>
+      </div>
+    } @else if (placeFailed()) {
       <app-load-error
         message="Impossibile caricare il punto di interesse"
         retryLabel="Riprova a caricare il punto di interesse"
-        (retry)="load()"
+        (retry)="retryPlace(page)"
       />
     } @else {
       <p class="sr-only" role="status">Caricamento del punto di interesse…</p>

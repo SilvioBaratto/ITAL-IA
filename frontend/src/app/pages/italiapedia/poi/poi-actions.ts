@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { LucideDynamicIcon } from '@lucide/angular';
 
 import { PointOfInterest } from '../../../models/poi.model';
+import { SavedItemsService } from '../../../services/saved-items.service';
 import { icons } from '../../../shared/icons';
 
 /**
@@ -19,6 +20,8 @@ import { icons } from '../../../shared/icons';
 })
 export class PoiActionsComponent {
   protected readonly icons = icons;
+  // Until the saved places are known the bookmark cannot tell saving from overwriting.
+  protected readonly bookmarkReady = inject(SavedItemsService).loaded;
 
   /** The place acted on; a link it has no address for is left out. */
   readonly place = input.required<PointOfInterest>();

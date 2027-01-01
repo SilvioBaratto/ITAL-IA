@@ -76,7 +76,8 @@ export interface ChatMessage {
   content: string;
   richContent?: RichContent;
   isStreaming?: boolean;
-  isError?: boolean;
+  /** Set when the answer could not be completed: what the user is told about it. */
+  failure?: string;
   suggestions?: string[];
 }
 

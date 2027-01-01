@@ -64,10 +64,11 @@ $badge-tint: 10%;
   padding: 24px;
 }
 
+// The fields take only the room their messages need, so the space between them is set here.
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 16px;
 }
 
 .auth-error {

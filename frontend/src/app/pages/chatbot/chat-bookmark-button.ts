@@ -17,7 +17,8 @@ import { BookmarkKind, ChatBookmarksService } from './chat-bookmarks.service';
       class="bookmark-btn"
       [class.is-saved]="saved()"
       [attr.aria-label]="label()"
-      [attr.aria-pressed]="saved()"
+      [disabled]="!ready()"
+      disabledInteractive
       (click)="toggle($event)"
     >
       <svg matButtonIcon [lucideIcon]="icons.bookmark" aria-hidden="true"></svg>
@@ -35,16 +36,15 @@ export class ChatBookmarkButtonComponent {
   readonly url = input.required<string>();
   readonly richContent = input<RichContent>();
 
-  protected readonly saved = computed(() => {
-    const category = this.bookmarks.categoryOf(this.name(), this.richContent());
-    return this.bookmarks.isSaved(this.name(), category);
-  });
+  protected readonly ready = this.bookmarks.ready;
+  protected readonly saved = computed(() => this.bookmarks.isSaved(this.name()));
   protected readonly label = computed(() =>
-    this.saved() ? `Rimuovi ${this.name()} dai preferiti` : `Salva ${this.name()} nei preferiti`,
+    this.saved() ? `Rimuovi ${this.name()} dai salvati` : `Salva ${this.name()}`,
   );
 
   protected toggle(event: Event): void {
-    this.pop(event.currentTarget as HTMLElement);
+    // A press before then still reaches the bookmarks, which load the saved places again with it.
+    if (this.ready()) this.pop(event.currentTarget as HTMLElement);
     this.bookmarks.toggle({
       kind: this.kind(),
       name: this.name(),

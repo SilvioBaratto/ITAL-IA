@@ -2,6 +2,7 @@
 @use 'page-column';
 
 $fade-height: 80px;
+$focus-ring-width: 2px;
 $dock-blur: 12px;
 $follow-up-height: 44px;
 $follow-up-duration: 0.3s;
@@ -21,11 +22,20 @@ $bubble-max-width: 80%;
 }
 
 .chat-log {
+  // The screen-reader texts inside it are absolutely positioned: without this they would be laid
+  // out outside the scroller, and stretch the page.
+  position: relative;
   height: 100%;
-  padding-block: 24px;
+  // At the end of the conversation, the fade lies over this room and not over the last lines.
+  padding-block: 24px $fade-height;
   overflow-y: auto;
 
   @include page-column.gutters;
+
+  // Inside the edge, which is where the areas around the log would not cut it off.
+  &:focus-visible {
+    outline-offset: -$focus-ring-width;
+  }
 }
 
 .chat-column {

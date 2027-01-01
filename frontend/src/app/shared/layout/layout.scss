@@ -50,6 +50,8 @@ $skip-link-inset: 16px;
   z-index: auto;
   display: flex;
   flex-direction: column;
+  // A phone held sideways may have its notch over this edge, and the page reaches it.
+  padding-right: env(safe-area-inset-right);
   overflow: hidden;
 }
 

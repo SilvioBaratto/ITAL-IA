@@ -155,6 +155,43 @@ describe('RegionPickerComponent', () => {
     expect(document.activeElement).toBe(option('Sardegna'));
   });
 
+  it.each([
+    ['toscana ', 'Toscana'],
+    ['emilia romagna', 'Emilia-Romagna'],
+    ['trentino alto', 'Trentino-Alto Adige'],
+    ['d’aosta', "Valle d'Aosta"],
+    ['friuli-venezia', 'Friuli Venezia Giulia'],
+  ])('finds "%s" whatever its apostrophes, hyphens and spaces', async (query, name) => {
+    await render();
+
+    await search(query);
+
+    expect(options()).toHaveLength(1);
+    expect(options()[0].textContent).toContain(name);
+  });
+
+  it('picks the only match with Enter in the search field', async () => {
+    await render();
+    await search('tosc');
+
+    press(searchField(), 'Enter', ENTER);
+
+    expect(selectedId()).toBe('toscana');
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['several regions', 'ma'],
+    ['no region', 'zzz'],
+  ])('does nothing on Enter while %s match', async (_matches, query) => {
+    await render();
+    await search(query);
+
+    press(searchField(), 'Enter', ENTER);
+
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it('says when nothing matches', async () => {
     await render();
 
@@ -162,6 +199,16 @@ describe('RegionPickerComponent', () => {
 
     expect(options()).toHaveLength(0);
     expect(element.textContent).toContain('Nessuna regione trovata');
+  });
+
+  it('keeps a status region in the page to announce the empty result', async () => {
+    await render();
+    const status = element.querySelector('[role="status"]')!;
+    expect(status.textContent!.trim()).toBe('');
+
+    await search('zzz');
+
+    expect(status.textContent!.trim()).toBe('Nessuna regione trovata');
   });
 
   it('closes from the button named Chiudi', async () => {

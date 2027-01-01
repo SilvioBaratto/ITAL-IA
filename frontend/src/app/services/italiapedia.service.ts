@@ -72,12 +72,11 @@ function placesParams({ regionId, comuneId, category, mode, offset }: PlacesQuer
   return params;
 }
 
-// The first page may be asked for again; a later one only while places are missing from it on.
+// The first page may be asked for again; a later one only right where the list ends.
 function isPageWanted(state: CategoryPageState | undefined, offset: number): boolean {
-  if (!state) return true;
-  if (state.loading) return false;
+  if (state?.loading) return false;
   if (offset === 0) return true;
-  return state.items.length < state.total && offset >= state.items.length;
+  return !!state && offset === state.items.length && offset < state.total;
 }
 
 const asNumber = (value: number | string) =>
@@ -245,8 +244,9 @@ export class ItaliapediaService {
   /**
    * Loads one page of a category, in the API's default order, under its `paginated` key: offset 0
    * starts the list again, any other adds to it. It does nothing while a page is on its way, nor
-   * for a later offset whose places are already there or do not exist. A failure keeps what was
-   * loaded, and is reported to the `ErrorHandler`. Safe to call from inside an `effect`.
+   * for a later offset that is not where the list ends or whose places do not exist. A later page
+   * whose list was dropped while it was on its way is thrown away. A failure keeps what was loaded,
+   * and is reported to the `ErrorHandler`. Safe to call from inside an `effect`.
    *
    * @param offset - how many places come before the page
    */
@@ -277,13 +277,21 @@ export class ItaliapediaService {
   }
 
   private writeLoaded(query: PlacesQuery, { data, total }: PaginatedPoiResponse): void {
+    if (this.hasLostItsPlace(query)) return;
     const earlier = query.offset === 0 ? [] : this.placesOf(query).items;
     this.writeState(query, { items: [...earlier, ...data], total, loading: false, failed: false });
   }
 
   private writeFailed(query: PlacesQuery, error: unknown): void {
-    this.writeState(query, { ...this.placesOf(query), loading: false, failed: true });
     this.errorHandler.handleError(error);
+    if (this.hasLostItsPlace(query)) return;
+    this.writeState(query, { ...this.placesOf(query), loading: false, failed: true });
+  }
+
+  // A later page whose list was dropped or restarted while it was on its way: kept, it would be the
+  // whole list, which is then shown as it is on the next visit.
+  private hasLostItsPlace(query: PlacesQuery): boolean {
+    return query.offset > 0 && this.stateOf(query)?.items.length !== query.offset;
   }
 
   private writeState(query: PlacesQuery, state: Omit<CategoryPageState, 'mode'>): void {

@@ -83,16 +83,40 @@ describe('PoiDetailService', () => {
   });
 
   it.each(['../saved-items', 'poi-1?order=curated', '..', '.'])(
-    'asks for nothing and flags both as failed for the id "%s"',
+    'asks for nothing and says there is no such place for the id "%s"',
     (poiId) => {
       service.loadPlace(poiId);
       service.loadSimilar(poiId);
 
       expect(httpMock.match(() => true)).toEqual([]);
-      expect([service.placeFailed(), service.similarFailed()]).toEqual([true, true]);
+      expect([service.placeMissing(), service.placeFailed()]).toEqual([true, false]);
+      expect(service.similarFailed()).toBe(true);
       expect(reportedErrors).toHaveLength(2);
     },
   );
+
+  it.each([400, 404])('says there is no such place when the API answers %i', (status) => {
+    service.loadPlace('poi-1');
+
+    httpMock.expectOne(PLACE_URL).flush('', { status, statusText: 'No such place' });
+
+    expect([service.placeMissing(), service.placeFailed()]).toEqual([true, false]);
+    expect(reportedErrors).toHaveLength(1);
+  });
+
+  it.each([
+    ['www.example.it', 'https://www.example.it'],
+    ['//example.it/menu', 'https://example.it/menu'],
+    ['www.example.it:8080/menu', 'https://www.example.it:8080/menu'],
+    ['http://example.it', 'http://example.it'],
+    ['mailto:info@example.it', 'mailto:info@example.it'],
+  ])('links the website "%s" as "%s"', (websiteUrl, linked) => {
+    service.loadPlace('poi-1');
+
+    httpMock.expectOne(PLACE_URL).flush({ ...PLACE, websiteUrl });
+
+    expect(service.place()!.websiteUrl).toBe(linked);
+  });
 
   it('forgets a failure when asked again', () => {
     service.loadPlace('poi-1');

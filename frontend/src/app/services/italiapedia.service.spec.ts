@@ -247,5 +247,26 @@ describe('ItaliapediaService', () => {
 
       expect(listState()).toMatchObject({ failed: true, loading: false, items: [] });
     });
+
+    it.each([
+      ['arrives', { data: [PLACE], total: 2 }, undefined],
+      ['fails', null, SERVER_ERROR],
+    ])('throws away a later page that %s after its list was dropped', (_, body, status) => {
+      loadPage(0);
+      placesRequest().flush({ data: [PLACE], total: 2 });
+      loadPage(1);
+      const laterPage = placesRequest();
+
+      service.resetPaginatedCategories();
+      laterPage.flush(body, status);
+
+      expect(listState()).toBeUndefined();
+    });
+
+    it('asks for no later page of a list it does not have', () => {
+      loadPage(1);
+
+      httpMock.expectNone(requestTo(PLACES_ENDPOINT));
+    });
   });
 });

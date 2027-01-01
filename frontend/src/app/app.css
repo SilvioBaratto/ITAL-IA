@@ -1,0 +1,4 @@
+/* The splash is removed at bootstrap, before the session is read and the first page has loaded. */
+.app-opening {
+  min-height: 100dvh;
+}

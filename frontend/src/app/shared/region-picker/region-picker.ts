@@ -36,6 +36,12 @@ const GROUPS: readonly { key: RegionGroup; label: string }[] = [
   { key: 'isole', label: 'Isole' },
 ];
 
+// Apostrophes, straight or curled by a phone's keyboard, hyphens and spaces all part two words of a
+// name, and people mix them up.
+const WORD_SEPARATORS = /[‘’'\-\s]+/g;
+
+const searchableForm = (text: string) => text.toLowerCase().replace(WORD_SEPARATORS, ' ').trim();
+
 /**
  * Searchable list of the Italian regions, grouped by macro-area. Choosing one makes it the current
  * region and closes the bottom sheet or dialog that holds the picker.
@@ -82,6 +88,7 @@ const GROUPS: readonly { key: RegionGroup; label: string }[] = [
           autocomplete="off"
           [value]="query()"
           (input)="search($event)"
+          (keydown.enter)="pickSoleMatch($event)"
           (keydown.arrowdown)="focusOption($event, 0)"
           (keydown.arrowup)="focusOption($event, -1)"
         />
@@ -128,9 +135,12 @@ const GROUPS: readonly { key: RegionGroup; label: string }[] = [
             </div>
           }
         </mat-selection-list>
-        @if (groups().length === 0) {
-          <p class="region-picker-empty">Nessuna regione trovata</p>
-        }
+        <!-- Always in the page: a screen reader skips a live region that arrives with its text. -->
+        <div role="status">
+          @if (groups().length === 0) {
+            <p class="region-picker-empty">Nessuna regione trovata</p>
+          }
+        </div>
       </div>
     </ng-template>
   `,
@@ -151,20 +161,30 @@ export class RegionPickerComponent {
   protected readonly selectedRegion = this.regionService.selectedRegion;
   protected readonly query = signal('');
 
-  protected readonly groups = computed(() => {
-    const query = this.query().toLowerCase();
-    const matches = this.regionService
+  private readonly matches = computed(() => {
+    const query = searchableForm(this.query());
+    return this.regionService
       .regions()
-      .filter((region) => region.name.toLowerCase().includes(query));
-
-    return GROUPS.map((group) => ({
-      ...group,
-      regions: matches.filter((region) => region.group === group.key),
-    })).filter((group) => group.regions.length > 0);
+      .filter((region) => searchableForm(region.name).includes(query));
   });
+
+  protected readonly groups = computed(() =>
+    GROUPS.map((group) => ({
+      ...group,
+      regions: this.matches().filter((region) => region.group === group.key),
+    })).filter((group) => group.regions.length > 0),
+  );
 
   protected search(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
+  }
+
+  protected pickSoleMatch(event: Event): void {
+    const matches = this.matches();
+    if (matches.length !== 1) return;
+    // The dialog hands the focus back to its trigger, which this key press must not reach.
+    event.preventDefault();
+    this.pick(matches[0].id);
   }
 
   protected focusOption(event: Event, position: number): void {

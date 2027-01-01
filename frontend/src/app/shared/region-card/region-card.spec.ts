@@ -31,6 +31,15 @@ describe('RegionCardComponent', () => {
     return fixture.nativeElement;
   }
 
+  it('counts a single place in the singular, on the card and in the name of its link', async () => {
+    const card = await render(FRIULI, { poiCount: 1 });
+
+    expect(card.querySelector('.region-count')!.textContent).toBe('1 luogo');
+    expect(card.querySelector('a')!.getAttribute('aria-label')).toBe(
+      'Friuli Venezia Giulia — 1 luogo',
+    );
+  });
+
   it('leaves its photo to load when it comes near the screen', async () => {
     const card = await render(FRIULI);
 

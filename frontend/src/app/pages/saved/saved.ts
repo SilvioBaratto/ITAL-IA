@@ -1,11 +1,14 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   ErrorHandler,
   inject,
-  signal,
+  Injector,
+  linkedSignal,
 } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButton } from '@angular/material/button';
@@ -21,9 +24,9 @@ import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { Observable } from 'rxjs';
 
-import { SavedItem, SavedItemCategory, SaveItemRequest } from '../../models/saved-item.model';
+import { SavedItem, SavedItemCategory } from '../../models/saved-item.model';
 import { RegionService } from '../../services/region.service';
-import { SavedItemsService } from '../../services/saved-items.service';
+import { placeKey, SavedItemsService } from '../../services/saved-items.service';
 import { ToastService } from '../../services/toast.service';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../shared/breadcrumb/breadcrumb';
 import { icons } from '../../shared/icons';
@@ -35,6 +38,7 @@ import { SavedDetailComponent, SavedDetailData, SavedDetailResult } from './save
 
 /** The filter value that narrows nothing down. */
 const ALL = 'all';
+type CategoryFilter = SavedItemCategory | typeof ALL;
 
 const SKELETON_CARD_COUNT = 6;
 const DETAIL_DIALOG_WIDTH = '560px';
@@ -47,7 +51,7 @@ const DETAIL_SHEET_CLASS = 'saved-detail-sheet';
 // Naming a backdrop class replaces Material's, so its dimming one is named again.
 const DETAIL_DIALOG_BACKDROP_CLASSES = ['cdk-overlay-dark-backdrop', 'saved-detail-backdrop'];
 
-/** The places the user has bookmarked, filtered by region and category. */
+/** The places of the selected region that the user has bookmarked, filtered by category. */
 @Component({
   selector: 'app-saved-page',
   imports: [
@@ -67,78 +71,74 @@ const DETAIL_DIALOG_BACKDROP_CLASSES = ['cdk-overlay-dark-backdrop', 'saved-deta
   templateUrl: './saved.html',
   styleUrl: './saved.scss',
   // The shell clips what overflows it, so the page has to scroll itself.
-  host: { class: 'scroll-pane' },
+  host: { class: 'scroll-pane', tabindex: '-1' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SavedPageComponent {
   private readonly savedItemsService = inject(SavedItemsService);
-  private readonly regionService = inject(RegionService);
   private readonly toastService = inject(ToastService);
   private readonly errorHandler = inject(ErrorHandler);
   private readonly bottomSheet = inject(MatBottomSheet);
   private readonly dialog = inject(MatDialog);
   private readonly windowSizeClass = inject(WindowSizeClassService).current;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly icons = icons;
   protected readonly categories = SAVED_CATEGORIES;
   protected readonly allValue = ALL;
+  protected readonly placeKey = placeKey;
   protected readonly skeletonCards = Array.from({ length: SKELETON_CARD_COUNT }, (_, card) => card);
   protected readonly breadcrumbs: BreadcrumbItem[] = [{ label: 'Salvati' }];
 
   protected readonly loading = this.savedItemsService.loading;
-  protected readonly loadingMore = this.savedItemsService.loadingMore;
   protected readonly error = this.savedItemsService.error;
   protected readonly hasSavedItems = this.savedItemsService.hasSavedItems;
-  protected readonly hasMore = this.savedItemsService.hasMore;
-  protected readonly total = this.savedItemsService.total;
+  protected readonly region = inject(RegionService).selectedRegion;
 
-  protected readonly categoryFilter = signal<SavedItemCategory | typeof ALL>(ALL);
-  protected readonly regionFilter = signal<string>(ALL);
+  protected readonly regionPlaces = computed(() => {
+    const { id } = this.region();
+    return this.savedItemsService.savedItems().filter((item) => item.region === id);
+  });
 
-  private closeOpenDetail: (() => void) | null = null;
+  protected readonly elsewhereHint = computed(() => {
+    const count = this.savedItemsService.total() - this.regionPlaces().length;
+    return count === 1
+      ? "Hai 1 luogo salvato in un'altra regione. Cambia regione per vederlo."
+      : `Hai ${count} luoghi salvati in altre regioni. Cambia regione per vederli.`;
+  });
 
   protected readonly availableCategories = computed(() => [
-    ...new Set(this.savedItemsService.savedItems().map((item) => item.category)),
+    ...new Set(this.regionPlaces().map((item) => item.category)),
   ]);
 
-  protected readonly availableRegions = computed(() =>
-    [...new Set(this.savedItemsService.savedItems().map((item) => item.region))]
-      .map((id) => ({ id, name: this.regionName(id) }))
-      .sort((first, second) => first.name.localeCompare(second.name, 'it')),
-  );
+  // A filter whose last place has gone would leave the list empty with no chip to show why.
+  protected readonly categoryFilter = linkedSignal<SavedItemCategory[], CategoryFilter>({
+    source: this.availableCategories,
+    computation: (available, previous) => {
+      const chosen = previous?.value ?? ALL;
+      return chosen !== ALL && available.includes(chosen) ? chosen : ALL;
+    },
+  });
 
   protected readonly filteredItems = computed(() => {
     const category = this.categoryFilter();
-    const region = this.regionFilter();
-    return this.savedItemsService
-      .savedItems()
-      .filter(
-        (item) =>
-          (category === ALL || item.category === category) &&
-          (region === ALL || item.region === region),
-      );
+    return this.regionPlaces().filter((item) => category === ALL || item.category === category);
   });
+
+  private closeOpenDetail: (() => void) | null = null;
 
   constructor() {
     // The detail lives in an overlay, which would outlive the page on a redirect such as sign-out.
-    inject(DestroyRef).onDestroy(() => this.closeOpenDetail?.());
+    this.destroyRef.onDestroy(() => this.closeOpenDetail?.());
   }
 
-  protected regionName(id: string): string {
-    return this.regionService.nameOf(id);
-  }
-
+  // A listbox lets the chosen chip be pressed off, leaving the list filtered by a chip that no
+  // longer looks chosen.
   protected selectCategory(change: MatChipListboxChange): void {
-    this.categoryFilter.set(this.keepOneChosen(change, this.categoryFilter()));
-  }
-
-  protected selectRegion(change: MatChipListboxChange): void {
-    this.regionFilter.set(this.keepOneChosen(change, this.regionFilter()));
-  }
-
-  protected resetFilters(): void {
-    this.categoryFilter.set(ALL);
-    this.regionFilter.set(ALL);
+    if (change.value === undefined) change.source.value = this.categoryFilter();
+    else this.categoryFilter.set(change.value);
   }
 
   protected openDetail(item: SavedItem): void {
@@ -173,30 +173,20 @@ export class SavedPageComponent {
     this.savedItemsService.reload();
   }
 
-  protected loadMore(): void {
-    const region = this.regionFilter();
-    const category = this.categoryFilter();
-    this.savedItemsService
-      .loadMore(region === ALL ? undefined : region, category === ALL ? undefined : category)
-      .subscribe({ error: this.failureReporter('Impossibile caricare altri elementi') });
+  protected removeFromCard(item: SavedItem, click: MouseEvent): void {
+    // The second click of a double click lands on the card that has moved under the pointer.
+    if (click.detail > 1) return;
+    this.removeItem(item);
   }
 
-  protected removeItem(item: SavedItem): void {
-    const request: SaveItemRequest = {
-      name: item.name,
-      category: item.category,
-      region: item.region,
-      description: item.description,
-      address: item.address ?? undefined,
-      mapsUrl: item.mapsUrl ?? undefined,
-      website: item.website ?? undefined,
-      imageUrl: item.imageUrl ?? undefined,
-    };
-
+  private removeItem(item: SavedItem): void {
+    const position = this.positionOf(item);
     const undo = (): void => {
-      this.savedItemsService.restore(request).subscribe({
-        error: this.failureReporter(`Impossibile ripristinare "${item.name}"`, undo),
+      this.savedItemsService.restore(item).subscribe({
+        error: this.failureReporter(`Impossibile ripristinare "${item.name}"`, undo, undo),
       });
+      // "Annulla" can be pressed after the page is left.
+      if (!this.destroyRef.destroyed) this.recoverLostFocus(item);
     };
 
     // Before the request, so that the notice can never replace the report of its own failure.
@@ -204,22 +194,42 @@ export class SavedPageComponent {
     this.savedItemsService.unsave(item.name, item.region, item.category).subscribe({
       error: this.failureReporter(`Impossibile rimuovere "${item.name}" dai salvati`, undo),
     });
+    // The card that held the focus is leaving: the one that takes its position gets it.
+    afterNextRender(() => this.focusCard(position), { injector: this.injector });
+  }
+
+  // "Annulla" can replace the empty state that the focus had just been returned to.
+  private recoverLostFocus(item: SavedItem): void {
+    afterNextRender(
+      () => {
+        const { activeElement, body } = this.host.ownerDocument;
+        if (activeElement === body) this.focusCard(this.positionOf(item));
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private positionOf(item: SavedItem): number {
+    const key = placeKey(item);
+    return this.filteredItems().findIndex((listed) => placeKey(listed) === key);
+  }
+
+  private focusCard(position: number): void {
+    const cards = this.host.querySelectorAll<HTMLElement>('.saved-card-open');
+    const card = cards[Math.min(Math.max(position, 0), cards.length - 1)];
+    (card ?? this.host.querySelector<HTMLElement>('.saved-empty-focus'))?.focus();
   }
 
   // The service has already undone its change to the list, which alone would not say why.
-  private failureReporter(message: string, voidedUndo?: () => void): (error: unknown) => void {
+  private failureReporter(
+    message: string,
+    voidedUndo: () => void,
+    retry?: () => void,
+  ): (error: unknown) => void {
     return (error) => {
       this.errorHandler.handleError(error);
-      this.toastService.showFailure(message, voidedUndo);
+      this.toastService.showFailure(message, voidedUndo, retry);
     };
-  }
-
-  // A listbox lets the chosen chip be pressed off, leaving the list filtered by a chip that no
-  // longer looks chosen.
-  private keepOneChosen<Filter>(change: MatChipListboxChange, current: Filter): Filter {
-    if (change.value !== undefined) return change.value;
-    change.source.value = current;
-    return current;
   }
 
   private trackDetail(

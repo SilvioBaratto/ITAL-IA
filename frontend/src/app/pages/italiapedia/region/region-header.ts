@@ -7,9 +7,11 @@ import { icons } from '../../../shared/icons';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton';
 import { LoadErrorComponent } from './load-error';
 
-// The placeholders take the size of the two number pills to come.
+// The placeholders take the size of the two number pills to come. The height has to match to the
+// pixel, or the numbers' arrival moves a scroll position that Back has just restored.
 const PILL_SKELETON_WIDTHS = ['6rem', '7rem'];
-const PILL_SKELETON_HEIGHT = '2rem';
+// A pill's line of text, its padding and its border.
+const PILL_SKELETON_HEIGHT = 'calc(var(--mat-sys-label-medium-line-height) + 10px)';
 
 /** The card that introduces a region: its name, its numbers and the way to the chat about it. */
 @Component({

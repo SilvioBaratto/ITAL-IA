@@ -14,7 +14,7 @@
     <meta name="theme-color" content="#c45d3e" />
     <link rel="preconnect" href="https://fonts.bunny.net" />
     <link
-      href="https://fonts.bunny.net/css?family=bricolage-grotesque:400,600,800|dm-sans:400,500,600|jetbrains-mono:400"
+      href="https://fonts.bunny.net/css?family=bricolage-grotesque:400,600,800|dm-sans:400,500,600,700|jetbrains-mono:400"
       rel="stylesheet"
     />
     <style>
@@ -67,10 +67,18 @@
     </style>
     <script>
       (function () {
-        var t = localStorage.getItem('italia-theme');
+        var t = null;
+        try {
+          t = localStorage.getItem('italia-theme');
+        } catch (e) {
+          // Storage blocked by the browser: the OS setting decides.
+        }
         var d =
           t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches);
-        if (d) document.documentElement.classList.add('dark');
+        if (d) {
+          document.documentElement.classList.add('dark');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#d4735a');
+        }
       })();
     </script>
     <!-- prettier-ignore -->

@@ -17,8 +17,9 @@
 
       <div class="hero-numbers">
         @if (loading()) {
-          <app-skeleton width="6rem" />
-          <app-skeleton width="5rem" />
+          <!-- As tall as the numbers, or their arrival moves a restored scroll position. -->
+          <app-skeleton width="6rem" height="var(--mat-sys-label-medium-line-height)" />
+          <app-skeleton width="5rem" height="var(--mat-sys-label-medium-line-height)" />
         } @else if (statsError()) {
           <p role="alert">Impossibile caricare i numeri di questa regione</p>
           <button matButton="outlined" type="button" (click)="retryStats(region.id)">
@@ -26,15 +27,23 @@
             Riprova
           </button>
         } @else {
-          <span>{{ featuredPoiCount() }} luoghi</span>
+          <span>{{ featuredPoiCount() }} {{ featuredPoiCount() === 1 ? 'luogo' : 'luoghi' }}</span>
           @if (featuredCategoryCount() > 0) {
             <span aria-hidden="true">·</span>
-            <span>{{ featuredCategoryCount() }} categorie</span>
+            <span>
+              {{ featuredCategoryCount() }}
+              {{ featuredCategoryCount() === 1 ? 'categoria' : 'categorie' }}
+            </span>
           }
         }
       </div>
 
-      <a matButton="filled" class="hero-explore" [routerLink]="['/italiapedia', region.id]">
+      <a
+        #explore
+        matButton="filled"
+        class="hero-explore"
+        [routerLink]="['/italiapedia', region.id]"
+      >
         Esplora {{ region.name }}
         <svg
           matButtonIcon

@@ -8,7 +8,7 @@
       [categoryCount]="categoryCount()"
       [loading]="statsLoading()"
       [failed]="statsFailed()"
-      (retry)="loadNumbers()"
+      (retry)="retryNumbers()"
       (chat)="openChat()"
     />
 
@@ -16,13 +16,15 @@
       [suggested]="comuneFilter.suggested()"
       [applied]="comuneFilter.located()"
       (apply)="applySuggestion()"
-      (dismiss)="comuneFilter.dismissSuggestion()"
+      (dismiss)="dismissSuggestion()"
       (remove)="removeLocationFilter()"
     />
 
     <div class="filters">
       <app-comune-combobox
         [comuni]="comuneFilter.comuni()"
+        [loading]="comuneFilter.comuniLoading()"
+        [failed]="comuneFilter.comuniFailed()"
         [selected]="comuneFilter.selected()"
         [crossRegionHint]="comuneFilter.elsewhere()"
         (selectedChange)="comuneFilter.select($event)"
@@ -39,7 +41,7 @@
       <app-load-error
         message="Impossibile caricare l'elenco dei comuni"
         retryLabel="Riprova a caricare i comuni"
-        (retry)="comuneFilter.load()"
+        (retry)="retryComuni()"
       />
     }
 

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { ErrorHandler, provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../environments/environment';
@@ -18,7 +18,10 @@ describe('RegionService', () => {
       key === 'italia-region' ? storedRegionId : null,
     );
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    createService();
+  }
 
+  function createService(): void {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -90,6 +93,54 @@ describe('RegionService', () => {
         { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: false },
       ]);
     expect(service.selectedRegion().hasKB).toBe(false);
+  });
+
+  it('keeps the selected region when the API describes it as before', () => {
+    setup(null);
+    const before = service.selectedRegion();
+
+    httpMock
+      .expectOne(ENDPOINT)
+      .flush([
+        { id: 'friuli-venezia-giulia', name: 'Friuli Venezia Giulia', group: 'NORD', hasKB: true },
+      ]);
+
+    expect(service.selectedRegion()).toBe(before);
+  });
+
+  it('starts and changes region although the browser blocks storage', () => {
+    const blocked = () => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    createService();
+    httpMock.expectOne(ENDPOINT).error(new ProgressEvent('offline'));
+    expect(service.selectedRegion().id).toBe('friuli-venezia-giulia');
+
+    service.selectRegion('toscana');
+
+    expect(service.selectedRegion().id).toBe('toscana');
+  });
+
+  it('reports why storage could not be read or written', () => {
+    const failure = new DOMException('blocked', 'SecurityError');
+    const blocked = () => {
+      throw failure;
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    const handleError = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [{ provide: ErrorHandler, useValue: { handleError } }],
+    });
+    createService();
+    httpMock.expectOne(ENDPOINT).flush([{ ...service.selectedRegion(), group: 'NORD' }]);
+    expect(handleError.mock.calls).toEqual([[failure]]);
+
+    service.selectRegion('friuli-venezia-giulia');
+
+    expect(handleError.mock.calls).toEqual([[failure], [failure]]);
   });
 
   it('keeps static regions when the API request errors', () => {

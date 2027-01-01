@@ -36,6 +36,25 @@ $tones: (
   @include page-column.column;
 }
 
+// Focused only to keep the keyboard on the page once a retry button is gone.
+.place:focus {
+  outline: none;
+}
+
+.missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-block: 24px;
+  text-align: center;
+
+  p {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-medium);
+  }
+}
+
 .heading {
   display: flex;
   flex-direction: column;

@@ -81,7 +81,7 @@ const GROUP_LABELS: Record<RegionGroup, string> = {
         <span class="region-name">{{ region().name }}</span>
         <span class="region-group">{{ groupLabel() }}</span>
         @if (region().hasKB && stats().poiCount !== undefined) {
-          <span class="region-count">{{ stats().poiCount }} luoghi</span>
+          <span class="region-count">{{ countLabel() }}</span>
         }
       </div>
     </ng-template>
@@ -102,10 +102,15 @@ export class RegionCardComponent {
 
   protected readonly groupLabel = computed(() => GROUP_LABELS[this.region().group]);
   protected readonly imageUrl = computed(() => getRegionImageUrl(this.region().id));
+  protected readonly countLabel = computed(() => {
+    const { poiCount } = this.stats();
+    if (poiCount === undefined) return '';
+    return `${poiCount} ${poiCount === 1 ? 'luogo' : 'luoghi'}`;
+  });
   protected readonly linkName = computed(() => {
     const { name } = this.region();
-    const { poiCount } = this.stats();
-    return poiCount === undefined ? name : `${name} — ${poiCount} luoghi`;
+    const count = this.countLabel();
+    return count ? `${name} — ${count}` : name;
   });
 
   private readonly photoFailed = signal(false);

@@ -1,5 +1,11 @@
-import { inject, Injectable, InjectionToken, signal } from '@angular/core';
-import { AuthError, createClient, SupabaseClient, User } from '@supabase/supabase-js';
+import { ErrorHandler, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import {
+  AuthError,
+  createClient,
+  isAuthRetryableFetchError,
+  SupabaseClient,
+  User,
+} from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 import { toItalianAuthError } from '../auth/auth-error';
 
@@ -25,6 +31,7 @@ function toAuthResult(error: AuthError | null, successMessage: string): AuthResu
 })
 export class AuthService {
   private readonly supabase = inject(SUPABASE_CLIENT);
+  private readonly errorHandler = inject(ErrorHandler);
   private initPromise: Promise<void>;
   private cachedAccessToken: string | null = null;
 
@@ -141,11 +148,19 @@ export class AuthService {
     return this.cachedAccessToken;
   }
 
+  /**
+   * Exchanges the refresh token for a new access token.
+   *
+   * @returns the new access token, or `null` when the session cannot be renewed
+   * @throws the Supabase error when the failure is transient, such as an outage or no network, and
+   *   the session is therefore still worth keeping
+   */
   async refreshSession(): Promise<string | null> {
     const {
       data: { session },
       error,
     } = await this.supabase.auth.refreshSession();
+    if (isAuthRetryableFetchError(error)) throw error;
     if (error || !session) {
       return null;
     }
@@ -153,14 +168,28 @@ export class AuthService {
     return session.access_token;
   }
 
+  /**
+   * Ends the session on every device, or on this one alone when Supabase refuses that. Each refusal
+   * Supabase returns is reported to the `ErrorHandler`. The signals are cleared even when it fails.
+   *
+   * @throws whatever Supabase throws
+   */
   async logout(): Promise<void> {
     try {
-      await this.supabase.auth.signOut();
+      const { error } = await this.supabase.auth.signOut();
+      if (error) await this.signOutThisDevice(error);
     } finally {
       this.isAuthenticated.set(false);
       this.currentUser.set(null);
       this.isPasswordRecovery.set(false);
       this.cachedAccessToken = null;
     }
+  }
+
+  // A failed global sign-out can keep the stored session, which the next load would restore.
+  private async signOutThisDevice(refusal: AuthError): Promise<void> {
+    this.errorHandler.handleError(refusal);
+    const { error } = await this.supabase.auth.signOut({ scope: 'local' });
+    if (error) this.errorHandler.handleError(error);
   }
 }

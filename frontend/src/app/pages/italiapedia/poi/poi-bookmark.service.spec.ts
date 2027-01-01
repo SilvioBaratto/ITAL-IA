@@ -1,4 +1,4 @@
-import { ErrorHandler, provideZonelessChangeDetection } from '@angular/core';
+import { ErrorHandler, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, throwError } from 'rxjs';
 
@@ -17,20 +17,30 @@ const PLACE: PointOfInterest = {
   address: 'Via Roma 1, Trieste',
   websiteUrl: 'https://example.com/faro',
   mapsUrl: 'https://maps.example.com/faro',
-  imageUrl: '/faro.webp',
+  imageUrl: 'https://example.com/faro.webp',
   description: 'Cucina di mare',
   createdAt: '2026-01-15T10:00:00Z',
   updatedAt: '2026-01-15T10:00:00Z',
 };
+/** The place as saved from a chat answer, which guessed another category. */
+const STORED = { name: PLACE.name, region: REGION, category: 'PLACE' };
 
 describe('PoiBookmarkService', () => {
   let service: PoiBookmarkService;
-  let savedItems: Record<'isSaved' | 'save' | 'unsave', ReturnType<typeof vi.fn>>;
+  let savedItems: Record<'find' | 'save' | 'unsave' | 'reload', ReturnType<typeof vi.fn>> &
+    Record<'loaded' | 'error', ReturnType<typeof signal<boolean>>>;
   let showFailure: ReturnType<typeof vi.fn>;
   let handleError: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    savedItems = { isSaved: vi.fn(() => false), save: vi.fn(), unsave: vi.fn() };
+    savedItems = {
+      find: vi.fn(() => undefined),
+      save: vi.fn(() => new Subject()),
+      unsave: vi.fn(() => new Subject()),
+      reload: vi.fn(),
+      loaded: signal(true),
+      error: signal(false),
+    };
     showFailure = vi.fn();
     handleError = vi.fn();
     TestBed.configureTestingModule({
@@ -45,15 +55,14 @@ describe('PoiBookmarkService', () => {
     service = TestBed.inject(PoiBookmarkService);
   });
 
-  it('asks the list under the category that saved places are filed in', () => {
-    service.isSaved(PLACE, REGION);
+  it('asks the list about the name in the region, whatever the category', () => {
+    savedItems.find.mockReturnValue(STORED);
 
-    expect(savedItems.isSaved).toHaveBeenCalledWith(PLACE.name, REGION, 'RESTAURANT');
+    expect(service.isSaved(PLACE, REGION)).toBe(true);
+    expect(savedItems.find).toHaveBeenCalledWith(PLACE.name, REGION);
   });
 
   it('saves the place with everything its page knows', () => {
-    savedItems.save.mockReturnValue(new Subject());
-
     service.toggle(PLACE, REGION);
 
     expect(savedItems.save).toHaveBeenCalledWith({
@@ -68,33 +77,59 @@ describe('PoiBookmarkService', () => {
     });
   });
 
-  it('leaves out what the place does not have', () => {
-    savedItems.save.mockReturnValue(new Subject());
-    const bare = { ...PLACE, description: null, address: null, mapsUrl: null };
+  it.each([null, '   '])(
+    'describes a place that has no description (%j) by its name',
+    (description) => {
+      const bare = { ...PLACE, description, address: null, mapsUrl: null };
 
-    service.toggle({ ...bare, websiteUrl: null, imageUrl: null }, REGION);
+      service.toggle({ ...bare, websiteUrl: null, imageUrl: null }, REGION);
 
-    expect(savedItems.save.mock.calls[0][0]).toEqual({
-      name: PLACE.name,
-      category: 'RESTAURANT',
-      region: REGION,
-      description: '',
-    });
+      expect(savedItems.save.mock.calls[0][0]).toEqual({
+        name: PLACE.name,
+        category: 'RESTAURANT',
+        region: REGION,
+        description: PLACE.name,
+      });
+      expect(handleError).not.toHaveBeenCalled();
+    },
+  );
+
+  it('leaves out the addresses the API would refuse, and reports them', () => {
+    service.toggle({ ...PLACE, websiteUrl: 'www.faro.it', imageUrl: '/faro.webp' }, REGION);
+
+    const request = savedItems.save.mock.calls[0][0];
+    expect(request.website).toBeUndefined();
+    expect(request.imageUrl).toBeUndefined();
+    expect(request.mapsUrl).toBe(PLACE.mapsUrl);
+    expect(handleError).toHaveBeenCalledTimes(2);
   });
 
-  it('removes a place that is saved', () => {
-    savedItems.isSaved.mockReturnValue(true);
-    savedItems.unsave.mockReturnValue(new Subject());
+  it('removes a place that is saved, under the category it was saved with', () => {
+    savedItems.find.mockReturnValue(STORED);
 
     service.toggle(PLACE, REGION);
 
-    expect(savedItems.unsave).toHaveBeenCalledWith(PLACE.name, REGION, 'RESTAURANT');
+    expect(savedItems.unsave).toHaveBeenCalledWith(PLACE.name, REGION, 'PLACE');
     expect(savedItems.save).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['tries the load again after it failed', true, 1],
+    ['waits while the load is under way', false, 0],
+  ])('changes nothing before the saved places are known, and %s', (_, failed, reloads) => {
+    savedItems.loaded.set(false);
+    savedItems.error.set(failed);
+
+    service.toggle(PLACE, REGION);
+
+    expect(savedItems.save).not.toHaveBeenCalled();
+    expect(savedItems.unsave).not.toHaveBeenCalled();
+    expect(savedItems.reload).toHaveBeenCalledTimes(reloads);
   });
 
   it('takes no press while the change before it is unanswered', () => {
     const answer = new Subject<void>();
-    savedItems.isSaved.mockReturnValue(true);
+    savedItems.find.mockReturnValue(STORED);
     savedItems.unsave.mockReturnValue(answer);
     service.toggle(PLACE, REGION);
 
@@ -107,11 +142,11 @@ describe('PoiBookmarkService', () => {
   });
 
   it.each([
-    [false, 'save', `Impossibile salvare "${PLACE.name}"`],
-    [true, 'unsave', `Impossibile rimuovere "${PLACE.name}" dai salvati`],
-  ] as const)('reports a failed change of a saved=%s place', (saved, change, message) => {
+    [undefined, 'save', `Impossibile salvare "${PLACE.name}"`],
+    [STORED, 'unsave', `Impossibile rimuovere "${PLACE.name}" dai salvati`],
+  ] as const)('reports a failed change (listed: %j)', (listed, change, message) => {
     const failure = new Error('offline');
-    savedItems.isSaved.mockReturnValue(saved);
+    savedItems.find.mockReturnValue(listed);
     savedItems[change].mockReturnValue(throwError(() => failure));
 
     service.toggle(PLACE, REGION);

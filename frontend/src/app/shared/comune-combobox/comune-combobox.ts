@@ -1,9 +1,11 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   computed,
   effect,
   ElementRef,
+  inject,
   input,
   output,
   untracked,
@@ -59,6 +61,10 @@ export class ComuneComboboxComponent {
 
   /** The comuni offered. */
   readonly comuni = input.required<Comune[]>();
+  /** Whether the comuni are still on their way, which a search then says. */
+  readonly loading = input(false);
+  /** Whether the comuni could not be loaded, which a search then says. */
+  readonly failed = input(false);
   /** The comune the filter is on, shown in the field. */
   readonly selected = input<Comune | null>(null);
   /** A comune of another region that the user is in, offered as a way to that region. */
@@ -71,6 +77,7 @@ export class ComuneComboboxComponent {
 
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private readonly panelTrigger = viewChild.required(MatAutocompleteTrigger);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   // Tells a pick made with the pointer from one made with the keyboard: a press on an option
   // raises it, and the next focus of the field lowers it.
@@ -84,6 +91,10 @@ export class ComuneComboboxComponent {
     return typeof shown === 'string' ? shown : '';
   });
   protected readonly results = computed(() => searchComuni(this.comuni(), this.query()));
+  protected readonly nothingToOffer = computed(() => {
+    if (this.loading()) return 'Caricamento dei comuni…';
+    return this.failed() ? 'Elenco dei comuni non disponibile' : 'Nessun comune trovato';
+  });
 
   constructor() {
     effect(() => {
@@ -113,12 +124,28 @@ export class ComuneComboboxComponent {
     queueMicrotask(() => this.field()?.nativeElement.blur());
   }
 
-  protected clear(event: Event): void {
+  protected clear(event: MouseEvent): void {
     // The form field would take a click on its suffix for one on itself and open the list again.
     event.stopPropagation();
-    this.search.setValue('');
+    // Closed first: closing restores what the field shows, which emptying it has to outlast.
     this.panelTrigger().closePanel();
+    this.search.setValue('');
+    // A click made with the keyboard. The button is about to go, and the focus with it.
+    if (event.detail === 0) this.focusFieldWithoutList();
     this.selectedChange.emit(null);
+  }
+
+  // Typed text that was never picked filters nothing, so the field must not go on showing it.
+  protected restoreTyped(): void {
+    if (typeof this.search.value !== 'string') return;
+    this.show(this.selected());
+    // At once: Tab closes the list before it moves, and would stop on a button about to go.
+    this.changeDetector.detectChanges();
+  }
+
+  private focusFieldWithoutList(): void {
+    this.field()?.nativeElement.focus();
+    this.panelTrigger().closePanel();
   }
 
   protected discardTyping(): void {

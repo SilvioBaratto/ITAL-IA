@@ -1,5 +1,5 @@
-import { Injectable, inject, signal, computed } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { ErrorHandler, Injectable, inject, signal, computed } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 
 export interface GeoPosition {
@@ -11,6 +11,9 @@ export interface GeoPosition {
 
 export type GeoPermissionState = 'prompt' | 'granted' | 'denied' | 'unavailable';
 
+// The value of `GeolocationPositionError.PERMISSION_DENIED`, an interface jsdom does not define.
+const PERMISSION_DENIED_CODE = 1;
+
 interface NearestComuneResponse {
   name: string;
   province: string;
@@ -21,6 +24,7 @@ interface NearestComuneResponse {
 @Injectable({ providedIn: 'root' })
 export class GeolocationService {
   private readonly http = inject(HttpClient);
+  private readonly errorHandler = inject(ErrorHandler);
 
   readonly position = signal<GeoPosition | null>(null);
   readonly loading = signal(false);
@@ -32,7 +36,9 @@ export class GeolocationService {
   readonly hasPosition = computed(() => this.position() !== null);
   readonly isAvailable = computed(() => this.permissionState() !== 'unavailable');
   readonly isDenied = computed(() => this.permissionState() === 'denied');
-  readonly displayLocation = computed(() => this.comuneName() ?? (this.hasPosition() ? 'Posizione attiva' : null));
+  readonly displayLocation = computed(
+    () => this.comuneName() ?? (this.hasPosition() ? 'Posizione attiva' : null),
+  );
 
   constructor() {
     this.initPermissionListener();
@@ -57,14 +63,14 @@ export class GeolocationService {
             timestamp: pos.timestamp,
           };
           this.position.set(geoPos);
-          this.permissionState.set('granted');
+          this.applyPermission('granted');
           this.loading.set(false);
           this.resolveComune(geoPos.latitude, geoPos.longitude);
           resolve(geoPos);
         },
         (err) => {
           this.loading.set(false);
-          if (err.code === 1) this.permissionState.set('denied');
+          if (err.code === PERMISSION_DENIED_CODE) this.applyPermission('denied');
           reject(err);
         },
         { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000, ...options },
@@ -94,9 +100,23 @@ export class GeolocationService {
         params: { latitude: lat.toString(), longitude: lng.toString() },
       })
       .subscribe({
-        next: (result) => this.comuneName.set(result.name),
-        error: () => this.comuneName.set(null),
+        // The permission may have been withdrawn while the name was being looked up.
+        next: (result) => this.comuneName.set(this.hasPosition() ? result.name : null),
+        error: ({ status }: HttpErrorResponse) => {
+          // The response itself names the address asked for, and with it the user's coordinates.
+          const failure = new Error(`Nearest comune lookup failed with status ${status}`);
+          this.errorHandler.handleError(failure);
+          this.comuneName.set(null);
+        },
       });
+  }
+
+  // A withdrawn permission takes the position with it: questions must stop carrying it.
+  private applyPermission(state: GeoPermissionState): void {
+    this.permissionState.set(state);
+    if (state !== 'denied') return;
+    this.position.set(null);
+    this.comuneName.set(null);
   }
 
   private async initPermissionListener(): Promise<void> {
@@ -104,12 +124,13 @@ export class GeolocationService {
 
     try {
       const status = await navigator.permissions.query({ name: 'geolocation' });
-      this.permissionState.set(status.state as GeoPermissionState);
+      this.applyPermission(status.state as GeoPermissionState);
       status.addEventListener('change', () => {
-        this.permissionState.set(status.state as GeoPermissionState);
+        this.applyPermission(status.state as GeoPermissionState);
       });
-    } catch {
-      // Permissions API not supported — degrade gracefully
+    } catch (error) {
+      // Some browsers cannot be asked about this permission; asking for a position still works.
+      this.errorHandler.handleError(error);
     }
   }
 }

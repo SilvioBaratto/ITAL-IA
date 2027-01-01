@@ -1,6 +1,12 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { ResolveFn, Routes } from '@angular/router';
 import { authGuard, guestGuard } from './guards/auth.guard';
+import { RegionService } from './services/region.service';
 import { REBUILD_ON_PARAM_CHANGE } from './shared/utils/rebuild-on-param-change';
+
+// Resolved by the router, which writes the title anew after every navigation, filters included.
+const regionTitle: ResolveFn<string> = (route) =>
+  `${inject(RegionService).nameOf(route.paramMap.get('regionId') ?? '')} — Italiapedia`;
 
 export const routes: Routes = [
   {
@@ -51,7 +57,7 @@ export const routes: Routes = [
           import('./pages/italiapedia/region/italiapedia-region').then(
             (m) => m.ItaliapediaRegionComponent,
           ),
-        title: 'Italiapedia — Regione',
+        title: regionTitle,
         // The page reads its region once, so another region needs a page of its own.
         data: { [REBUILD_ON_PARAM_CHANGE]: true },
       },

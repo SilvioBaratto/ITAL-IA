@@ -28,7 +28,9 @@
 <button
   matButton="outlined"
   type="button"
-  [attr.aria-pressed]="saved()"
+  [class.is-saved]="saved()"
+  [disabled]="!bookmarkReady()"
+  disabledInteractive
   (click)="saveToggled.emit()"
 >
   <svg

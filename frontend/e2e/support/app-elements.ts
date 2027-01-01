@@ -49,7 +49,7 @@ export const SENDING_LINK_LABEL = 'Invio in corso…';
 export const FORGOT_PASSWORD_PATH = '/auth/forgot-password';
 export const GUEST_PAGES = [LOGIN_PATH, FORGOT_PASSWORD_PATH];
 /** The name of a button that saves a place; its group is the place. */
-export const SAVE_LABEL = /^Salva (.+) nei preferiti$/;
+export const SAVE_LABEL = /^Salva (.+)$/;
 
 export const OK = 200;
 export const NO_CONTENT = 204;
@@ -177,8 +177,14 @@ export const documentRoot = (page: Page) => page.locator('html');
 export const notFoundHeading = (page: Page) => pageHeading(page, 'Pagina non trovata');
 /** The page's main landmark. */
 export const mainLandmark = (page: Page) => page.getByRole('main');
-/** The shell's content area, which the app focuses once a page has loaded. */
+/** The shell's content area. */
 export const mainContent = (page: Page) => page.locator('#main-content');
+/**
+ * What the app focuses once a page has loaded: the page itself where it scrolls in its own element,
+ * and the content area otherwise. Matches nothing while the focus is elsewhere.
+ */
+export const focusedContent = (page: Page) =>
+  page.locator('#main-content:focus, #main-content > .scroll-pane:focus');
 /** What an open overlay keeps out of reach. */
 export const inertContent = (page: Page) => page.locator('[inert]');
 /** The main navigation, in whichever form the window shows. */
@@ -246,7 +252,7 @@ export const answerPicture = (page: Page) =>
 export const answerTable = (page: Page) => tableNamed(log(page), CHAT_ANSWER.tables![0].title);
 /** The button of an answer that saves `place`, or every button that saves some place. */
 export const saveButton = (page: Page, place?: string) =>
-  log(page).getByRole('button', { name: place ? `Salva ${place} nei preferiti` : SAVE_LABEL });
+  log(page).getByRole('button', { name: place ? `Salva ${place}` : SAVE_LABEL });
 /** The control that empties the conversation; on a phone it is in the top bar. */
 export const newChatButton = (scope: Scope) => scope.getByRole('button', { name: 'Nuova chat' });
 
@@ -283,7 +289,7 @@ export const detailsButton = (page: Page, place: string) =>
 export const removeSavedButton = (scope: Scope, place: string) =>
   scope.getByRole('button', { name: `Rimuovi ${place} dai salvati` });
 /** The link of `scope` that shows `place` on a map. */
-export const mapLink = (scope: Scope, place: string) => linkNamed(scope, `Apri ${place} su Maps`);
+export const mapLink = (scope: Scope, place: string) => linkNamed(scope, `Maps, apri ${place}`);
 /** The chips that narrow the saved places to one category. */
 export const categoryFilters = (page: Page) =>
   page.getByRole('listbox', { name: 'Filtra per categoria' });

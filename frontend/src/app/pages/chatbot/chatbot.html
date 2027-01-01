@@ -3,7 +3,16 @@
 }
 
 <div class="chat-log-area">
-  <div #log class="chat-log scroll-pane" role="log" aria-label="Messaggi della chat" tabindex="-1">
+  <!-- Not a live region of its own: it would read every part of an answer. The status below and
+       the error alerts say what is new. -->
+  <div
+    class="chat-log scroll-pane"
+    role="log"
+    aria-live="off"
+    aria-label="Messaggi della chat"
+    tabindex="0"
+    [appFollowNewest]="conversation.messages().at(-1)?.id"
+  >
     @if (conversation.messages().length === 0) {
       <app-chat-empty-state
         [regionName]="region().name"
@@ -19,19 +28,22 @@
         @for (message of conversation.messages(); track message.id) {
           @if (message.role === 'user') {
             <div class="user-row animate-fade-in-up">
+              <span class="sr-only">Hai chiesto:</span>
               <!-- A binding, not interpolation: a line break around it would show in the bubble. -->
               <div class="user-bubble" [textContent]="message.content"></div>
             </div>
-          } @else if (message.isError) {
-            <app-chat-error
-              [message]="message.content"
-              [disabled]="conversation.isAnswering()"
-              (retry)="conversation.retry(message.id)"
-            />
           } @else {
-            <app-chat-answer [message]="message" />
+            @if (!message.failure || !hasNothingToShow(message)) {
+              <app-chat-answer [message]="message" />
+            }
 
-            @if (message.suggestions?.length && $last && !message.isStreaming) {
+            @if (message.failure) {
+              <app-chat-error
+                [message]="message.failure"
+                [disabled]="conversation.isAnswering()"
+                (retry)="retryAnswer(message.id)"
+              />
+            } @else if (message.suggestions?.length && $last && !message.isStreaming) {
               <div class="follow-ups" role="group" aria-label="Domande suggerite">
                 @for (suggestion of message.suggestions; track suggestion) {
                   <button
@@ -68,6 +80,7 @@
       [userInput]="draft()"
       [isLoading]="conversation.isAnswering()"
       (send)="conversation.send($event)"
+      (stop)="conversation.stop()"
       (inputChange)="draft.set($event)"
     />
   </div>

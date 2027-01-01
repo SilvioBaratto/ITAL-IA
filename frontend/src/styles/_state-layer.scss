@@ -1,0 +1,12 @@
+/// Lays the state layer of the content colour over whatever background the element already has.
+///
+/// @param {String} $state - `hover` or `pressed`, as Material names its state layer opacities
+@mixin paint($state) {
+  $layer: color-mix(
+    in srgb,
+    currentColor calc(var(--mat-sys-#{$state}-state-layer-opacity) * 100%),
+    transparent
+  );
+
+  background-image: linear-gradient($layer, $layer);
+}

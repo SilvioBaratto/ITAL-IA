@@ -25,6 +25,15 @@ export const COMUNE_PARAM = 'comune';
 
 const sameName = (comune: Comune, name: string) => comune.name.toLowerCase() === name.toLowerCase();
 
+/** What became of each region's comune filter, remembered for as long as the app stays open. */
+@Injectable({ providedIn: 'root' })
+export class ComuneFilterHistory {
+  /** The regions whose filter the user cleared. */
+  readonly clearedRegionIds = new Set<string>();
+  /** By region, the comune last filtered on because the user was there; `null` for any other. */
+  readonly locatedIds = new Map<string, string | null>();
+}
+
 /**
  * The comune filter of one region page, chosen by hand, by the address or by where the user is.
  * A page provides its own: it reads the region from the route once, and clears the filter when the
@@ -36,20 +45,28 @@ export class RegionComuneFilter implements OnDestroy {
   private readonly geoService = inject(GeolocationService);
   private readonly errorHandler = inject(ErrorHandler);
   private readonly route = inject(ActivatedRoute);
+  private readonly history = inject(ComuneFilterHistory);
 
   readonly regionId = this.route.snapshot.paramMap.get('regionId') ?? '';
   // Named by the address; kept until the comuni have loaded and it can be looked up.
-  private wantedName = this.route.snapshot.queryParamMap.get(COMUNE_PARAM);
-  private readonly deepLinked = !!this.wantedName;
+  private readonly pendingName = signal(this.route.snapshot.queryParamMap.get(COMUNE_PARAM));
+  /** The comune the address names, until there is a list to look it up in. */
+  readonly wantedName = this.pendingName.asReadonly();
+  private readonly deepLinked = !!this.pendingName();
   private autoApplied = false;
   private readonly report = (error: unknown) => this.errorHandler.handleError(error);
   private readonly dismissed = signal(readDismissedSuggestions(this.report));
-  private readonly locatedId = signal<string | null>(null);
+  // From the history, so that Back finds the filter still marked as taken from the location.
+  private readonly locatedId = signal(this.history.locatedIds.get(this.regionId) ?? null);
 
   readonly comuni = computed(() => this.italiapediaService.comuniStore().get(this.regionId) ?? []);
 
   readonly comuniFailed = computed(() =>
     this.italiapediaService.comuniFailures().has(this.regionId),
+  );
+
+  readonly comuniLoading = computed(
+    () => !this.italiapediaService.comuniStore().has(this.regionId) && !this.comuniFailed(),
   );
 
   readonly selected = this.italiapediaService.selectedComune;
@@ -100,8 +117,15 @@ export class RegionComuneFilter implements OnDestroy {
     this.italiapediaService.fetchComuni(this.regionId);
   }
 
-  /** Filters on a comune picked by the user, or on the whole region for `null`. */
+  /**
+   * Filters on a comune picked by the user, or on the whole region for `null`. Either choice stops
+   * the address and the location from filtering this page; a cleared filter also keeps the
+   * location from filtering the region again while the app stays open.
+   */
   select(comune: Comune | null): void {
+    this.pendingName.set(null);
+    this.autoApplied = true;
+    if (!comune && this.selected()) this.history.clearedRegionIds.add(this.regionId);
     this.apply(comune, false);
   }
 
@@ -128,21 +152,30 @@ export class RegionComuneFilter implements OnDestroy {
   private apply(comune: Comune | null, fromLocation: boolean): void {
     const id = comune?.id ?? null;
     this.locatedId.set(fromLocation ? id : null);
+    this.history.locatedIds.set(this.regionId, this.locatedId());
     // Choosing the same comune again would empty its list, which nothing would then reload.
     if (id === (this.selected()?.id ?? null)) return;
 
-    this.italiapediaService.setSelectedComune(id);
+    // A new choice starts its lists from their first page.
     this.italiapediaService.resetPaginatedCategories();
-    this.italiapediaService.fetchStats(this.regionId, id);
+    this.filterOn(id);
+  }
+
+  private filterOn(comuneId: string | null): void {
+    this.italiapediaService.setSelectedComune(comuneId);
+    this.italiapediaService.fetchStats(this.regionId, comuneId);
   }
 
   private applyWantedName(): void {
     const comuni = this.comuni();
-    const wanted = this.wantedName;
+    const wanted = this.pendingName();
     if (!wanted || comuni.length === 0) return;
-    this.wantedName = null;
     const match = comuni.find((comune) => sameName(comune, wanted));
-    if (match) untracked(() => this.apply(match, false));
+    untracked(() => {
+      // Not `apply`: coming back to an address must find the pages of its lists still loaded.
+      if (match) this.filterOn(match.id);
+      this.pendingName.set(null);
+    });
   }
 
   // Browsers do not prompt once permission is granted, so this never interrupts the user.
@@ -155,7 +188,7 @@ export class RegionComuneFilter implements OnDestroy {
     const nearby = this.nearby();
     // Once per page, and never over a comune the user or the address already chose.
     if (this.autoApplied || this.deepLinked || this.selected() || !nearby) return;
-    if (this.isDismissed(nearby)) return;
+    if (this.isDismissed(nearby) || this.history.clearedRegionIds.has(this.regionId)) return;
     this.autoApplied = true;
     untracked(() => this.apply(nearby, true));
   }

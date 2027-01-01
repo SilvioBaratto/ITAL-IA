@@ -5,8 +5,9 @@ $inset: 16px;
 $pin-size: 1.25rem;
 // Tighter than the type role's own, which would push a two-line name away from itself.
 $name-line-height: 1.375;
-// The scrim fades from its full strength through this share of it, so that the photo stays clear.
-$scrim-midpoint: 29%;
+// The scrim fades from its full strength through this share of it: enough for white text to stay
+// legible over a bright photo, which stays clear above.
+$scrim-midpoint: 70%;
 $coming-soon-opacity: 0.6;
 $coming-soon-photo-opacity: 0.4;
 $coming-soon-pin-opacity: 0.6;

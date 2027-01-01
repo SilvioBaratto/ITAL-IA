@@ -1,4 +1,11 @@
-import { Component, signal, inject, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
@@ -10,12 +17,17 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { AuthService } from '../../services/auth.service';
+import { isAuthErrorReturn } from '../return-path';
 import { icons } from '../../shared/icons';
 import { BUTTON_SPINNER_DIAMETER } from '../../shared/utils/button-spinner';
+import { PageSpinnerComponent } from '../../shared/utils/page-spinner';
 
 const MINIMUM_PASSWORD_LENGTH = 6;
 // Long enough to read the confirmation before the screen changes.
 const REDIRECT_DELAY_MS = 2000;
+
+/** What the card shows: the form, or why there is none. */
+type Stage = 'preparing' | 'link-refused' | 'no-session' | 'form' | 'updated';
 
 @Component({
   selector: 'app-update-password',
@@ -30,6 +42,7 @@ const REDIRECT_DELAY_MS = 2000;
     MatInput,
     MatLabel,
     MatProgressSpinner,
+    PageSpinnerComponent,
   ],
   templateUrl: './update-password.html',
   styleUrl: './update-password.scss',
@@ -40,11 +53,13 @@ export class UpdatePasswordComponent {
   protected readonly icons = icons;
   protected readonly minimumPasswordLength = MINIMUM_PASSWORD_LENGTH;
   protected readonly spinnerDiameter = BUTTON_SPINNER_DIAMETER;
-  private readonly authService = inject(AuthService);
+  protected readonly authService = inject(AuthService);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  // Supabase reports an expired or used link in the address, and leaves any other session in place.
+  private readonly isLinkRefused = isAuthErrorReturn(this.router.url);
 
   form = this.fb.nonNullable.group({
     password: ['', [Validators.required, Validators.minLength(MINIMUM_PASSWORD_LENGTH)]],
@@ -55,15 +70,17 @@ export class UpdatePasswordComponent {
   errorMessage = signal('');
   /** Set once the password is changed; it replaces the form. */
   confirmation = signal('');
-  noRecoverySession = signal(false);
+
+  protected readonly accountEmail = computed(() => this.authService.currentUser()?.email ?? '');
+
+  protected readonly stage = computed<Stage>(() => {
+    if (this.confirmation()) return 'updated';
+    if (!this.authService.isInitialized()) return 'preparing';
+    if (this.isLinkRefused) return 'link-refused';
+    return this.authService.isAuthenticated() ? 'form' : 'no-session';
+  });
 
   constructor() {
-    this.authService.waitUntilInitialized().then(() => {
-      if (!this.authService.isPasswordRecovery() && !this.authService.isAuthenticated()) {
-        this.noRecoverySession.set(true);
-      }
-    });
-
     // A mismatch is shown on the confirmation field, but correcting either field resolves it.
     this.form.controls.password.valueChanges
       .pipe(takeUntilDestroyed())
@@ -73,7 +90,7 @@ export class UpdatePasswordComponent {
   /**
    * Changes the password, confirms it and then leaves for the home page. A mismatch is shown on the
    * confirmation field and a refusal above the button. Does nothing while the form is invalid or a
-   * request is already running.
+   * request is already running, and stays where it is when the screen was left in the meantime.
    */
   async onSubmit(): Promise<void> {
     if (this.isLoading() || this.form.invalid) return;
@@ -90,6 +107,7 @@ export class UpdatePasswordComponent {
 
     const result = await this.authService.updatePassword(password);
 
+    if (this.destroyRef.destroyed) return;
     this.isLoading.set(false);
 
     if (result.success) {

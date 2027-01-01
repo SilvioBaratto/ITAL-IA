@@ -13,9 +13,16 @@ const VERBATIM_TAG_PATTERN = /^<(\/?)(?:a|code|pre)\b/;
 // marked ends a fenced block with a newline, which shows as an empty last line.
 const CODE_BLOCK_END_PATTERN = /\n(?=<\/code><\/pre>)/g;
 // The sanitiser keeps classes, and the app's styles are global: the overlay's alone would let an
-// answer lay a link over the whole window. A quote in text becomes an entity, so this only matches
-// inside tags.
-const CLASS_ATTRIBUTE_PATTERN = / class="[^"]*"/g;
+// answer lay a link over the whole window. It keeps `background` too, whose picture loads unasked.
+// A quote in text becomes an entity, so this only matches inside tags.
+const UNWANTED_ATTRIBUTE_PATTERN = / (?:class|background)="[^"]*"/g;
+// These load as soon as they are shown, which would let a poisoned answer tell another site what it
+// knows. An answer's pictures come in a field of their own.
+const SELF_LOADING_TAG_PATTERN = /<\/?(?:img|audio|video|picture|source|track)\b[^>]*>/g;
+const HEADING_TAG_PATTERN = /<(\/?)h([1-6])\b/g;
+const LOWEST_HEADING_LEVEL = 6;
+// Put before a link's own attributes: of two of a kind, the browser keeps the first.
+const NEW_TAB_LINK_START = '<a target="_blank" rel="noopener noreferrer" ';
 
 function citationButton(messageId: string, source: string): string {
   const citation = `${CITATION_ATTRIBUTE}="${citationKey(messageId, source)}"`;
@@ -45,6 +52,15 @@ function addCitations(sanitised: string, messageId: string): string {
   return parts.join('');
 }
 
+// The page has its own first heading, so an answer's headings start below it.
+function demoteHeadings(sanitised: string): string {
+  return sanitised.replace(
+    HEADING_TAG_PATTERN,
+    (_, slash: string, level: string) =>
+      `<${slash}h${Math.min(Number(level) + 1, LOWEST_HEADING_LEVEL)}`,
+  );
+}
+
 function wrapTables(sanitised: string): string {
   return sanitised
     .replaceAll('<table', '<div class="table-scroll"><table')
@@ -53,8 +69,9 @@ function wrapTables(sanitised: string): string {
 
 /**
  * Renders the markdown of a model's answer. The answer is untrusted: whatever HTML it holds or
- * turns into is sanitised and loses its classes, and `[N]` markers in its text then become citation
- * buttons.
+ * turns into is sanitised and loses its classes and whatever would load by itself, pictures and
+ * media included. Its links open in a new tab, its headings go one level down, and `[N]` markers in
+ * its text become citation buttons.
  */
 @Pipe({ name: 'markdown' })
 export class MarkdownPipe implements PipeTransform {
@@ -68,12 +85,12 @@ export class MarkdownPipe implements PipeTransform {
   transform(value: string | null | undefined, messageId = ''): SafeHtml {
     if (!value) return '';
     const parsed = marked.parse(value, { async: false }).replace(CODE_BLOCK_END_PATTERN, '');
-    const sanitised = (this.sanitizer.sanitize(SecurityContext.HTML, parsed) ?? '').replace(
-      CLASS_ATTRIBUTE_PATTERN,
-      '',
-    );
+    const sanitised = (this.sanitizer.sanitize(SecurityContext.HTML, parsed) ?? '')
+      .replace(UNWANTED_ATTRIBUTE_PATTERN, '')
+      .replace(SELF_LOADING_TAG_PATTERN, '');
     // Only fixed markup of our own may be added from here on: nothing sanitises it again.
-    const html = wrapTables(addCitations(sanitised, messageId));
+    const rearranged = demoteHeadings(sanitised).replaceAll('<a ', NEW_TAB_LINK_START);
+    const html = wrapTables(addCitations(rearranged, messageId));
     return this.sanitizer.bypassSecurityTrustHtml(html);
   }
 }

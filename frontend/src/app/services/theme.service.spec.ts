@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
+import { ErrorHandler, PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { ThemeService } from './theme.service';
 
 describe('ThemeService', () => {
@@ -131,6 +131,33 @@ describe('ThemeService', () => {
     setup({ storedTheme: 'light' });
     TestBed.tick();
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+  });
+
+  it('gives the browser bar the brand colour of the look on screen', () => {
+    const service = setup({ storedTheme: 'dark' });
+    const barColour = () =>
+      document.querySelector('meta[name="theme-color"]')!.getAttribute('content');
+    TestBed.tick();
+    expect(barColour()).toBe('#d4735a');
+
+    service.setTheme('light');
+    TestBed.tick();
+
+    expect(barColour()).toBe('#c45d3e');
+  });
+
+  it('applies a choice although the browser will not store it, and reports why', () => {
+    const service = setup();
+    const failure = new DOMException('full', 'QuotaExceededError');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw failure;
+    });
+    const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockReturnValue();
+
+    service.setTheme('dark');
+
+    expect(service.isDark()).toBe(true);
+    expect(report).toHaveBeenCalledWith(failure);
   });
 
   it('OS media query change updates isDark when theme is system', () => {

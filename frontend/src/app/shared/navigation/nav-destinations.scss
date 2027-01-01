@@ -1,3 +1,5 @@
+@use 'state-layer';
+
 $destination-height: 64px;
 $indicator-width: 56px;
 $indicator-height: 32px;
@@ -54,4 +56,9 @@ $icon-size: 1.5rem;
   .destination-label {
     font-weight: 600;
   }
+}
+
+// After the active destination's rule, whose `background` would otherwise clear the layer.
+.destination:active .destination-indicator {
+  @include state-layer.paint(pressed);
 }

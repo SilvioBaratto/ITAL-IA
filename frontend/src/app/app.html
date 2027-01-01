@@ -1,2 +1,4 @@
-<!-- Main App Container - Contains only the router-outlet -->
-<router-outlet></router-outlet>
+@if (isOpeningFirstPage()) {
+  <app-page-spinner class="app-opening" />
+}
+<router-outlet />

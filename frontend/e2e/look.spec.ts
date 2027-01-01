@@ -6,21 +6,26 @@ import {
   answerLink,
   askAQuestion,
   askToDeleteAccount,
+  CHAT_STREAM_REQUEST,
   composer,
   confirmation,
   dialogContainer,
+  documentRoot,
   emailField,
+  errorAlert,
   firstSavedPlace,
   FORGOT_PASSWORD_PATH,
   headings,
   HOME_REGION,
   icons,
   LANDING_PATH,
+  log,
   mainContent,
   mainNavigation,
   mapLink,
   namedRegion,
   navigationForm,
+  navigationLink,
   newChatButton,
   notFoundHeading,
   OTHER_REGION,
@@ -29,11 +34,13 @@ import {
   picker,
   PLACE_PATH,
   placePage,
+  positionControl,
   PROFILE_PATH,
   REGION_PATH,
   regionButton,
   regionOption,
   SAVED_PATH,
+  sendQuestion,
   sourceNumber,
   subsectionHeadings,
   UNKNOWN_PATH,
@@ -41,6 +48,7 @@ import {
 import { boundingBoxOf, contrastOf, resolveStyle, smallText, spacedText } from './support/measures';
 import { SAVED_ITEMS } from './support/mock-data';
 import { openApp, openShell } from './support/open-app';
+import { BODILESS_FAILURE } from './support/spec-replies';
 import {
   DESKTOP_WIDTH,
   EXPANDED_MIN_WIDTH,
@@ -208,6 +216,21 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto(PLACE_PATH);
     await expectReadable(placePage(page).locator('.badge'));
   });
+
+  test(`a failed answer and its way out stay readable in ${theme}`, async ({ page }) => {
+    await openApp(page, {
+      theme,
+      width: DESKTOP_WIDTH,
+      intercept: () => page.route(CHAT_STREAM_REQUEST, (route) => route.fulfill(BODILESS_FAILURE)),
+    });
+    await sendQuestion(page);
+    const alert = errorAlert(log(page));
+
+    const label = alert.getByText('Riprova', { exact: true });
+    for (const words of [alert.getByText('Qualcosa è andato storto'), label]) {
+      await expect.poll(() => contrastOf(words)).toBeGreaterThanOrEqual(SMALL_TEXT_RATIO);
+    }
+  });
 }
 
 test('a tap at the top or bottom edge of the composer reaches its field', async ({ page }) => {
@@ -240,6 +263,55 @@ test('the buttons at the end of the top bar each have 48px of their own', async 
   );
 });
 
+test('the buttons at the foot of the rail each have 48px of their own', async ({ page }) => {
+  await openShell(page, { width: MEDIUM_WIDTH });
+  const rail = navigationForm(page, 'nav-rail');
+
+  const upper = await boundingBoxOf(regionButton(rail));
+  const lower = await boundingBoxOf(positionControl(rail));
+
+  expect(lower.y - (upper.y + upper.height)).toBeGreaterThanOrEqual(MIN_BUTTON_GAP_PX);
+});
+
+test('the current page is heavier than the others in the sidebar', async ({ page }) => {
+  await openShell(page, { width: DESKTOP_WIDTH, path: SAVED_PATH });
+
+  await expect(navigationLink(page, 'Salvati')).toHaveCSS('font-weight', BOLD);
+  await expect(navigationLink(page, 'Chat')).toHaveCSS('font-weight', '500');
+});
+
+const STATEFUL_CONTROLS: [name: string, width: number, control: (page: Page) => Locator][] = [
+  ['the region button of the top bar', PHONE_WIDTH, regionButton],
+  ['a destination of the bottom bar', PHONE_WIDTH, (page) => navigationLink(page, 'Salvati')],
+  ['an item of the sidebar', DESKTOP_WIDTH, newChatButton],
+];
+
+for (const [name, width, control] of STATEFUL_CONTROLS) {
+  test(`${name} shows that it is pressed`, async ({ page }) => {
+    await openShell(page, { width });
+    // Counted over the control and what it holds: a destination layers the pill around its icon.
+    const layers = () =>
+      control(page).evaluate(
+        (element) =>
+          [element, ...element.querySelectorAll('*')].filter((node) =>
+            getComputedStyle(node).backgroundImage.includes('linear-gradient'),
+          ).length,
+      );
+
+    await control(page).hover();
+    await page.mouse.down();
+
+    await expect.poll(layers).toBe(1);
+    await page.mouse.up();
+  });
+}
+
+test('pulling past the top of the app does not reload it', async ({ page }) => {
+  await openShell(page, { width: PHONE_WIDTH });
+
+  await expect(documentRoot(page)).toHaveCSS('overscroll-behavior-y', 'contain');
+});
+
 test('the region sheet keeps its text sizes and spacing', async ({ page }) => {
   await openApp(page, { width: PHONE_WIDTH });
 
@@ -250,6 +322,7 @@ test('the region sheet keeps its text sizes and spacing', async ({ page }) => {
   await expect(title).toHaveCSS('font-weight', BOLD);
   const regionLabel = otherRegionName(regionOption(page, OTHER_REGION));
   await expect(regionLabel).toHaveCSS('font-size', '15px');
+  await expect(picker(page).getByText('Nord', { exact: true })).toHaveCSS('text-transform', 'none');
   expect(await spacedText(page)).toEqual([]);
 });
 
@@ -285,7 +358,7 @@ test('a saved card keeps its tinted actions and small print', async ({ page }) =
   );
 
   await expect(cardActions(page)).toHaveCSS('background-color', tint);
-  const map = mapLink(cardActions(page), SAVED_ITEMS[0].name);
+  const map = mapLink(page.locator('mat-card-actions'), SAVED_ITEMS[0].name);
   await expect(map).toHaveCSS('font-size', SMALL_LABEL_SIZE);
   await expect(addressText(page, SAVED_ITEMS[0])).toHaveCSS('font-weight', '400');
 });

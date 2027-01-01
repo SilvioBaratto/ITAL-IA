@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, ErrorHandler, inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AuthService } from '../../services/auth.service';
@@ -6,7 +6,9 @@ import { ChatActionsService } from '../../services/chat-actions.service';
 import { GeolocationService } from '../../services/geolocation.service';
 import { RegionService } from '../../services/region.service';
 import { ThemePreference, ThemeService } from '../../services/theme.service';
+import { ToastService } from '../../services/toast.service';
 import { icons } from '../icons';
+import { WindowSizeClassService } from '../layout/window-size-class.service';
 import { RegionPickerService } from '../region-picker/region-picker.service';
 
 const MAX_INITIALS = 2;
@@ -20,8 +22,10 @@ export const THEME_CHOICES: readonly { preference: ThemePreference; label: strin
 
 /** How the location button reads at this moment. */
 export interface LocationControl {
-  /** The visible text where there is room for it, and the accessible name where there is not. */
+  /** The visible text where there is room for it. */
   label: string;
+  /** What the button is called; it starts with the visible text and says what pressing it does. */
+  accessibleName: string;
   hasPosition: boolean;
   loading: boolean;
 }
@@ -36,6 +40,9 @@ export class NavigationControlsService {
   private readonly regionService = inject(RegionService);
   private readonly regionPicker = inject(RegionPickerService);
   private readonly themeService = inject(ThemeService);
+  private readonly toastService = inject(ToastService);
+  private readonly errorHandler = inject(ErrorHandler);
+  private readonly windowSizeClass = inject(WindowSizeClassService).current;
 
   readonly regionName = computed(() => this.regionService.selectedRegion().name);
   /** Accessible name of the region button; it starts with the text that the button shows. */
@@ -53,9 +60,12 @@ export class NavigationControlsService {
   /** `null` when the browser has no location to offer, or the user has refused it. */
   readonly location = computed<LocationControl | null>(() => {
     if (!this.geolocation.isAvailable() || this.geolocation.isDenied()) return null;
+    const label = this.geolocation.displayLocation() ?? 'Usa la mia posizione';
+    const hasPosition = this.geolocation.hasPosition();
     return {
-      label: this.geolocation.displayLocation() ?? 'Usa la mia posizione',
-      hasPosition: this.geolocation.hasPosition(),
+      label,
+      accessibleName: hasPosition ? `${label}, aggiorna la posizione` : label,
+      hasPosition,
       loading: this.geolocation.loading(),
     };
   });
@@ -95,14 +105,25 @@ export class NavigationControlsService {
     this.themeService.setTheme(preference);
   }
 
-  /** Asks the browser for the current position. Never rejects. */
+  /**
+   * Asks the browser for the current position, and says in a notice when it cannot be had. Does
+   * nothing while a request is under way. Never rejects.
+   */
   async locate(): Promise<void> {
+    if (this.geolocation.loading()) return;
     try {
       await this.geolocation.getCurrentPosition();
-    } catch {
-      // Ignored: the geolocation service already records what the control needs. A refusal or a
-      // missing API hides it; after a timeout or an unavailable position it stays for another try.
+    } catch (error) {
+      this.errorHandler.handleError(error);
+      this.toastService.showFailure(
+        this.geolocation.isDenied()
+          ? 'Posizione non consentita: attivala dal browser'
+          : 'Posizione non disponibile: riprova',
+      );
+      return;
     }
+    // A phone shows the position only in the account menu, which the tap has just closed.
+    if (this.windowSizeClass() === 'compact') this.toastService.confirm('Posizione aggiornata');
   }
 
   /** Ends the session and leaves for the login page, also when it rejects with the logout error. */
