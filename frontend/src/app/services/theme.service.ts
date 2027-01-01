@@ -1,9 +1,22 @@
-import { Injectable, signal, computed, effect, PLATFORM_ID, inject } from '@angular/core';
+import {
+  Injectable,
+  signal,
+  computed,
+  effect,
+  PLATFORM_ID,
+  inject,
+  ErrorHandler,
+} from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { Meta } from '@angular/platform-browser';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
 const STORAGE_KEY = 'italia-theme';
+
+// The brand colour of each look, which the browser paints its own bar in. The values are those of
+// `--app-brand`, repeated in the pre-paint script of `index.html`.
+const BROWSER_BAR_COLOURS = { light: '#c45d3e', dark: '#d4735a' };
 
 // Has to match the duration of the `html.theme-transitioning` rule in `styles/_base.scss`: removing
 // the class sooner would cut the colour fade short.
@@ -26,6 +39,8 @@ function readStoredPreference(): ThemePreference {
 })
 export class ThemeService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly meta = inject(Meta);
+  private readonly errorHandler = inject(ErrorHandler);
   private readonly osDark = signal(
     this.isBrowser ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
   );
@@ -63,7 +78,12 @@ export class ThemeService {
       const html = document.documentElement;
       html.classList.add('theme-transitioning');
       setTimeout(() => html.classList.remove('theme-transitioning'), THEME_TRANSITION_MS);
-      localStorage.setItem(STORAGE_KEY, preference);
+      try {
+        localStorage.setItem(STORAGE_KEY, preference);
+      } catch (error) {
+        // Storage blocked or full: the choice holds for this visit only.
+        this.errorHandler.handleError(error);
+      }
     }
 
     this.theme.set(preference);
@@ -76,5 +96,9 @@ export class ThemeService {
     } else {
       document.documentElement.classList.remove('dark');
     }
+    this.meta.updateTag({
+      name: 'theme-color',
+      content: dark ? BROWSER_BAR_COLOURS.dark : BROWSER_BAR_COLOURS.light,
+    });
   }
 }

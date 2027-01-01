@@ -50,6 +50,9 @@ const AUTHORIZE_REQUEST = /\/auth\/v1\/authorize/;
 const EMAIL_ADDRESS = 'test@example.com';
 // What Google's sign-in puts in the address when it sends the browser back to the app.
 const RETURNED_SESSION = `#access_token=e2e&refresh_token=e2e&expires_in=${SESSION_SECONDS}&token_type=bearer`;
+// What Supabase puts in the address when Google, or a link of its own, does not sign the user in.
+const REFUSED_SIGN_IN = '?error=access_denied#error=access_denied&error_description=Refused';
+const EXPIRED_LINK = '#error=access_denied&error_code=otp_expired&error_description=Expired';
 const PROTECTED_PAGES = [
   { path: SAVED_PATH, heading: 'Salvati' },
   { path: PROFILE_PATH, heading: 'Profilo' },
@@ -96,6 +99,22 @@ test.describe('Sign-in screen', () => {
     const query = new URL((await authorization).url()).searchParams;
     expect(query.get('provider')).toBe('google');
     expect(query.get('redirect_to')).toBe(new URL(baseURL!).origin);
+  });
+
+  test('says so when Google sends the browser back refused', async ({ page, baseURL }) => {
+    await mockBackend(page, { signedIn: false });
+    await page.route(AUTHORIZE_REQUEST, (route) =>
+      route.fulfill({
+        status: FOUND,
+        headers: { location: `${new URL(baseURL!).origin}/${REFUSED_SIGN_IN}` },
+      }),
+    );
+    await page.goto(LOGIN_PATH);
+
+    await googleButton(page).click();
+
+    await expect(errorAlert(page)).toHaveText('Accesso con Google non completato. Riprova');
+    await expect(googleButton(page)).toBeEnabled();
   });
 
   test('draws the whole spinner while the browser leaves for Google', async ({ page }) => {
@@ -151,6 +170,7 @@ test.describe('Forgot password flow', () => {
       ),
     ).toBeVisible();
     await expect(sendLinkButton(page)).toBeHidden();
+    await expect(page.getByText('Inserisci la tua email per ricevere')).toBeHidden();
     await expect(page.getByRole('link', { name: "Torna all'accesso" })).toBeVisible();
   });
 
@@ -214,6 +234,26 @@ test.describe('Update password flow', () => {
     await expect(page.getByText('Nessuna sessione di recupero trovata')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Reimposta la password' })).toBeVisible();
   });
+
+  test('says that an expired link has expired', async ({ page }) => {
+    await mockBackend(page, { signedIn: false });
+    await page.goto(`${UPDATE_PASSWORD_PATH}${EXPIRED_LINK}`);
+
+    await expect(errorAlert(page)).toHaveText('Il link non è valido o è scaduto');
+    await expect(page.getByRole('link', { name: 'Reimposta la password' })).toBeVisible();
+    await expect(newPasswordField(page)).toHaveCount(0);
+  });
+
+  test('shows whose password is changed, and offers the chat instead of sign-in', async ({
+    page,
+  }) => {
+    await mockBackend(page);
+    await page.goto(UPDATE_PASSWORD_PATH);
+
+    await expect(page.getByLabel("Email dell'account")).toHaveValue(FAKE_USER.email);
+    await expect(page.getByRole('link', { name: 'Vai alla chat' })).toBeVisible();
+    await expect(page.getByRole('link', { name: "Torna all'accesso" })).toHaveCount(0);
+  });
 });
 
 test.describe('Guarded pages', () => {
@@ -226,10 +266,9 @@ test.describe('Guarded pages', () => {
       await page.waitForURL(/\/login\?/);
       expect(new URL(page.url()).searchParams.get('returnUrl')).toBe(path);
       await googleButton(page).click();
-      await expect(navigationLink(page, 'Chat')).toBeVisible();
-      await page.goto(path);
 
       await expect(pageHeading(page, heading)).toBeVisible();
+      await expect(page).toHaveURL(path);
     });
   }
 
@@ -261,6 +300,20 @@ test.describe('Session', () => {
 
     await expect(navigationLink(page, 'Chat')).toBeVisible();
     expect(await storedSession(page)).not.toBeNull();
+  });
+
+  test('signing out in another tab ends this one too', async ({ context, page, isMobile }) => {
+    await mockBackend(page);
+    await page.goto(SAVED_PATH);
+    await expect(firstSavedPlace(page)).toBeVisible();
+    const otherTab = await context.newPage();
+    await mockBackend(otherTab, { signedIn: false });
+    await otherTab.goto('/');
+
+    await signOut(otherTab, isMobile);
+
+    await expect(page).toHaveURL(LOGIN_PATH);
+    await expect(googleButton(page)).toBeVisible();
   });
 
   test('a request refused for an old token is sent again with a new one', async ({ page }) => {

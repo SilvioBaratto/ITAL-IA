@@ -25,12 +25,12 @@
     <ul class="numbers" role="list" aria-label="Statistiche della regione">
       <li>
         <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
-        {{ placeCount() }} luoghi
+        {{ placeCount() }} {{ placeCount() === 1 ? 'luogo' : 'luoghi' }}
       </li>
       @if (categoryCount() > 0) {
         <li>
           <svg [lucideIcon]="icons.layers" aria-hidden="true"></svg>
-          {{ categoryCount() }} categorie
+          {{ categoryCount() }} {{ categoryCount() === 1 ? 'categoria' : 'categorie' }}
         </li>
       }
     </ul>

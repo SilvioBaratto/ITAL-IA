@@ -1,34 +1,43 @@
+import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+  withXhr,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from '../services/auth.service';
 
 const FAKE_TOKEN = 'fake-access-token-xyz';
 
-function configure(token: string | null): {
-  http: HttpClient;
-  httpTesting: HttpTestingController;
-} {
+function configure(token: string | null) {
   const authServiceSpy = {
     getAccessToken: vi.fn<AuthService['getAccessToken']>().mockReturnValue(token),
     refreshSession: vi.fn<AuthService['refreshSession']>().mockResolvedValue(null),
     logout: vi.fn<AuthService['logout']>().mockResolvedValue(undefined),
   };
+  const router = { navigate: vi.fn() };
 
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
       provideHttpClientTesting(),
       { provide: AuthService, useValue: authServiceSpy },
-      { provide: Router, useValue: { navigate: vi.fn() } },
+      { provide: Router, useValue: router },
+      { provide: ErrorHandler, useValue: { handleError: vi.fn() } },
     ],
   });
   return {
     http: TestBed.inject(HttpClient),
     httpTesting: TestBed.inject(HttpTestingController),
+    auth: authServiceSpy,
+    router,
   };
 }
 
@@ -116,5 +125,44 @@ describe('authInterceptor — unauthenticated requests', () => {
     expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush({});
     httpTesting.verify();
+  });
+});
+
+// --- A refused request: the session is ended only when it is known to be beyond renewal ---
+
+describe('authInterceptor — a request refused with 401', () => {
+  const PATH = '/api/v1/saved-items';
+
+  async function refuse(setup: ReturnType<typeof configure>): Promise<HttpErrorResponse> {
+    const failure = firstValueFrom(setup.http.get(PATH)).then(
+      () => {
+        throw new Error('the request succeeded');
+      },
+      (error: HttpErrorResponse) => error,
+    );
+    setup.httpTesting.expectOne(PATH).flush(null, { status: 401, statusText: 'Unauthorized' });
+    return failure;
+  }
+
+  it('keeps the session when it could not be refreshed for now', async () => {
+    const setup = configure(FAKE_TOKEN);
+    setup.auth.refreshSession.mockRejectedValue(new Error('Service unavailable'));
+
+    const error = await refuse(setup);
+
+    expect(error.status).toBe(401);
+    expect(setup.auth.logout).not.toHaveBeenCalled();
+    expect(setup.router.navigate).not.toHaveBeenCalled();
+    expect(TestBed.inject(ErrorHandler).handleError).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends a session that cannot be renewed', async () => {
+    const setup = configure(FAKE_TOKEN);
+
+    const error = await refuse(setup);
+
+    expect(error.status).toBe(401);
+    expect(setup.auth.logout).toHaveBeenCalledTimes(1);
+    expect(setup.router.navigate).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
   });
 });

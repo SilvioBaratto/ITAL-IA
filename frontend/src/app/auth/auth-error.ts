@@ -13,6 +13,10 @@ const TRANSLATIONS: Translation[] = [
     /password should be at least (\d+)/i,
     (minimumLength) => `La password deve avere almeno ${minimumLength} caratteri`,
   ],
+  [
+    /password (is known to be weak|should contain|cannot be longer)/i,
+    () => "Password troppo debole o non valida. Scegline un'altra",
+  ],
   [/invalid email|unable to validate email/i, () => 'Indirizzo email non valido'],
   [
     // Only words may sit in between, so that "session" and "expired" from two clauses do not pair up.

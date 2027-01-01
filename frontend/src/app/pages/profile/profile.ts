@@ -27,7 +27,7 @@ import { BUTTON_SPINNER_DIAMETER } from '../../shared/utils/button-spinner';
 const DELETE_CONFIRMATION: ConfirmDialogData = {
   title: "Eliminare l'account?",
   message:
-    'Sei sicuro? Questa azione è irreversibile e cancellerà il tuo account, gli elementi salvati e le conversazioni.',
+    'Sei sicuro? Questa azione è irreversibile e cancellerà il tuo account e gli elementi salvati.',
   confirmLabel: 'Elimina account',
 };
 const DELETE_FAILURE_MESSAGE = "Impossibile eliminare l'account";
@@ -50,7 +50,11 @@ export class ProfilePageComponent {
   private readonly dialog = inject(MatDialog);
   private readonly errorHandler = inject(ErrorHandler);
 
-  protected readonly savedCount = this.savedItemsService.total;
+  /** How many places the account has saved, across all regions, or why that cannot be said. */
+  protected readonly savedCount = computed(() => {
+    if (this.savedItemsService.error()) return 'Non disponibile';
+    return this.savedItemsService.loaded() ? this.savedItemsService.total() : '…';
+  });
 
   protected readonly email = computed(() => this.authService.currentUser()?.email ?? '');
 
@@ -66,7 +70,8 @@ export class ProfilePageComponent {
   protected readonly provider = computed(() => {
     const metadata = this.authService.currentUser()?.app_metadata;
     const providers = metadata?.['providers'] as string[] | undefined;
-    return providers?.[0] ?? 'email';
+    // An account made with email that later signed in with Google lists both.
+    return providers?.includes('google') ? 'google' : 'email';
   });
 
   protected readonly isDeleting = signal(false);
@@ -102,6 +107,8 @@ export class ProfilePageComponent {
       this.isDeleting.set(false);
       // Not the server's message, which is English and technical.
       this.deleteError.set(DELETE_FAILURE_MESSAGE);
+      // The server may have deleted the saved places before it failed.
+      this.savedItemsService.reload();
       return;
     }
 

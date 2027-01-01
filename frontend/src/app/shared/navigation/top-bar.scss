@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use 'account-avatar';
+@use 'state-layer';
 
 $bar-height: 56px;
 $target-size: 48px;
@@ -51,8 +52,12 @@ header {
   font: var(--mat-sys-label-large);
   cursor: pointer;
 
+  &:hover {
+    @include state-layer.paint(hover);
+  }
+
   &:active {
-    background: var(--mat-sys-surface-container-highest);
+    @include state-layer.paint(pressed);
   }
 
   svg {

@@ -8,6 +8,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject } from 'rxjs';
 
+import { SavedItem } from '../../models/saved-item.model';
 import { RegionService } from '../../services/region.service';
 import { SavedItemsService } from '../../services/saved-items.service';
 import { ToastService } from '../../services/toast.service';
@@ -18,16 +19,43 @@ const NAME = 'Cantina Rossi';
 const URL = 'https://example.com/cantina';
 const NAME_LIMIT = 500;
 const URL_LIMIT = 1000;
+const STREET_LIMIT = 500;
 const LINK: BookmarkTarget = { kind: 'link', name: NAME, url: URL };
 const SAVE_REQUEST = {
   name: NAME,
   category: 'WINE',
   region: REGION,
   description: NAME,
-  imageUrl: undefined,
-  mapsUrl: undefined,
   website: URL,
 };
+/** What the list holds about the place, richer than what an answer says of it. */
+const STORED: SavedItem = {
+  id: 'saved-1',
+  userId: 'u1',
+  name: NAME,
+  category: 'RESTAURANT',
+  region: REGION,
+  description: 'Vini del Collio',
+  address: 'Via Roma 1',
+  mapsUrl: 'https://maps.example.com/cantina',
+  website: URL,
+  imageUrl: 'https://example.com/cantina.webp',
+  savedAt: '2026-03-02T18:30:00Z',
+};
+
+const mapOf = (address: string): BookmarkTarget => ({
+  kind: 'map',
+  name: NAME,
+  url: URL,
+  richContent: {
+    images: [],
+    links: [],
+    map_links: [{ place_name: NAME, address, maps_url: URL }],
+    tables: [],
+    sources: [],
+    item_categories: [],
+  },
+});
 
 /** A request that counts how often it was really sent, and answers only when told to. */
 function fakeRequest() {
@@ -51,7 +79,11 @@ describe('ChatBookmarksService', () => {
   let service: ChatBookmarksService;
   let saving: ReturnType<typeof fakeRequest>;
   let removing: ReturnType<typeof fakeRequest>;
-  let savedItems: Record<'isSaved' | 'save' | 'restore' | 'unsave', ReturnType<typeof vi.fn>>;
+  let savedItems: Record<
+    'find' | 'save' | 'restore' | 'unsave' | 'reload',
+    ReturnType<typeof vi.fn>
+  > &
+    Record<'loaded' | 'error', ReturnType<typeof signal<boolean>>>;
   let toast: Record<'show' | 'showFailure', ReturnType<typeof vi.fn>>;
   let handleError: ReturnType<typeof vi.fn>;
 
@@ -62,10 +94,13 @@ describe('ChatBookmarksService', () => {
     saving = fakeRequest();
     removing = fakeRequest();
     savedItems = {
-      isSaved: vi.fn(() => false),
+      find: vi.fn(() => undefined),
       save: vi.fn(() => saving.request$),
       restore: vi.fn(() => saving.request$),
       unsave: vi.fn(() => removing.request$),
+      reload: vi.fn(),
+      loaded: signal(true),
+      error: signal(false),
     };
     toast = { show: vi.fn(), showFailure: vi.fn() };
     handleError = vi.fn();
@@ -87,11 +122,18 @@ describe('ChatBookmarksService', () => {
 
   it.each([
     ['Osteria al Ponte', 'RESTAURANT'],
+    ['Bar Tergeste', 'RESTAURANT'],
     ['Museo Revoltella', 'MUSEUM'],
     ['Sagra delle Rose', 'EVENT'],
     ['Enoteca di Cormòns', 'WINE'],
+    ['La strada del vino', 'WINE'],
     ['Escursione in Val Rosandra', 'EXPERIENCE'],
+    ['Tour del centro', 'EXPERIENCE'],
     ['Castello di Miramare', 'PLACE'],
+    ['Lago di Barcis', 'PLACE'],
+    ['Barcola', 'PLACE'],
+    ['Villa Savino', 'PLACE'],
+    ['Torre di Tourcoing', 'PLACE'],
   ])('files "%s" under %s by its name', (name, category) => {
     expect(service.categoryOf(name)).toBe(category);
   });
@@ -109,11 +151,11 @@ describe('ChatBookmarksService', () => {
     expect(service.categoryOf('Cantina Rossi', richContent)).toBe('RESTAURANT');
   });
 
-  it('asks the saved list about the selected region', () => {
-    savedItems.isSaved.mockReturnValue(true);
+  it('asks the saved list about the selected region, whatever the category', () => {
+    savedItems.find.mockReturnValue(STORED);
 
-    expect(service.isSaved(NAME, 'WINE')).toBe(true);
-    expect(savedItems.isSaved).toHaveBeenCalledWith(NAME, REGION, 'WINE');
+    expect(service.isSaved(NAME)).toBe(true);
+    expect(savedItems.find).toHaveBeenCalledWith(NAME, REGION);
   });
 
   it.each([
@@ -132,6 +174,16 @@ describe('ChatBookmarksService', () => {
   });
 
   it.each([
+    ['as the answer gives it', 'Via Roma 1', 'Via Roma 1'],
+    ['cut to what the API takes', 'a'.repeat(STREET_LIMIT + 1), 'a'.repeat(STREET_LIMIT)],
+    ['left out when empty', '', undefined],
+  ])('saves the street address of a place on a map %s', (_, address, sent) => {
+    service.toggle(mapOf(address));
+
+    expect(savedItems.save.mock.lastCall![0].address).toBe(sent);
+  });
+
+  it.each([
     ['a longer name is cut', 'a'.repeat(NAME_LIMIT + 100), 'a'.repeat(NAME_LIMIT)],
     ['the cut halves no character', `${'a'.repeat(NAME_LIMIT - 1)}🍷`, 'a'.repeat(NAME_LIMIT - 1)],
   ])('saves a name the API takes: %s', (_, name, sent) => {
@@ -141,9 +193,9 @@ describe('ChatBookmarksService', () => {
   });
 
   it('finds a long name again under what it was saved as', () => {
-    service.isSaved('a'.repeat(NAME_LIMIT + 100), 'PLACE');
+    service.isSaved('a'.repeat(NAME_LIMIT + 100));
 
-    expect(savedItems.isSaved).toHaveBeenCalledWith('a'.repeat(NAME_LIMIT), REGION, 'PLACE');
+    expect(savedItems.find).toHaveBeenCalledWith('a'.repeat(NAME_LIMIT), REGION);
   });
 
   it('keeps an address of the longest length the API takes', () => {
@@ -176,22 +228,22 @@ describe('ChatBookmarksService', () => {
 
     pressUndo();
 
-    expect(toast.show.mock.calls[0][0]).toBe('Salvato nei preferiti');
+    expect(toast.show.mock.calls[0][0]).toBe('Aggiunto ai salvati');
     expect(savedItems.unsave).toHaveBeenCalledWith(NAME, REGION, 'WINE');
     expect(removing.timesSent()).toBe(1);
   });
 
-  it('removes what is saved and offers to put it back as it was', () => {
-    savedItems.isSaved.mockReturnValue(true);
+  it('removes what is saved, under its own category, and offers to put it back whole', () => {
+    savedItems.find.mockReturnValue(STORED);
 
     service.toggle(LINK);
     removing.succeed();
     pressUndo();
 
-    expect(toast.show.mock.calls[0][0]).toBe('Rimosso dai preferiti');
-    expect(savedItems.unsave).toHaveBeenCalledWith(NAME, REGION, 'WINE');
+    expect(toast.show.mock.calls[0][0]).toBe('Rimosso dai salvati');
+    expect(savedItems.unsave).toHaveBeenCalledWith(NAME, REGION, 'RESTAURANT');
     expect(removing.timesSent()).toBe(1);
-    expect(savedItems.restore).toHaveBeenCalledWith(SAVE_REQUEST);
+    expect(savedItems.restore).toHaveBeenCalledWith(STORED);
     expect(saving.timesSent()).toBe(1);
   });
 
@@ -203,23 +255,21 @@ describe('ChatBookmarksService', () => {
     expect(toast.show).toHaveBeenCalledTimes(1);
 
     saving.succeed();
-    savedItems.isSaved.mockReturnValue(true);
+    savedItems.find.mockReturnValue(STORED);
     service.toggle(LINK);
 
     expect(removing.timesSent()).toBe(1);
   });
 
-  it('holds an undo until the server has answered', () => {
+  it('asks for an undo at once, the saved list keeping the two requests in order', () => {
     service.toggle(LINK);
 
     pressUndo();
 
-    expect(savedItems.unsave).not.toHaveBeenCalled();
-    saving.succeed();
-    expect(removing.timesSent()).toBe(1);
+    expect(savedItems.unsave).toHaveBeenCalledWith(NAME, REGION, 'WINE');
   });
 
-  it('keeps ignoring presses while a held undo is on its way', () => {
+  it('keeps ignoring presses while an undo is on its way', () => {
     service.toggle(LINK);
     pressUndo();
     saving.succeed();
@@ -229,13 +279,19 @@ describe('ChatBookmarksService', () => {
     expect(savedItems.save).toHaveBeenCalledTimes(1);
   });
 
-  it('has nothing to undo when the change itself fails', () => {
+  it.each([
+    ['tries the load again after it failed', true, 1],
+    ['waits while the load is under way', false, 0],
+  ])('changes nothing before the saved places are known, and %s', (_, failed, reloads) => {
+    savedItems.loaded.set(false);
+    savedItems.error.set(failed);
+
     service.toggle(LINK);
-    pressUndo();
 
-    saving.fail();
-
-    expect(savedItems.unsave).not.toHaveBeenCalled();
+    expect(savedItems.save).not.toHaveBeenCalled();
+    expect(toast.show).not.toHaveBeenCalled();
+    expect(savedItems.reload).toHaveBeenCalledTimes(reloads);
+    expect(service.ready()).toBe(false);
   });
 
   it('reports a failed save and withdraws its undo', () => {
@@ -243,36 +299,53 @@ describe('ChatBookmarksService', () => {
 
     saving.fail();
 
-    expect(toast.showFailure).toHaveBeenCalledWith(`Impossibile salvare "${NAME}"`, offeredUndo());
+    expect(toast.showFailure).toHaveBeenCalledWith(
+      `Impossibile salvare "${NAME}"`,
+      offeredUndo(),
+      undefined,
+    );
     expect(handleError).toHaveBeenCalled();
   });
 
   it('reports a failed removal and withdraws its undo', () => {
-    savedItems.isSaved.mockReturnValue(true);
+    savedItems.find.mockReturnValue(STORED);
     service.toggle(LINK);
 
     removing.fail();
 
     expect(toast.showFailure).toHaveBeenCalledWith(
-      `Impossibile rimuovere "${NAME}" dai preferiti`,
+      `Impossibile rimuovere "${NAME}" dai salvati`,
       offeredUndo(),
+      undefined,
     );
     expect(handleError).toHaveBeenCalled();
   });
 
-  it.each([
-    [false, `Impossibile rimuovere "${NAME}" dai preferiti`],
-    [true, `Impossibile ripristinare "${NAME}"`],
-  ])('reports an undo that fails, after a change from saved=%s', (wasSaved, failure) => {
-    savedItems.isSaved.mockReturnValue(wasSaved);
+  it('reports an undo of a save that fails', () => {
     service.toggle(LINK);
-    (wasSaved ? removing : saving).succeed();
+    saving.succeed();
 
     pressUndo();
-    (wasSaved ? saving : removing).fail();
+    removing.fail();
 
-    expect(toast.showFailure.mock.calls[0][0]).toBe(failure);
+    expect(toast.showFailure.mock.calls[0][0]).toBe(`Impossibile rimuovere "${NAME}" dai salvati`);
     expect(handleError).toHaveBeenCalled();
+  });
+
+  it('offers to retry a restore that fails', () => {
+    savedItems.find.mockReturnValue(STORED);
+    service.toggle(LINK);
+    removing.succeed();
+    pressUndo();
+
+    saving.fail();
+    const [message, , retry] = toast.showFailure.mock.calls[0];
+    saving = fakeRequest();
+    (retry as () => void)();
+
+    expect(message).toBe(`Impossibile ripristinare "${NAME}"`);
+    expect(savedItems.restore).toHaveBeenCalledTimes(2);
+    expect(saving.timesSent()).toBe(1);
   });
 
   it('still undoes after the page that pressed the bookmark is gone', () => {

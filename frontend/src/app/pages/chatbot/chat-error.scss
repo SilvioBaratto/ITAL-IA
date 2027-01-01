@@ -12,8 +12,9 @@ $bubble-max-width: 80%;
   padding: 12px 16px;
   border: 1px solid color-mix(in srgb, var(--mat-sys-error) 30%, transparent);
   border-radius: 16px 16px 16px 6px;
-  background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
-  color: var(--mat-sys-error);
+  // The container pair: `error` on a tint of itself falls below 4.5:1 in light.
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
   font: var(--mat-sys-body-medium);
 }
 
@@ -39,9 +40,9 @@ button {
   @include mat.button-overrides(
     (
       outlined-container-shape: 9999px,
-      outlined-label-text-color: var(--mat-sys-error),
-      outlined-outline-color: color-mix(in srgb, var(--mat-sys-error) 40%, transparent),
-      outlined-state-layer-color: var(--mat-sys-error),
+      outlined-label-text-color: var(--mat-sys-on-error-container),
+      outlined-outline-color: color-mix(in srgb, var(--mat-sys-on-error-container) 40%, transparent),
+      outlined-state-layer-color: var(--mat-sys-on-error-container),
     )
   );
 

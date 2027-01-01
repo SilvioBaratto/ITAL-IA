@@ -9,6 +9,8 @@ $comune-width-wide: 15rem;
 $message-height: 12rem;
 $field-height: 48px;
 $field-padding: 12px;
+// The height of the sticky filter bar, and a little more.
+$filters-clearance: 5rem;
 // Above the cards that scroll under the filters.
 $filters-layer: 2;
 $filters-blur: 12px;
@@ -22,6 +24,8 @@ $filters-backdrop: color-mix(in srgb, var(--mat-sys-surface) 85%, transparent);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  // Or the filter bar covers whatever the focus scrolls to on its way up.
+  scroll-padding-top: $filters-clearance;
 }
 
 .region-page {

@@ -45,6 +45,24 @@ describe('PoiCardComponent', () => {
     expect(card.querySelector('svg')).toBeNull();
   });
 
+  it('names its link by place and comune, and leaves the rest to its description', async () => {
+    const card = await render({
+      ...BARE_PLACE,
+      comune: TRIESTE,
+      address: 'Viale Miramare',
+      description: 'Un castello sul mare',
+    });
+    const link = card.querySelector('a')!;
+    const textOf = (attribute: string) =>
+      link
+        .getAttribute(attribute)!
+        .split(' ')
+        .map((id) => card.querySelector(`#${id}`)!.textContent!.trim());
+
+    expect(textOf('aria-labelledby')).toEqual(['Castello di Miramare', 'Trieste']);
+    expect(textOf('aria-describedby')).toEqual(['Viale Miramare', 'Un castello sul mare']);
+  });
+
   it('names a comune without a province on its own, linking into its region', async () => {
     const card = await render({ ...BARE_PLACE, comune: TRIESTE });
 

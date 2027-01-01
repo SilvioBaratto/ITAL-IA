@@ -38,7 +38,7 @@ button {
   );
 }
 
-button[aria-pressed='true'] svg {
+button.is-saved svg {
   color: var(--mat-sys-primary);
 }
 

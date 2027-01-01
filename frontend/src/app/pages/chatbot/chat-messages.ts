@@ -1,3 +1,5 @@
+import { marked } from 'marked';
+
 import { ChatMessage, RichContent, StreamChunk } from '../../models/chat.model';
 import { cutToLength } from '../../shared/cut-to-length';
 
@@ -7,6 +9,8 @@ const HISTORY_ENTRY_MAX_LENGTH = 5000;
 // left of it.
 const HISTORY_MAX_BYTES = 80_000;
 const ANNOUNCEMENT_LIMIT = 200;
+const ANSWER_READY_ANNOUNCEMENT = 'Risposta pronta';
+const CITATION_MARKER_PATTERN = /\s*\[\d+\]/g;
 const utf8 = new TextEncoder();
 
 const noRichContent = (): RichContent => ({
@@ -87,7 +91,8 @@ function newestThatFit(entries: string[]): string[] {
 /**
  * @param messages - the conversation
  * @returns what the model is told of it: the latest messages that are complete and say something,
- *   each shortened, and the oldest left out, as far as the API's limits require
+ *   each shortened, and the oldest left out, as far as the API's limits require. An answer that
+ *   broke off counts for the text that had arrived, never for what the user was told about it
  */
 export function historyOf(messages: ChatMessage[]): string[] {
   const entries = messages
@@ -97,9 +102,17 @@ export function historyOf(messages: ChatMessage[]): string[] {
   return newestThatFit(entries);
 }
 
+// Read back from the rendered markdown, so that no markup or address is spoken. A document parsed
+// this way has no window: nothing in it runs or loads.
+function plainText(markdown: string): string {
+  const html = marked.parse(markdown, { async: false });
+  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  return body.textContent.replace(CITATION_MARKER_PATTERN, '').replace(/\s+/g, ' ').trim();
+}
+
 function spokenAnswer(content: string): string {
-  if (!content) return '';
-  const text = content.replace(/<[^>]*>/g, '');
+  const text = plainText(content);
+  if (!text) return ANSWER_READY_ANNOUNCEMENT;
   const excerpt = text.length > ANNOUNCEMENT_LIMIT ? `${text.slice(0, ANNOUNCEMENT_LIMIT)}…` : text;
   return `Risposta dell'assistente: ${excerpt}`;
 }

@@ -160,6 +160,7 @@ app-saved-detail {
 
   .saved-detail-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
 
     .saved-action {

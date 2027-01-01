@@ -20,26 +20,35 @@ $column-max-width: 22rem;
       margin-top: 0;
     }
 
-    h1,
+    // The markdown pipe renders every heading one level down, below the page's own.
     h2,
-    h3 {
+    h3,
+    h4,
+    h5,
+    h6 {
       font-family: var(--mat-sys-headline-small-font);
       font-weight: 700;
     }
 
-    h1 {
+    h2 {
       margin: 1.25rem 0 0.5rem;
       font-size: var(--mat-sys-headline-small-size);
     }
 
-    h2 {
+    h3 {
       margin: 1.125rem 0 0.4rem;
       font-size: var(--mat-sys-title-large-size);
     }
 
-    h3 {
+    h4 {
       margin: 1rem 0 0.3rem;
       font-size: 1.125rem;
+      font-weight: 600;
+    }
+
+    h5,
+    h6 {
+      margin: 0.875rem 0 0.25rem;
       font-weight: 600;
     }
 

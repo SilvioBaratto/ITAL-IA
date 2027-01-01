@@ -32,6 +32,10 @@ const SCHEMES = [
   },
 ] as const;
 
+const BAR_COLOURS = { light: '#c45d3e', dark: '#d4735a' };
+
+const barColour = (page: Page) => page.locator('meta[name="theme-color"]');
+
 const faded = (page: Page, color: string) =>
   resolveStyle(
     page,
@@ -62,6 +66,47 @@ for (const { theme, primary, error, surface, brand } of SCHEMES) {
 
     await expect(submit).toHaveAccessibleName(SENDING_LINK_LABEL);
     await expect(submit).toHaveCSS('background-color', primary);
+  });
+
+  test(`a spinner turns at its own pace under reduced motion in ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockBackend(page, { theme, signedIn: false });
+    // Never answered, so that the spinner stays.
+    await page.route(RECOVER_REQUEST, () => undefined);
+    await page.goto(FORGOT_PASSWORD_PATH);
+    await emailField(page).fill('nome@esempio.it');
+
+    await sendLinkButton(page).click();
+
+    const turning = page.locator('.mdc-circular-progress__indeterminate-container');
+    await expect
+      .poll(() =>
+        turning.evaluate((element) => parseFloat(getComputedStyle(element).animationDuration)),
+      )
+      .toBeGreaterThan(1);
+  });
+
+  test(`the browser bar takes the brand colour in ${theme}`, async ({ page }) => {
+    await mockBackend(page, { theme });
+    await page.goto('/');
+
+    await expect(barColour(page)).toHaveAttribute('content', BAR_COLOURS[theme]);
+  });
+
+  test(`a browser that blocks storage still opens in ${theme}`, async ({ page }) => {
+    await mockBackend(page, { theme, signedIn: false });
+    await page.addInitScript(() =>
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('blocked', 'SecurityError');
+        },
+      }),
+    );
+
+    await page.goto(FORGOT_PASSWORD_PATH);
+
+    await expect(emailField(page)).toBeVisible();
+    await expect(barColour(page)).toHaveAttribute('content', BAR_COLOURS[theme]);
   });
 
   test(`a disabled button with its own colour fades that colour in ${theme}`, async ({ page }) => {

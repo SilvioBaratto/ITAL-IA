@@ -1,3 +1,5 @@
+@use 'state-layer';
+
 $brand-height: 64px;
 $target-size: 48px;
 $icon-size: 1rem;
@@ -76,7 +78,7 @@ $icon-size: 1rem;
     color: var(--mat-sys-on-surface);
   }
 
-  &:disabled {
+  &[aria-disabled='true'] {
     cursor: default;
     opacity: 0.5;
   }
@@ -84,6 +86,13 @@ $icon-size: 1rem;
   &.is-active {
     background: var(--mat-sys-secondary-container);
     color: var(--mat-sys-on-secondary-container);
+    // The two colours differ too little from the other items' to be told apart by colour alone.
+    font-weight: 700;
+  }
+
+  // Last, so that no `background` above clears the layer.
+  &:active:not([aria-disabled='true']) {
+    @include state-layer.paint(pressed);
   }
 
   &.is-located svg {

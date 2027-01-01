@@ -42,53 +42,34 @@
       <span class="saved-message-emoji" aria-hidden="true">🔖</span>
       <h2>Non hai ancora salvato nulla</h2>
       <p>
-        Chiedi alla chat di consigliarti ristoranti, musei, esperienze e molto altro. Poi salva i
-        preferiti qui.
+        Chiedi alla chat di consigliarti ristoranti, musei, esperienze e molto altro. Poi salva qui
+        quelli che ti piacciono.
       </p>
-      <a matButton="filled" routerLink="/">
+      <a matButton="filled" routerLink="/" class="saved-empty-focus">
         <svg matButtonIcon [lucideIcon]="icons.messageCircle" aria-hidden="true"></svg>
         Vai alla chat
       </a>
     </div>
+  } @else if (!regionPlaces().length) {
+    <div class="saved-message">
+      <span class="saved-message-emoji" aria-hidden="true">🔖</span>
+      <h2 class="saved-empty-focus" tabindex="-1">Nessun luogo salvato in {{ region().name }}</h2>
+      <p>{{ elsewhereHint() }}</p>
+    </div>
   } @else {
     <p class="saved-stats">
       <svg [lucideIcon]="icons.bookmark" aria-hidden="true"></svg>
-      <span class="saved-total">{{ total() }} {{ total() === 1 ? 'luogo' : 'luoghi' }}</span>
+      <span class="saved-total">
+        {{ regionPlaces().length }} {{ regionPlaces().length === 1 ? 'luogo' : 'luoghi' }}
+      </span>
       <span aria-hidden="true">·</span>
       <span>
         {{ availableCategories().length }}
         {{ availableCategories().length === 1 ? 'categoria' : 'categorie' }}
       </span>
       <span aria-hidden="true">·</span>
-      <span>
-        {{ availableRegions().length }}
-        {{ availableRegions().length === 1 ? 'regione' : 'regioni' }}
-      </span>
+      <span>{{ region().name }}</span>
     </p>
-
-    @if (availableRegions().length > 1) {
-      <div appHorizontalScroll class="saved-filters">
-        <mat-chip-listbox
-          class="saved-regions"
-          aria-label="Filtra per regione"
-          hideSingleSelectionIndicator
-          [value]="regionFilter()"
-          (change)="selectRegion($event)"
-        >
-          <mat-chip-option [value]="allValue">
-            <!-- The icon rewrites its own class attribute, which would drop the ones that hide
-                 a chip's icon behind its checkmark. -->
-            <span matChipLeadingIcon class="saved-chip-icon">
-              <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
-            </span>
-            Tutte
-          </mat-chip-option>
-          @for (region of availableRegions(); track region.id) {
-            <mat-chip-option [value]="region.id">{{ region.name }}</mat-chip-option>
-          }
-        </mat-chip-listbox>
-      </div>
-    }
 
     <div appHorizontalScroll class="saved-filters">
       <mat-chip-listbox
@@ -100,6 +81,8 @@
         <mat-chip-option [value]="allValue">Tutti</mat-chip-option>
         @for (category of availableCategories(); track category) {
           <mat-chip-option [value]="category">
+            <!-- The icon rewrites its own class attribute, which would drop the ones that hide
+                 a chip's icon behind its checkmark. -->
             <span matChipLeadingIcon class="saved-chip-icon">
               <svg [lucideIcon]="categories[category].icon" aria-hidden="true"></svg>
             </span>
@@ -109,111 +92,81 @@
       </mat-chip-listbox>
     </div>
 
-    @if (filteredItems().length === 0) {
-      <div class="saved-message is-filtered-out">
-        <p>Nessun elemento con questi filtri</p>
-        <button matButton="tonal" type="button" class="saved-action" (click)="resetFilters()">
-          Azzera filtri
-        </button>
-      </div>
-    } @else {
-      <!-- WebKit stops announcing a list once its markers are removed. -->
-      <ul class="saved-grid" role="list" aria-label="Elementi salvati">
-        @for (item of filteredItems(); track item.id) {
-          <li>
-            <mat-card appearance="outlined" class="saved-card">
-              <div class="saved-card-content">
-                <div class="saved-card-heading">
-                  <div class="saved-card-title">
-                    <h2>{{ item.name }}</h2>
-                    <div class="saved-card-tags">
-                      <app-saved-category-badge [category]="item.category" />
-                      @if (regionFilter() === allValue) {
-                        <span class="saved-card-region">
-                          <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
-                          {{ regionName(item.region) }}
-                        </span>
-                      }
-                    </div>
+    <!-- WebKit stops announcing a list once its markers are removed. -->
+    <ul class="saved-grid" role="list" aria-label="Elementi salvati">
+      @for (item of filteredItems(); track placeKey(item)) {
+        <li>
+          <mat-card appearance="outlined" class="saved-card">
+            <div class="saved-card-content">
+              <div class="saved-card-heading">
+                <div class="saved-card-title">
+                  <h2>{{ item.name }}</h2>
+                  <div class="saved-card-tags">
+                    <app-saved-category-badge [category]="item.category" />
+                    <span class="saved-card-region">
+                      <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
+                      {{ region().name }}
+                    </span>
                   </div>
-                  <svg
-                    class="saved-card-chevron"
-                    [lucideIcon]="icons.chevronRight"
-                    aria-hidden="true"
-                  ></svg>
                 </div>
-
-                <p class="saved-card-description">{{ item.description }}</p>
-
-                @if (item.address) {
-                  <p class="saved-card-address">
-                    <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
-                    <span>{{ item.address }}</span>
-                  </p>
-                }
-
-                <!-- Laid over the content rather than around it: a button's content is read as
-                     its name, and the actions below cannot sit inside another button. -->
-                <button
-                  type="button"
-                  class="saved-card-open"
-                  aria-haspopup="dialog"
-                  [attr.aria-label]="'Vedi dettagli di ' + item.name"
-                  (click)="openDetail(item)"
-                ></button>
+                <svg
+                  class="saved-card-chevron"
+                  [lucideIcon]="icons.chevronRight"
+                  aria-hidden="true"
+                ></svg>
               </div>
 
-              <mat-card-actions>
-                @if (item.mapsUrl) {
-                  <a
-                    matButton="tonal"
-                    class="saved-action is-maps"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    [href]="item.mapsUrl"
-                    [attr.aria-label]="'Apri ' + item.name + ' su Maps'"
-                  >
-                    <svg matButtonIcon [lucideIcon]="icons.map" aria-hidden="true"></svg>
-                    Maps
-                  </a>
-                }
-                <button
+              <!-- A place saved without a description carries its name in its stead. -->
+              @if (item.description !== item.name) {
+                <p class="saved-card-description">{{ item.description }}</p>
+              }
+
+              @if (item.address) {
+                <p class="saved-card-address">
+                  <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
+                  <span>{{ item.address }}</span>
+                </p>
+              }
+
+              <!-- Laid over the content rather than around it: a button's content is read as
+                   its name, and the actions below cannot sit inside another button. -->
+              <button
+                type="button"
+                class="saved-card-open"
+                aria-haspopup="dialog"
+                [attr.aria-label]="'Vedi dettagli di ' + item.name"
+                (click)="openDetail(item)"
+              ></button>
+            </div>
+
+            <mat-card-actions>
+              @if (item.mapsUrl) {
+                <a
                   matButton="tonal"
-                  type="button"
-                  class="saved-action saved-card-remove"
-                  [attr.aria-label]="'Rimuovi ' + item.name + ' dai salvati'"
-                  (click)="removeItem(item)"
+                  class="saved-action is-maps"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  [href]="item.mapsUrl"
+                  [attr.aria-label]="'Maps, apri ' + item.name"
                 >
-                  <svg matButtonIcon [lucideIcon]="icons.bookmark" aria-hidden="true"></svg>
-                  Rimuovi
-                </button>
-              </mat-card-actions>
-            </mat-card>
-          </li>
-        }
-      </ul>
-
-      @if (hasMore() && !loadingMore()) {
-        <div class="saved-more">
-          <button
-            matButton="tonal"
-            type="button"
-            class="saved-action"
-            aria-label="Carica altri elementi salvati"
-            (click)="loadMore()"
-          >
-            <svg matButtonIcon [lucideIcon]="icons.arrowDown" aria-hidden="true"></svg>
-            Carica altri
-          </button>
-        </div>
+                  <svg matButtonIcon [lucideIcon]="icons.map" aria-hidden="true"></svg>
+                  Maps
+                </a>
+              }
+              <button
+                matButton="tonal"
+                type="button"
+                class="saved-action saved-card-remove"
+                [attr.aria-label]="'Rimuovi ' + item.name + ' dai salvati'"
+                (click)="removeFromCard(item, $event)"
+              >
+                <svg matButtonIcon [lucideIcon]="icons.bookmark" aria-hidden="true"></svg>
+                Rimuovi
+              </button>
+            </mat-card-actions>
+          </mat-card>
+        </li>
       }
-
-      @if (loadingMore()) {
-        <div class="saved-more" aria-live="polite">
-          <svg class="app-spin" [lucideIcon]="icons.loader" aria-hidden="true"></svg>
-          Caricamento…
-        </div>
-      }
-    }
+    </ul>
   }
 </div>

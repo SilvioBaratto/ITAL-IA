@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { Session, User } from '@supabase/supabase-js';
+import { ErrorHandler, provideZonelessChangeDetection } from '@angular/core';
+import { AuthRetryableFetchError, Session, User } from '@supabase/supabase-js';
 import { AuthService, SUPABASE_CLIENT } from './auth.service';
 
 // ── Mock factory ──────────────────────────────────────────────────────────────
@@ -207,6 +207,37 @@ describe('AuthService', () => {
     expect(service.isPasswordRecovery()).toBe(false);
   });
 
+  it('logout signs out this device when the global sign-out fails', async () => {
+    const { service, authSpy } = setup({ session: makeSession() });
+    authSpy.signOut.mockReturnValueOnce(Promise.resolve({ error: { message: 'offline' } }));
+
+    await service.logout();
+
+    expect(authSpy.signOut.mock.calls).toEqual([[], [{ scope: 'local' }]]);
+  });
+
+  it('logout reports why each sign-out was refused', async () => {
+    const everywhere = { message: 'offline' };
+    const thisDevice = { message: 'storage locked' };
+    const { service, authSpy } = setup({ session: makeSession() });
+    const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockReturnValue();
+    authSpy.signOut
+      .mockReturnValueOnce(Promise.resolve({ error: everywhere }))
+      .mockReturnValueOnce(Promise.resolve({ error: thisDevice }));
+
+    await service.logout();
+
+    expect(report.mock.calls).toEqual([[everywhere], [thisDevice]]);
+  });
+
+  it('logout signs out once, everywhere, when Supabase accepts it', async () => {
+    const { service, authSpy } = setup({ session: makeSession() });
+
+    await service.logout();
+
+    expect(authSpy.signOut.mock.calls).toEqual([[]]);
+  });
+
   // ── refreshSession ────────────────────────────────────────────────────────
 
   it('refreshSession returns the new access token and updates the cache', async () => {
@@ -225,6 +256,20 @@ describe('AuthService', () => {
       Promise.resolve({ data: { session: null }, error: { message: 'expired' } }),
     );
     expect(await service.refreshSession()).toBeNull();
+  });
+
+  it('refreshSession rejects with a transient failure, which leaves the session usable', async () => {
+    const { service, authSpy } = setup({ session: makeSession('u1', 'tok') });
+    await service.waitUntilInitialized();
+    const outage = new AuthRetryableFetchError('Service unavailable', 503);
+    authSpy.refreshSession.mockReturnValue(
+      Promise.resolve({ data: { session: null }, error: outage }),
+    );
+
+    await expect(service.refreshSession()).rejects.toBe(outage);
+
+    expect(service.getAccessToken()).toBe('tok');
+    expect(service.isAuthenticated()).toBe(true);
   });
 
   // ── updatePassword ────────────────────────────────────────────────────────

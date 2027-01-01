@@ -64,11 +64,9 @@ img {
 
   p {
     min-width: 0;
-    overflow: hidden;
     color: var(--mat-sys-on-surface-variant);
     font: var(--mat-sys-body-small);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -148,11 +146,10 @@ img {
   min-width: 0;
 }
 
+// Wrapped, not cut short: a touch screen has no way to show the rest.
 .place-name,
 .place-address {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .place-name {

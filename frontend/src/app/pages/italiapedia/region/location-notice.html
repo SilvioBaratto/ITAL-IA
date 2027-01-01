@@ -2,7 +2,7 @@
   <div class="offer" role="status">
     <svg [lucideIcon]="icons.mapPin" strokeWidth="2" aria-hidden="true"></svg>
     <p>
-      Sei vicino a <strong>{{ comune.name }}</strong>. Filtrare i POI di questo comune?
+      Sei vicino a <strong>{{ comune.name }}</strong>. Filtrare i luoghi di questo comune?
     </p>
     <button matButton="tonal" type="button" (click)="apply.emit()">Filtra</button>
     <button matIconButton type="button" aria-label="Ignora suggerimento" (click)="dismiss.emit()">

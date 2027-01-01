@@ -33,7 +33,8 @@ nav {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  // Keeps the 48px tap targets of neighbouring 40px buttons from overlapping.
+  gap: 8px;
   margin-top: auto;
 }
 

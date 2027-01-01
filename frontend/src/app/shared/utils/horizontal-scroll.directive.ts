@@ -10,6 +10,8 @@ const DRAG_THRESHOLD_PX = 3;
 const RELEASE_SAMPLE_COUNT = 3;
 const MIN_SAMPLES_FOR_SPEED = 2;
 const PRIMARY_BUTTON = 0;
+// A zoomed screen can rest a fraction of a pixel short of the end of a row.
+const END_TOLERANCE_PX = 1;
 
 interface PointerSample {
   pageX: number;
@@ -22,7 +24,9 @@ interface PointerSample {
  * ends a drag does not reach what is under the pointer.
  *
  * Touch screens are left alone, as they swipe such a container natively, without a bar. While the
- * content fits, there is no bar, and the wheel and clicks behave as usual.
+ * content fits, there is no bar or grab cursor, and the wheel and clicks behave as usual. The wheel
+ * is also left to the browser when the row cannot move that way, when Ctrl is held and when the
+ * gesture is mostly sideways.
  *
  * Usage: `<div appHorizontalScroll>`.
  */
@@ -37,7 +41,6 @@ export class HorizontalScrollDirective implements OnInit, OnDestroy {
   private hasMoved = false;
   private samples: PointerSample[] = [];
   private momentumFrameId: number | null = null;
-  private savedSnapType = '';
 
   ngOnInit(): void {
     if (!window.matchMedia('(pointer: fine)').matches) return;
@@ -47,12 +50,11 @@ export class HorizontalScrollDirective implements OnInit, OnDestroy {
     this.zone.runOutsideAngular(() => {
       host.addEventListener('wheel', this.onWheel, { passive: false });
       host.addEventListener('mousedown', this.onMouseDown);
+      host.addEventListener('mouseover', this.onMouseOver);
       document.addEventListener('mousemove', this.onMouseMove);
       document.addEventListener('mouseup', this.onMouseUp);
       host.addEventListener('click', this.onClick, { capture: true });
     });
-
-    host.style.cursor = 'grab';
   }
 
   ngOnDestroy(): void {
@@ -61,26 +63,45 @@ export class HorizontalScrollDirective implements OnInit, OnDestroy {
     const host = this.elementRef.nativeElement;
     host.removeEventListener('wheel', this.onWheel);
     host.removeEventListener('mousedown', this.onMouseDown);
+    host.removeEventListener('mouseover', this.onMouseOver);
     document.removeEventListener('mousemove', this.onMouseMove);
     document.removeEventListener('mouseup', this.onMouseUp);
     host.removeEventListener('click', this.onClick, { capture: true });
   }
 
   private onWheel = (event: WheelEvent): void => {
-    const host = this.elementRef.nativeElement;
-    if (host.scrollWidth <= host.clientWidth) return;
-    if (event.deltaY === 0) return;
+    // Ctrl zooms the page, and a sideways gesture already scrolls the row.
+    if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    // Taking the wheel from a row that cannot move would keep the page from scrolling.
+    if (!this.canMove(event.deltaY)) return;
 
     event.preventDefault();
-    host.scrollBy({ left: event.deltaY, behavior: 'smooth' });
+    this.elementRef.nativeElement.scrollBy({ left: event.deltaY, behavior: 'smooth' });
   };
+
+  // Asked as the pointer arrives, because the content can arrive or be resized at any time.
+  private onMouseOver = (): void => {
+    if (this.dragging) return;
+    this.elementRef.nativeElement.style.cursor = this.overflows() ? 'grab' : '';
+  };
+
+  private overflows(): boolean {
+    const host = this.elementRef.nativeElement;
+    return host.scrollWidth > host.clientWidth;
+  }
+
+  private canMove(distance: number): boolean {
+    const host = this.elementRef.nativeElement;
+    if (distance < 0) return host.scrollLeft > 0;
+    return host.scrollLeft < host.scrollWidth - host.clientWidth - END_TOLERANCE_PX;
+  }
 
   private onMouseDown = (event: MouseEvent): void => {
     if (event.button !== PRIMARY_BUTTON) return;
     // Forgotten even if the content now fits, or the last drag would swallow this click.
     this.hasMoved = false;
     const host = this.elementRef.nativeElement;
-    if (host.scrollWidth <= host.clientWidth) return;
+    if (!this.overflows()) return;
     // A press on the scrollbar drags its thumb, which moves against a drag of the content.
     if (event.target === host && event.offsetY >= host.clientHeight) return;
 
@@ -92,7 +113,6 @@ export class HorizontalScrollDirective implements OnInit, OnDestroy {
     this.samples = [{ pageX: event.pageX, timestamp: event.timeStamp }];
 
     // Disable snap during drag so it does not fight manual scrollLeft writes.
-    this.savedSnapType = host.style.scrollSnapType;
     host.style.scrollSnapType = 'none';
 
     host.style.cursor = 'grabbing';
@@ -175,7 +195,8 @@ export class HorizontalScrollDirective implements OnInit, OnDestroy {
     }
   }
 
+  // Back to the stylesheet's own: a value read here could be the `none` of an interrupted glide.
   private restoreSnap(host: HTMLElement): void {
-    host.style.scrollSnapType = this.savedSnapType;
+    host.style.scrollSnapType = '';
   }
 }

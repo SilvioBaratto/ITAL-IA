@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { ErrorHandler, Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { catchError, EMPTY } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -41,16 +41,33 @@ interface ApiRegion {
   hasKB: boolean;
 }
 
+const isSameRegion = (one: Region, other: Region) =>
+  one.id === other.id && one.name === other.name && one.hasKB === other.hasKB;
+
+function readStoredRegionId(errorHandler: ErrorHandler): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch (error) {
+    // Storage blocked by the browser: the app starts on the default region.
+    errorHandler.handleError(error);
+    return null;
+  }
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class RegionService {
   private readonly http = inject(HttpClient);
+  // Declared before `selectedRegion`, whose initial value reports through it.
+  private readonly errorHandler = inject(ErrorHandler);
   private readonly endpoint = `${environment.apiUrl}regions`;
 
   readonly regions = signal<Region[]>(ALL_REGIONS);
 
-  readonly selectedRegion = signal<Region>(this.loadPersistedRegion());
+  // The saved places reload on every change of this signal, so the same region read again from the
+  // API must not count as one.
+  readonly selectedRegion = signal<Region>(this.loadPersistedRegion(), { equal: isSameRegion });
 
   readonly selectedRegionHasKB = computed(() => this.selectedRegion().hasKB);
 
@@ -85,11 +102,16 @@ export class RegionService {
     const region = this.regions().find((r) => r.id === id);
     if (!region) return;
     this.selectedRegion.set(region);
-    localStorage.setItem(STORAGE_KEY, id);
+    try {
+      localStorage.setItem(STORAGE_KEY, id);
+    } catch (error) {
+      // Storage blocked or full: the choice holds for this visit only.
+      this.errorHandler.handleError(error);
+    }
   }
 
   private loadPersistedRegion(): Region {
-    const storedId = localStorage.getItem(STORAGE_KEY) ?? DEFAULT_REGION;
+    const storedId = readStoredRegionId(this.errorHandler) ?? DEFAULT_REGION;
     return (
       this.regions().find((r) => r.id === storedId) ??
       this.regions().find((r) => r.id === DEFAULT_REGION)!

@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  OnChanges,
+  output,
+} from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { LucideDynamicIcon } from '@lucide/angular';
@@ -32,11 +43,14 @@ export const CARD_SKELETON_HEIGHT = '10rem';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     role: 'region',
+    tabindex: '-1',
     '[id]': "'cat-' + section().category",
     '[attr.aria-label]': 'section().label',
   },
 })
-export class CategorySectionComponent {
+export class CategorySectionComponent implements OnChanges {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   protected readonly icons = icons;
   protected readonly spinnerDiameter = BUTTON_SPINNER_DIAMETER;
   protected readonly cardSkeletonHeight = CARD_SKELETON_HEIGHT;
@@ -66,4 +80,17 @@ export class CategorySectionComponent {
       ? 'Impossibile caricare altri luoghi'
       : 'Impossibile caricare i luoghi di questa categoria',
   );
+
+  // The last page takes "Carica altri" away and a retry its own button, either of which may have
+  // the focus. Angular calls this before it draws the change, while the button is still there.
+  ngOnChanges(): void {
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLElement) || !this.host.contains(focused)) return;
+    afterNextRender(
+      () => {
+        if (!focused.isConnected) this.host.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
 }

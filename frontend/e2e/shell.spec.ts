@@ -11,6 +11,7 @@ import {
   documentRoot,
   emptyChat,
   firstSavedPlace,
+  focusedContent,
   inertContent,
   LOGIN_PATH,
   mainContent,
@@ -21,6 +22,7 @@ import {
   newChatButton,
   newPasswordField,
   notice,
+  noticeMessage,
   PLACE_PATH,
   positionControl,
   PROFILE_PATH,
@@ -284,6 +286,53 @@ for (const [width, form] of [
   });
 }
 
+/** The browser's code for a position that cannot be determined. */
+const POSITION_UNAVAILABLE = 2;
+
+for (const width of [PHONE_WIDTH, MEDIUM_WIDTH, EXPANDED_WIDTH]) {
+  test(`says when the position cannot be had at ${width}px`, async ({ page }) => {
+    await page.addInitScript((code) => {
+      navigator.geolocation.getCurrentPosition = (_success, failure) =>
+        failure?.({ code } as GeolocationPositionError);
+    }, POSITION_UNAVAILABLE);
+    await openShell(page, { width });
+
+    if (width === PHONE_WIDTH) {
+      await accountMenuButton(page).click();
+      await menuItem(page, 'Usa la mia posizione').click();
+    } else {
+      const form = width === MEDIUM_WIDTH ? 'nav-rail' : 'sidebar';
+      await positionControl(navigationForm(page, form)).click();
+    }
+
+    await expect(noticeMessage(page)).toHaveText('Posizione non disponibile: riprova');
+  });
+}
+
+test('a page whose code is gone is loaded afresh', async ({ page }) => {
+  await openShell(page, { width: EXPANDED_WIDTH });
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  // The next script the app asks for is the code of the page being opened.
+  await page.route(/\.js(\?.*)?$/, (route) => route.abort(), { times: 1 });
+
+  await navigationLink(page, 'Salvati').click();
+
+  await expect(firstSavedPlace(page)).toBeVisible();
+  await expect(page).toHaveURL(SAVED_PATH);
+  expect(await page.evaluate(() => 'sameDocument' in window)).toBe(false);
+});
+
+test('the page keeps clear of a notch at its right edge', async ({ page }) => {
+  const notch = 50;
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { right: notch } });
+
+  await openShell(page, { width: EXPANDED_WIDTH });
+
+  const main = await boundingBoxOf(mainContent(page));
+  expect(main.x + main.width).toBe(EXPANDED_WIDTH - notch);
+});
+
 test('the position control is hidden when location is denied', async ({ page }) => {
   await page.addInitScript(() => {
     navigator.permissions.query = async () =>
@@ -312,7 +361,7 @@ test('the skip link moves focus to the main content without reloading', async ({
   await expect(skipLink).toBeInViewport();
   await page.keyboard.press('Enter');
 
-  await expect(mainContent(page)).toBeFocused();
+  await expect(focusedContent(page)).toHaveCount(1);
   await expect(page).toHaveURL(SAVED_PATH);
   expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
 });
@@ -324,7 +373,13 @@ test('announces the page that was opened', async ({ page }) => {
   await navigationLink(page, 'Salvati').click();
 
   await expect(page.getByText('Pagina: Salvati')).toHaveCount(1);
-  await expect(mainContent(page)).toBeFocused();
+  await expect(focusedContent(page)).toHaveCount(1);
+
+  // The page scrolls in its own element, which the keys reach only because it has the focus.
+  await page.setViewportSize({ width: EXPANDED_WIDTH, height: LANDSCAPE_PHONE_HEIGHT });
+  const scrolled = () => focusedContent(page).evaluate((element) => element.scrollTop);
+  await page.keyboard.press('PageDown');
+  await expect.poll(scrolled).toBeGreaterThan(0);
 });
 
 for (const width of [MEDIUM_WIDTH, EXPANDED_WIDTH]) {

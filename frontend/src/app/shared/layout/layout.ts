@@ -1,13 +1,18 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
+  ErrorHandler,
   inject,
+  Injector,
   OnDestroy,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -23,12 +28,16 @@ import {
 } from '@angular/router';
 import { filter } from 'rxjs';
 
+import { takeReturnPath } from '../../auth/return-path';
+import { AuthService } from '../../services/auth.service';
 import { ChatActionsService } from '../../services/chat-actions.service';
 import { ToastService } from '../../services/toast.service';
 import { NavBarComponent } from '../navigation/nav-bar';
 import { NavRailComponent } from '../navigation/nav-rail';
 import { TopBarComponent } from '../navigation/top-bar';
 import { SidebarComponent } from '../sidebar/sidebar';
+import { contentFocusTarget, MAIN_CONTENT_ID } from './content-focus-target';
+import { LOAD_APP_AFRESH } from './load-app-afresh';
 import { WindowSizeClassService } from './window-size-class.service';
 
 /** The form the navigation takes: bottom bar on phones, then rail, then sidebar. */
@@ -68,11 +77,18 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly titleStrategy = inject(TitleStrategy);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly errorHandler = inject(ErrorHandler);
+  private readonly authService = inject(AuthService);
+  private readonly loadAppAfresh = inject(LOAD_APP_AFRESH);
+  // The shell, and the root services it fills, hold this user's data.
+  private readonly ownerId = this.authService.currentUser()?.id;
   private readonly toastService = inject(ToastService);
   private readonly chatActions = inject(ChatActionsService);
   private readonly windowSizeClass = inject(WindowSizeClassService).current;
   private readonly mainContent = viewChild<ElementRef<HTMLElement>>('mainContent');
 
+  protected readonly mainContentId = MAIN_CONTENT_ID;
   protected readonly routeAnnouncement = signal('');
   protected readonly currentPageTitle = signal('');
 
@@ -81,6 +97,14 @@ export class LayoutComponent implements OnInit, OnDestroy {
     if (sizeClass === 'compact') return 'bar';
     return sizeClass === 'medium' ? 'rail' : 'sidebar';
   });
+
+  constructor() {
+    // The guard ran on the way in only: the session can end or change in another tab.
+    effect(() => {
+      const signedInId = this.authService.currentUser()?.id;
+      untracked(() => this.leaveUnlessStillOwner(signedInId));
+    });
+  }
 
   ngOnInit(): void {
     this.router.events
@@ -91,7 +115,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
       )
       .subscribe(() => this.handleRouteChange());
 
-    setTimeout(() => this.handleRouteChange(), FIRST_ANNOUNCEMENT_DELAY_MS);
+    this.later(() => this.handleRouteChange(), FIRST_ANNOUNCEMENT_DELAY_MS);
+    this.openReturnPath();
   }
 
   ngOnDestroy(): void {
@@ -111,10 +136,27 @@ export class LayoutComponent implements OnInit, OnDestroy {
     const title = this.titleStrategy.buildTitle(this.router.routerState.snapshot) ?? '';
     this.routeAnnouncement.set(`Pagina: ${title}`);
     this.currentPageTitle.set(title);
-    this.focusMainContent();
+    // Focus reads out the name of `<main>`, which this page has once it is rendered.
+    afterNextRender(() => this.focusMainContent(), { injector: this.injector });
+  }
+
+  private leaveUnlessStillOwner(signedInId: string | undefined): void {
+    if (signedInId === undefined) void this.router.navigate(['/login'], { replaceUrl: true });
+    else if (signedInId !== this.ownerId) this.loadAppAfresh();
+  }
+
+  private openReturnPath(): void {
+    const returnPath = takeReturnPath((error) => this.errorHandler.handleError(error));
+    if (returnPath) void this.router.navigateByUrl(returnPath, { replaceUrl: true });
+  }
+
+  private later(task: () => void, delayMs: number): void {
+    const timer = setTimeout(task, delayMs);
+    this.destroyRef.onDestroy(() => clearTimeout(timer));
   }
 
   private focusMainContent(): void {
-    this.mainContent()?.nativeElement.focus();
+    const main = this.mainContent()?.nativeElement;
+    if (main) contentFocusTarget(main).focus();
   }
 }

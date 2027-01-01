@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { mainContent, REGION_STORAGE_KEY, suggestedPrompt } from './app-elements';
+import { focusedContent, REGION_STORAGE_KEY, suggestedPrompt } from './app-elements';
 import { mockBackend, type MockBackendOptions } from './mock-backend';
 import { VIEWPORT_HEIGHT } from './viewports';
 
@@ -46,7 +46,7 @@ export async function openShell(page: Page, visit: Visit = {}) {
   const backend = await openApp(page, visit);
   // The shell moves focus to the page shortly after it loads, which would undo an earlier focus or
   // pull the focus out of a dialog.
-  await expect(mainContent(page)).toBeFocused();
+  await expect(focusedContent(page)).toHaveCount(1);
   return backend;
 }
 

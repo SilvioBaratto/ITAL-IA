@@ -4,8 +4,10 @@ import {
   inject,
   computed,
   effect,
+  ElementRef,
   untracked,
   OnInit,
+  viewChild,
 } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatCard } from '@angular/material/card';
@@ -25,6 +27,7 @@ import {
   WindowSizeClass,
   WindowSizeClassService,
 } from '../../../shared/layout/window-size-class.service';
+import { RememberScrollDirective } from '../remember-scroll';
 
 // Cards of a row in view without scrolling it, whole or in part.
 const CARDS_IN_VIEW: Record<WindowSizeClass, number> = {
@@ -69,7 +72,8 @@ export interface RegionGroupEntry {
   templateUrl: './italiapedia-landing.html',
   styleUrl: './italiapedia-landing.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'scroll-pane' },
+  host: { class: 'scroll-pane', tabindex: '-1' },
+  hostDirectives: [RememberScrollDirective],
   imports: [
     RouterLink,
     MatButton,
@@ -112,6 +116,12 @@ export class ItaliapediaLandingComponent implements OnInit {
         untracked(() => void this.geoService.locateIfGranted());
       }
     });
+
+    // The featured region can change once the API has said which regions have content.
+    effect(() => {
+      const regionId = this.featuredRegionId();
+      if (regionId) untracked(() => this.italiapediaService.fetchStats(regionId));
+    });
   }
 
   protected readonly loading = this.italiapediaService.statsLoading;
@@ -122,6 +132,11 @@ export class ItaliapediaLandingComponent implements OnInit {
 
   protected readonly featuredRegion = computed<Region | null>(() => {
     return this.regionService.regions().find((region) => region.hasKB) ?? null;
+  });
+
+  private readonly featuredRegionId = computed(() => this.featuredRegion()?.id ?? null);
+  private readonly exploreLink = viewChild<unknown, ElementRef<HTMLAnchorElement>>('explore', {
+    read: ElementRef,
   });
 
   // Counts derive from the `/stats` aggregate (one row per category, with a
@@ -146,13 +161,11 @@ export class ItaliapediaLandingComponent implements OnInit {
 
   ngOnInit(): void {
     this.titleService.setTitle('Italiapedia');
-    const featured = this.featuredRegion();
-    if (featured) {
-      this.italiapediaService.fetchStats(featured.id);
-    }
   }
 
   protected retryStats(regionId: string): void {
     this.italiapediaService.fetchStats(regionId);
+    // The button goes away with the failure it answers, which would leave the focus on `body`.
+    this.exploreLink()?.nativeElement.focus({ preventScroll: true });
   }
 }

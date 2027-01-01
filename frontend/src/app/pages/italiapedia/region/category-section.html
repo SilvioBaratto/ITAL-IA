@@ -63,5 +63,8 @@
     </button>
   </div>
 } @else if (section().paged && section().places.length > 0) {
-  <p class="below end">{{ section().total }} risultati — nessun altro da mostrare</p>
+  <p class="below end">
+    {{ section().total }} {{ section().total === 1 ? 'risultato' : 'risultati' }} — nessun altro da
+    mostrare
+  </p>
 }

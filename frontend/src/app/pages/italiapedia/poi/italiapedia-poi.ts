@@ -1,7 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  OnInit,
+} from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatCard } from '@angular/material/card';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Title } from '@angular/platform-browser';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 
 import { ChatActionsService } from '../../../services/chat-actions.service';
@@ -37,7 +45,7 @@ const PLACEHOLDERS = [
   templateUrl: './italiapedia-poi.html',
   styleUrl: './italiapedia-poi.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'scroll-pane' },
+  host: { class: 'scroll-pane', tabindex: '-1' },
   providers: [PoiBookmarkService, PoiDetailService],
   imports: [
     BreadcrumbComponent,
@@ -49,6 +57,7 @@ const PLACEHOLDERS = [
     PoiActionsComponent,
     PoiCoverComponent,
     PoiSimilarComponent,
+    RouterLink,
     SkeletonComponent,
   ],
 })
@@ -61,21 +70,35 @@ export class ItaliapediaPoiComponent implements OnInit {
   private readonly windowSizeClass = inject(WindowSizeClassService).current;
   private readonly params = inject(ActivatedRoute).snapshot.paramMap;
   private readonly poiId = this.params.get('poiId') ?? '';
-  private readonly regionId = this.params.get('regionId') ?? '';
+  private readonly addressRegionId = this.params.get('regionId') ?? '';
 
   protected readonly icons = icons;
   protected readonly placeholders = PLACEHOLDERS;
   protected readonly place = this.detail.place;
   protected readonly placeFailed = this.detail.placeFailed;
+  protected readonly placeMissing = this.detail.placeMissing;
   protected readonly similar = this.detail.similar;
   protected readonly similarFailed = this.detail.similarFailed;
 
   /** Whether the actions are a bar at the bottom of the screen, as on phones. */
   protected readonly docked = computed(() => this.windowSizeClass() === 'compact');
 
-  private readonly region = computed(() =>
-    this.regionService.regions().find((region) => region.id === this.regionId),
+  // The place's own region once it is known: the one in the address is whatever was typed there.
+  private readonly regionId = computed(
+    () => this.place()?.comune?.regionId ?? this.addressRegionId,
   );
+
+  private readonly region = computed(() =>
+    this.regionService.regions().find((region) => region.id === this.regionId()),
+  );
+
+  /** The guide to go on to when there is no such place. */
+  protected readonly guide = computed(() => {
+    const region = this.region();
+    return region
+      ? { label: region.name, route: `${LANDING_PATH}/${region.id}` }
+      : { label: 'Italiapedia', route: LANDING_PATH };
+  });
 
   protected readonly regionName = computed(() => this.region()?.name ?? '');
 
@@ -86,8 +109,8 @@ export class ItaliapediaPoiComponent implements OnInit {
 
   protected readonly breadcrumbs = computed<BreadcrumbItem[]>(() => [
     { label: 'Italiapedia', route: LANDING_PATH },
-    { label: this.region()?.name ?? 'Regione', route: `${LANDING_PATH}/${this.regionId}` },
-    { label: this.badge()?.label ?? this.place()?.name ?? '' },
+    { label: this.region()?.name ?? 'Regione', route: `${LANDING_PATH}/${this.regionId()}` },
+    { label: this.badge()?.label ?? this.place()?.name ?? 'Punto di interesse' },
   ]);
 
   protected readonly saved = computed(() => {
@@ -96,13 +119,26 @@ export class ItaliapediaPoiComponent implements OnInit {
     return !!place && !!region && this.bookmark.isSaved(place, region.id);
   });
 
-  protected readonly chatPrompt = computed(
-    () => `Parlami di ${this.place()?.name} a ${this.regionName()}`,
-  );
+  // The comune rather than the region, whose name does not always take "a" in Italian.
+  protected readonly chatPrompt = computed(() => {
+    const place = this.place();
+    const where = place?.comune ? ` a ${place.comune.name}` : '';
+    return `Parlami di ${place?.name}${where}`;
+  });
+
+  constructor() {
+    const title = inject(Title);
+    // The route can only say that this is a place, not which one.
+    effect(() => {
+      const place = this.place();
+      if (place) title.setTitle(`${place.name} — Italiapedia`);
+    });
+  }
 
   ngOnInit(): void {
-    if (!this.poiId || !this.regionId) {
-      void this.router.navigate([LANDING_PATH]);
+    if (!this.poiId || !this.addressRegionId) {
+      // Replaced, or Back would return to the unusable address and be sent on again.
+      void this.router.navigate([LANDING_PATH], { replaceUrl: true });
       return;
     }
     this.load();
@@ -123,8 +159,20 @@ export class ItaliapediaPoiComponent implements OnInit {
     if (place && region) this.bookmark.toggle(place, region.id);
   }
 
-  // The question is left in the composer for the user to send.
+  // The retry buttons go away as they are pressed, which would leave the focus on `body`.
+  protected retryPlace(page: HTMLElement): void {
+    this.load();
+    page.focus({ preventScroll: true });
+  }
+
+  protected retrySimilar(stableButton: MatButton): void {
+    this.loadSimilar();
+    stableButton.focus('program', { preventScroll: true });
+  }
+
+  // The question is left in the composer for the user to send, about the region of the place.
   protected openInChat(): void {
+    this.regionService.selectRegion(this.regionId());
     this.chatActions.draft.set(this.chatPrompt());
     void this.router.navigate(['/']);
   }

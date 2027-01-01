@@ -46,6 +46,7 @@ import { ThemeMenuComponent } from './theme-menu';
       <button
         matIconButton
         type="button"
+        aria-haspopup="dialog"
         [attr.aria-label]="controls.regionButtonLabel()"
         [matTooltip]="controls.regionName()"
         matTooltipPosition="after"
@@ -60,8 +61,9 @@ import { ThemeMenuComponent } from './theme-menu';
           type="button"
           [class.is-located]="location.hasPosition"
           [disabled]="location.loading"
-          [attr.aria-label]="location.label"
-          [matTooltip]="location.label"
+          disabledInteractive
+          [attr.aria-label]="location.accessibleName"
+          [matTooltip]="location.accessibleName"
           matTooltipPosition="after"
           (click)="controls.locate()"
         >

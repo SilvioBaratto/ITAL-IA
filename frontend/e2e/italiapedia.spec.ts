@@ -114,6 +114,7 @@ const BARE_PLACE: PointOfInterest = {
 };
 const PLACE_FAILURE = 'Impossibile caricare il punto di interesse';
 const SIMILAR_FAILURE = 'Impossibile caricare i luoghi simili';
+const MISSING_PLACE = 'Questo luogo non esiste più';
 const PLACE_URL = new RegExp(`/api/v1/poi/${PLACE.id}$`);
 const SIMILAR_URL = new RegExp(`/api/v1/poi/${PLACE.id}/related$`);
 // Without a query, which the request for the list has: only saving matches.
@@ -148,7 +149,7 @@ const categoryChips = (page: Page) => page.getByRole('listbox', { name: 'Categor
 const categoryChip = (page: Page, label: string) =>
   optionNamed(categoryChips(page), new RegExp(`^${label}`));
 const resultsAnnouncement = (page: Page) =>
-  statuses(regionPage(page)).filter({ hasText: /^\s*\d+ risultati\s*$/ });
+  statuses(regionPage(page)).filter({ hasText: /^\s*\d+ risultat[oi]\s*$/ });
 const nothingFound = (page: Page) => regionPage(page).getByText(/Nessun punto di interesse/);
 const failure = (page: Page, text: string) =>
   errorAlert(regionPage(page)).filter({ hasText: text });
@@ -345,6 +346,7 @@ test('Riprova asks for the numbers again, as often as it takes', async ({ page }
   await expect(heroPlaces(page)).toHaveText(`${POI_CATALOGUE.length} luoghi`);
   await expect(numbersFailure(page)).toHaveCount(0);
   await expect(retryNumbers(page)).toHaveCount(0);
+  await expect(exploreLink(page)).toBeFocused();
 });
 
 for (const width of [PHONE_WIDTH, MEDIUM_WIDTH, SMALL_LAPTOP_WIDTH, DESKTOP_WIDTH]) {
@@ -635,6 +637,7 @@ test('numbers of a region that cannot be loaded are said to be missing, and aske
   await expect(placesCount(regionHeader(page), POI_CATALOGUE.length)).toBeVisible();
   await expect(failure(page, NUMBERS_FAILURE)).toHaveCount(0);
   await expect(subsectionHeadings(namedRegion(page, 'Ristorante'))).toHaveCount(PREVIEW_SIZE);
+  await expect(categoryChip(page, 'Tutti')).toBeFocused();
 });
 
 test('a comune whose numbers fail does not keep the counts of the whole region', async ({
@@ -658,11 +661,17 @@ test('a list of comuni that cannot be loaded is said to be missing, and asked ag
   await openRegion(page, `?comune=${UDINE.name.toLowerCase()}`, { intercept: comuni.start });
 
   await expect(failure(page, "Impossibile caricare l'elenco dei comuni")).toBeVisible();
+  // The comune the address asks for is kept while it cannot be looked up.
+  await expect(page).toHaveURL(`${REGION_PATH}?comune=udine`);
+  await comuneField(page).fill('Udine');
+  await expect(comuneOptions(page)).toHaveText(['Elenco dei comuni non disponibile']);
+  await comuneField(page).press('Escape');
   comuni.end();
   await retry(page, 'i comuni').click();
 
   await expect(comuneField(page)).toHaveValue(UDINE.name);
   await expect(failure(page, 'comuni')).toHaveCount(0);
+  await expect(categoryChip(page, 'Tutti')).toBeFocused();
 });
 
 test('a category that cannot be previewed says so and can be asked again', async ({ page }) => {
@@ -679,6 +688,7 @@ test('a category that cannot be previewed says so and can be asked again', async
 
   await expect(subsectionHeadings(section)).toHaveCount(MUSEUM_COUNT);
   await expect(errorAlert(section)).toHaveCount(0);
+  await expect(section).toBeFocused();
 });
 
 test('a category page that cannot be loaded says so and can be asked again', async ({ page }) => {
@@ -729,6 +739,8 @@ test('Carica altri loads the next page', async ({ page }) => {
   await expect(subsectionHeadings(section)).toHaveCount(RESTAURANTS.length);
   await expect(loadMoreButton(page)).toHaveCount(0);
   await expect(section.getByText(END_OF_RESTAURANTS)).toBeVisible();
+  // The button that had the focus is gone with the last page.
+  await expect(section).toBeFocused();
 });
 
 test('pressing Carica altri again while a page is on its way asks only once', async ({ page }) => {
@@ -1014,6 +1026,7 @@ test('the address chooses the category and the comune', async ({ page }) => {
   await expect(categoryChip(page, 'Museo')).toHaveAttribute('aria-selected', 'true');
   await expect(subsectionHeadings(namedRegion(page, 'Museo'))).toHaveText(['Museo del Duomo']);
   await expect(page).toHaveURL(`${REGION_PATH}?category=MUSEUM&comune=udine`);
+  await expect(resultsAnnouncement(page)).toHaveText('1 risultato');
 });
 
 test('a category the app does not know is ignored', async ({ page }) => {
@@ -1119,6 +1132,7 @@ test('an ignored location suggestion does not come back', async ({ page }) => {
   await ignoreSuggestion(page).click();
 
   await expect(locationBanner(page)).toHaveCount(0);
+  await expect(categoryChip(page, 'Tutti')).toBeFocused();
   await expect(comuneField(page)).toHaveValue(UDINE.name);
   await page.reload();
   await expect(comuneField(page)).toHaveValue(UDINE.name);
@@ -1178,9 +1192,14 @@ test('the chat button opens the chat about the region', async ({ page }) => {
 });
 
 test('an unknown region leads back to the landing page', async ({ page }) => {
-  await open(page, { path: `${LANDING_PATH}/atlantide` });
+  await open(page);
+  const entries = await page.evaluate(() => history.length);
+
+  await page.goto(`${LANDING_PATH}/atlantide`);
 
   await expect(page).toHaveURL(LANDING_PATH);
+  // The unknown address was replaced, not left behind for Back to return to.
+  expect(await page.evaluate(() => history.length)).toBe(entries + 1);
 });
 
 test('leaving a region drops its comune filter', async ({ page }) => {
@@ -1221,6 +1240,9 @@ test('a place is shown with its category, address, photo and description', async
   // The last step of the breadcrumb and the badge over the name.
   await expect(restaurantLabel(placePage(page), true)).toHaveCount(2);
   await expect(placePhoto(page, PLACE.name)).toHaveAttribute('src', PLACE.imageUrl!);
+  // The largest paint of the page: Angular warns when such a photo is left to load lazily.
+  await expect(placePhoto(page, PLACE.name)).toHaveAttribute('fetchpriority', 'high');
+  await expect(placePhoto(page, PLACE.name)).not.toHaveAttribute('loading', 'lazy');
   await expect(placeSkeletons(page)).toHaveCount(0);
   await expect(placeSection(page, 'Descrizione')).toContainText(PLACE.description!);
   await expect(placeSection(page, 'Dettagli').getByRole('term')).toHaveText('Indirizzo');
@@ -1286,19 +1308,21 @@ test('a place that cannot be loaded says so and can be asked again', async ({ pa
   await expect(placeFailures(page)).toHaveText([PLACE_FAILURE]);
   await expect(mainHeadings(page)).toHaveText(['Punto di interesse']);
   await expect(placeSkeletons(page)).toHaveCount(0);
+  await expect(linkNamed(breadcrumb(page), HOME_REGION)).toBeVisible();
 
   place.end();
   await retry(page, 'il punto di interesse').click();
 
   await expect(mainHeadings(page)).toHaveText([PLACE.name]);
   await expect(placeFailures(page)).toHaveCount(0);
+  await expect(placePage(page).locator('.place')).toBeFocused();
 });
 
 // Angular decodes the address, so `%2F` reaches the page as a slash.
 test('an address that points past the places asks for nothing and says so', async ({ page }) => {
   const { requests } = await open(page, { path: `${REGION_PATH}/..%2Fsaved-items` });
 
-  await expect(placeFailures(page)).toHaveText([PLACE_FAILURE]);
+  await expect(placeFailures(page)).toHaveText([MISSING_PLACE]);
   const asked = requests.map((request) => request.path);
   expect(asked.filter((path) => path.startsWith('poi/') || path.endsWith('/related'))).toEqual([]);
 });
@@ -1314,6 +1338,7 @@ test('similar places that cannot be loaded say so and can be asked again', async
 
   await expect(subsectionHeadings(similarPlaces(page))).toHaveCount(RELATED_POI_COUNT);
   await expect(placeFailures(page)).toHaveCount(0);
+  await expect(askInChatButton(placeSection(page, 'Chiedi alla chat'))).toBeFocused();
 });
 
 for (const [found, shown] of [
@@ -1362,14 +1387,14 @@ test('the similar places scroll when dragged by one of them, and it does not ope
 
 test('the bookmark saves the place, and pressing it again removes it', async ({ page }) => {
   const { requests } = await openPlace(page);
-  await expect(bookmarkButton(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(bookmarkButton(page)).toHaveText('Salva');
 
   await bookmark(page);
-  await expect(bookmarkButton(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(bookmarkButton(page)).toHaveText('Salvato');
+  // The label already tells the state, which a pressed state on top of it would contradict.
+  await expect(bookmarkButton(page)).not.toHaveAttribute('aria-pressed');
   await bookmarkButton(page).click();
 
-  await expect(bookmarkButton(page)).toHaveAttribute('aria-pressed', 'false');
   await expect(bookmarkButton(page)).toHaveText('Salva');
   await expect.poll(() => changesToSaved(requests)).toEqual(['POST', 'DELETE']);
 });
@@ -1381,7 +1406,7 @@ test('a place that cannot be saved stays unsaved and says so', async ({ page }) 
   await bookmarkButton(page).click();
 
   await expect(noticeMessage(page)).toHaveText(`Impossibile salvare "${PLACE.name}"`);
-  await expect(bookmarkButton(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(bookmarkButton(page)).toHaveText('Salva');
 });
 
 test('a place that cannot be removed stays saved and says so', async ({ page }) => {
@@ -1392,7 +1417,7 @@ test('a place that cannot be removed stays saved and says so', async ({ page }) 
   await bookmarkButton(page).click();
 
   await expect(noticeMessage(page)).toHaveText(`Impossibile rimuovere "${PLACE.name}" dai salvati`);
-  await expect(bookmarkButton(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(bookmarkButton(page)).toHaveText('Salvato');
 });
 
 test('pressing the bookmark while a removal is on its way asks for nothing more', async ({
@@ -1403,7 +1428,7 @@ test('pressing the bookmark while a removal is on its way asks for nothing more'
   const { requests } = await openPlace(page, { intercept });
   await bookmark(page);
   await bookmarkButton(page).click();
-  await expect(bookmarkButton(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(bookmarkButton(page)).toHaveText('Salva');
 
   await bookmarkButton(page).click();
   await page.waitForTimeout(SETTLE_MS);
@@ -1417,7 +1442,7 @@ test('Chiedi alla chat fills the composer without sending', async ({ page }) => 
   await askInChatButton(placeSection(page, 'Chiedi alla chat')).click();
 
   await expect(page).toHaveURL('/');
-  await expect(composer(page)).toHaveValue(`Parlami di ${PLACE.name} a ${HOME_REGION}`);
+  await expect(composer(page)).toHaveValue(`Parlami di ${PLACE.name} a ${PLACE.comune!.name}`);
   await page.waitForTimeout(SETTLE_MS);
   expect(requests.map((request) => request.path)).not.toContain('chat/stream');
 });
@@ -1511,4 +1536,203 @@ test('a photo that cannot be loaded is left out', async ({ page }) => {
   await expect(placeSection(page, 'Descrizione')).toBeVisible();
   await expect(placePhoto(page, PLACE.name)).toHaveCount(0);
   await expect(placeSkeletons(page)).toHaveCount(0);
+});
+
+const A_PLACE_OF_THE_REGION = new RegExp(`${REGION_PATH}/[\\w-]+$`);
+
+const listRequestCount = (requests: RecordedRequest[]) =>
+  requests.filter(({ path }) => path === 'poi').length;
+
+test('Back from a place finds every page of a list, where it was left', async ({ page }) => {
+  const { requests } = await openRegion(page, '?category=RESTAURANT', {
+    intercept: withoutAutomaticLoading(page),
+  });
+  const section = namedRegion(page, 'Ristorante');
+  await loadMoreButton(page).click();
+  await expect(subsectionHeadings(section)).toHaveCount(RESTAURANTS.length);
+  const card = placeCard(page, LAST_RESTAURANT);
+  await card.scrollIntoViewIfNeeded();
+  const leftAt = await scrollTopOf(regionPage(page))();
+  expect(leftAt).toBeGreaterThan(0);
+  await card.click();
+  await expect(page).toHaveURL(A_PLACE_OF_THE_REGION);
+  const asked = listRequestCount(requests);
+
+  await page.goBack();
+
+  await expect(subsectionHeadings(section)).toHaveCount(RESTAURANTS.length);
+  await expect.poll(scrollTopOf(regionPage(page))).toBe(leftAt);
+  expect(listRequestCount(requests)).toBe(asked);
+});
+
+test('Back to a region shown by category returns to where it was scrolled', async ({ page }) => {
+  await openRegion(page);
+  await expect(subsectionHeadings(namedRegion(page, 'Museo'))).toHaveCount(MUSEUM_COUNT);
+  const card = links(namedRegion(page, 'Museo')).first();
+  await card.scrollIntoViewIfNeeded();
+  const leftAt = await scrollTopOf(regionPage(page))();
+  expect(leftAt).toBeGreaterThan(0);
+  await card.click();
+  await expect(page).toHaveURL(A_PLACE_OF_THE_REGION);
+
+  await page.goBack();
+
+  await expect.poll(scrollTopOf(regionPage(page))).toBe(leftAt);
+});
+
+test('Back to a list filtered on a comune asks for none of it again', async ({ page }) => {
+  const { requests } = await openRegion(page, '?category=MUSEUM&comune=udine');
+  const section = namedRegion(page, 'Museo');
+  await expect(subsectionHeadings(section)).toHaveText(['Museo del Duomo']);
+  await links(section).click();
+  await expect(page).toHaveURL(A_PLACE_OF_THE_REGION);
+  const asked = listRequestCount(requests);
+
+  await page.goBack();
+
+  await expect(subsectionHeadings(section)).toHaveText(['Museo del Duomo']);
+  await expect(comuneField(page)).toHaveValue(UDINE.name);
+  expect(listRequestCount(requests)).toBe(asked);
+});
+
+test('Back returns the landing page to where it was scrolled', async ({ page }) => {
+  await open(page, { width: PHONE_WIDTH });
+  await friuliCard(page).scrollIntoViewIfNeeded();
+  await landing(page).evaluate((host, top) => host.scrollTo({ top }), SCROLLED_PX);
+  await friuliCard(page).click();
+  await expect(page).toHaveURL(REGION_PATH);
+  await expect(regionHeader(page)).toBeVisible();
+
+  await page.goBack();
+
+  await expect.poll(scrollTopOf(landing(page))).toBe(SCROLLED_PX);
+});
+
+test('Back keeps the comune taken from the location marked as such', async ({ page }) => {
+  await shareLocation(page);
+  await openRegion(page);
+  await expect(locationChip(page)).toContainText(TRIESTE.name);
+  await links(namedRegion(page, 'Museo')).first().click();
+  await expect(page).toHaveURL(A_PLACE_OF_THE_REGION);
+
+  await page.goBack();
+
+  await expect(locationChip(page)).toContainText(TRIESTE.name);
+});
+
+test('a location filter cleared by hand does not come back with Back', async ({ page }) => {
+  await shareLocation(page);
+  await openRegion(page);
+  await expect(locationChip(page)).toBeVisible();
+  await clearComune(page).click();
+  await expect(page).toHaveURL(REGION_PATH);
+  await links(namedRegion(page, 'Museo')).first().click();
+  await expect(page).toHaveURL(A_PLACE_OF_THE_REGION);
+
+  await page.goBack();
+
+  await expect(placesCount(regionHeader(page), POI_CATALOGUE.length)).toBeVisible();
+  await page.waitForTimeout(SETTLE_MS);
+  await expect(comuneField(page)).toHaveValue('');
+  await expect(page).toHaveURL(REGION_PATH);
+  await expect(locationBanner(page)).toContainText(TRIESTE.name);
+});
+
+for (const [gesture, leave] of [
+  ['Tab', (page: Page) => comuneField(page).press('Tab')],
+  ['a click outside', (page: Page) => page.mouse.click(1, 1)],
+] as const) {
+  test(`typed text left with ${gesture} gives way to the chosen comune`, async ({ page }) => {
+    await openRegion(page);
+    await pickComune(page, UDINE.name);
+    await comuneField(page).fill('Tries');
+    await expect(comuneOptions(page)).toHaveText([new RegExp(TRIESTE.name)]);
+
+    await leave(page);
+
+    await expect(comuneField(page)).toHaveValue(UDINE.name);
+    await expect(page).toHaveURL(`${REGION_PATH}?comune=udine`);
+  });
+}
+
+test('Tab from typed text with no comune chosen moves on to the categories', async ({ page }) => {
+  await openRegion(page);
+  await comuneField(page).fill('Tries');
+  await expect(comuneOptions(page)).toHaveText([new RegExp(TRIESTE.name)]);
+
+  await comuneField(page).press('Tab');
+
+  await expect(comuneField(page)).toHaveValue('');
+  await expect(categoryChip(page, 'Tutti')).toBeFocused();
+});
+
+test('clearing the comune with the keyboard leaves the focus in its field', async ({ page }) => {
+  await openRegion(page);
+  await pickComune(page, UDINE.name);
+
+  await clearComune(page).press('Enter');
+
+  await expect(comuneField(page)).toBeFocused();
+  await expect(comuneField(page)).toHaveValue('');
+  await expect(comuneList(page)).toHaveCount(0);
+  await expect(page).toHaveURL(REGION_PATH);
+});
+
+test('at the end of a row the wheel scrolls the page', async ({ page }) => {
+  await open(page);
+  await northRow(page).evaluate((row) => row.scrollTo({ left: row.scrollWidth }));
+  await northRow(page).hover();
+  const before = await scrollTopOf(landing(page))();
+
+  await page.mouse.wheel(0, WHEEL_DISTANCE_PX);
+
+  await expect.poll(scrollTopOf(landing(page))).toBeGreaterThan(before);
+});
+
+test('the sticky filters neither hide the focused control nor move the page', async ({ page }) => {
+  await openRegion(page, '', { width: PHONE_WIDTH });
+  const seeAll = page.getByRole('button', { name: `Vedi tutti ${RESTAURANTS.length}` });
+  const filters = regionPage(page).locator('.filters');
+  await expect(seeAll).toBeVisible();
+  // Just behind the filters, where it is inside the page and yet out of sight.
+  await seeAll.evaluate((button) => {
+    const host = button.closest('app-italiapedia-region')!;
+    host.scrollTop += button.getBoundingClientRect().top - host.getBoundingClientRect().top - 8;
+  });
+
+  await seeAll.focus();
+
+  expect((await boundingBoxOf(seeAll)).y).toBeGreaterThanOrEqual(await bottomOf(filters));
+  const scrolled = await scrollTopOf(regionPage(page))();
+  await categoryChip(page, 'Tutti').focus();
+  expect(await scrollTopOf(regionPage(page))()).toBe(scrolled);
+});
+
+test('a place that does not exist says so and leads on to its region', async ({ page }) => {
+  await open(page, { path: `${REGION_PATH}/no-such-place` });
+
+  await expect(placeFailures(page)).toHaveText([MISSING_PLACE]);
+  await expect(retry(page, 'il punto di interesse')).toHaveCount(0);
+  await expect(linkNamed(breadcrumb(page), HOME_REGION)).toBeVisible();
+  await linkNamed(placePage(page), `Esplora ${HOME_REGION}`).click();
+
+  await expect(page).toHaveURL(REGION_PATH);
+});
+
+test('a place opened under another region is shown under its own', async ({ page }) => {
+  await open(page, { path: `${LANDING_PATH}/veneto/${PLACE.id}` });
+
+  await expect(linkNamed(breadcrumb(page), HOME_REGION)).toHaveAttribute('href', REGION_PATH);
+  await expect(similarHeading(page)).toBeVisible();
+});
+
+test('the title names the region, also after a filter, and the place', async ({ page }) => {
+  await openRegion(page);
+
+  await categoryChip(page, 'Museo').click();
+
+  await expect(page).toHaveURL(`${REGION_PATH}?category=MUSEUM`);
+  await expect(page).toHaveTitle(`${HOME_REGION} — Italiapedia`);
+  await links(namedRegion(page, 'Museo')).first().click();
+  await expect(page).toHaveTitle(/^(?!Italiapedia).+ — Italiapedia$/);
 });

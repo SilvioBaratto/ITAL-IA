@@ -38,6 +38,9 @@ $theme-transition: 150ms;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
     tab-size: $tab-size;
+    // Pulling down past the top of a scrolled pane would otherwise reload the page on a phone,
+    // and the chat, which is kept nowhere else, would be lost.
+    overscroll-behavior-y: contain;
   }
 
   body {
@@ -162,6 +165,12 @@ $theme-transition: 150ms;
     border-radius: $focus-ring-radius;
   }
 
+  // The shell focuses a page so that the keys scroll it: a ring around all of it would say nothing.
+  .scroll-pane[tabindex='-1']:focus-visible {
+    outline: none;
+    border-radius: 0;
+  }
+
   // Everything still scrolls; scroll panes opt back into a bar further down.
   * {
     scrollbar-width: none;
@@ -232,9 +241,11 @@ $theme-transition: 150ms;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    // Material keeps its progress indicators moving under this setting, only slower: cut to an
+    // instant, their endless animations would make them flicker.
+    *:not(:where(.mat-mdc-progress-spinner, .mat-mdc-progress-bar) *),
+    *:not(:where(.mat-mdc-progress-spinner, .mat-mdc-progress-bar) *)::before,
+    *:not(:where(.mat-mdc-progress-spinner, .mat-mdc-progress-bar) *)::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }

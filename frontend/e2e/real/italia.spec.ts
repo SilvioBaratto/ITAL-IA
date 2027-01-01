@@ -208,7 +208,7 @@ test.describe('saved places', () => {
 
     await saveAPlace(page, session);
 
-    await expect(notice(page)).toContainText('Salvato nei preferiti');
+    await expect(notice(page)).toContainText('Aggiunto ai salvati');
   });
 });
 

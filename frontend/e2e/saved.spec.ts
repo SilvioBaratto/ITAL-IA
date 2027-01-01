@@ -91,29 +91,28 @@ const websiteLink = (page: Page, { name }: SavedItem) =>
 const closeButton = (page: Page) =>
   openDialog(page).getByRole('button', { name: 'Chiudi dettaglio' });
 const categoryFilter = (page: Page, name: string) => optionNamed(categoryFilters(page), name);
-const regionFilters = (page: Page) => page.getByRole('listbox', { name: 'Filtra per regione' });
-const regionFilter = (page: Page, name: string) => optionNamed(regionFilters(page), name);
 const announcement = (page: Page) => statuses(mainContent(page)).first();
 // The array form also waits for a replaced notice to have left.
 async function expectNotice(page: Page, message: string): Promise<void> {
   await expect(noticeMessage(page)).toHaveText([message]);
 }
 const retryButton = (page: Page) => tryAgainButton(mainContent(page));
-const loadMoreButton = (page: Page) =>
-  mainContent(page).getByRole('button', { name: 'Carica altri elementi salvati' });
-const nothingMatches = (page: Page) =>
-  mainContent(page).getByText('Nessun elemento con questi filtri');
+const noneInRegion = (page: Page, region: string) =>
+  headingNamed(mainContent(page), `Nessun luogo salvato in ${region}`);
+const retryNoticeButton = (page: Page) => notice(page).getByRole('button', { name: 'Riprova' });
 
 async function onListRequest(
   page: Page,
-  answer: (route: Route, offset: number) => Promise<void>,
+  answer: (route: Route, query: URLSearchParams) => Promise<void>,
 ): Promise<void> {
   await page.route(SAVED_LIST_URL, (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const offset = Number(new URL(route.request().url()).searchParams.get('offset'));
-    return answer(route, offset);
+    return answer(route, new URL(route.request().url()).searchParams);
   });
 }
+
+const listing = (page: Page, places: SavedItem[]) => () =>
+  onListRequest(page, (route) => route.fulfill(savedListReply(places)));
 
 const openSaved = (
   page: Page,
@@ -356,14 +355,9 @@ test.describe('Saved places', () => {
     expect(savedItemRequests(requests, 'POST')).toHaveLength(1);
   });
 
-  test('"Annulla" leaves alone the list of a region chosen since', async ({ page }) => {
+  test('"Annulla" restores a place also once another region has been chosen', async ({ page }) => {
     const { requests } = await openSaved(page, {
-      intercept: () =>
-        onListRequest(page, (route) => {
-          const region = new URL(route.request().url()).searchParams.get('region');
-          const places = region === OTHER_REGION_ID ? [TUSCAN_PLACE] : [OSTERIA];
-          return route.fulfill(savedListReply(places));
-        }),
+      intercept: listing(page, [OSTERIA, TUSCAN_PLACE]),
     });
     await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
     await chooseRegion(page, OTHER_REGION);
@@ -375,7 +369,101 @@ test.describe('Saved places', () => {
     await redraw(page);
 
     await expect(card(page, OSTERIA)).toHaveCount(0);
+    await chooseRegion(page, HOME_REGION);
+    await expect(card(page, OSTERIA)).toBeVisible();
     expect(savedItemRequests(requests, 'POST')).toHaveLength(1);
+  });
+
+  test('"Annulla" pressed while the removal is in flight waits for it', async ({ page }) => {
+    const answer = heldAnswer();
+    const { requests } = await openSaved(page, {
+      intercept: () =>
+        page.route(SAVED_ITEM_URL, async (route) => {
+          await answer.released;
+          await route.fallback();
+        }),
+    });
+    await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
+
+    await undoOrCancelButton(page).click();
+
+    await expect(card(page, OSTERIA)).toBeVisible();
+    await redraw(page);
+    expect(savedItemRequests(requests, 'POST')).toHaveLength(0);
+    answer.release();
+    await expect.poll(() => savedItemRequests(requests, 'POST')).toHaveLength(1);
+    await expect(card(page, OSTERIA)).toBeVisible();
+  });
+
+  test('a restored place keeps its position in the list', async ({ page }) => {
+    await openSaved(page);
+    const names = savedList(page).getByRole('heading', { level: 2 });
+    await expect(names).toHaveText([MUSEUM.name, OSTERIA.name]);
+    await removeSavedButton(card(page, MUSEUM), MUSEUM.name).click();
+    const restored = page.waitForResponse((response) => response.request().method() === 'POST');
+
+    await undoOrCancelButton(page).click();
+    await restored;
+    await redraw(page);
+
+    await expect(names).toHaveText([MUSEUM.name, OSTERIA.name]);
+  });
+
+  test('a removal moves the focus to the card that takes its position', async ({ page }) => {
+    await openSaved(page);
+
+    await removeSavedButton(card(page, MUSEUM), MUSEUM.name).press('Enter');
+
+    await expect(detailsButton(page, OSTERIA.name)).toBeFocused();
+  });
+
+  test('a removal from the detail moves the focus to the next card', async ({ page }) => {
+    await openSaved(page);
+    await openDetail(page, MUSEUM);
+
+    await removeSavedButton(openDialog(page), MUSEUM.name).press('Enter');
+
+    await expect(openDialog(page)).toHaveCount(0);
+    await expect(detailsButton(page, OSTERIA.name)).toBeFocused();
+  });
+
+  test('the focus follows the last place out of the list and back', async ({ page }) => {
+    await openSaved(page, { intercept: listing(page, [OSTERIA]) });
+    await removeSavedButton(card(page, OSTERIA), OSTERIA.name).press('Enter');
+    await expect(linkNamed(mainContent(page), 'Vai alla chat')).toBeFocused();
+
+    await undoOrCancelButton(page).press('Enter');
+
+    await expect(detailsButton(page, OSTERIA.name)).toBeFocused();
+  });
+
+  test('closing the notice from the keyboard gives the focus back', async ({ page }) => {
+    await openSaved(page);
+    await removeSavedButton(card(page, MUSEUM), MUSEUM.name).press('Enter');
+    await expect(detailsButton(page, OSTERIA.name)).toBeFocused();
+
+    await page.getByRole('button', { name: 'Chiudi notifica' }).press('Enter');
+
+    await expect(detailsButton(page, OSTERIA.name)).toBeFocused();
+  });
+
+  test('a removed place that cannot be restored can be tried again', async ({ page }) => {
+    let refusals = 1;
+    await openSaved(page, {
+      intercept: () =>
+        page.route(SAVED_LIST_URL, (route) => {
+          if (route.request().method() !== 'POST' || !refusals--) return route.fallback();
+          return route.fulfill(serverRefusal());
+        }),
+    });
+    await removeSavedButton(card(page, OSTERIA), OSTERIA.name).click();
+    await undoOrCancelButton(page).click();
+    await expect(card(page, OSTERIA)).toHaveCount(0);
+
+    await retryNoticeButton(page).click();
+
+    await expect(card(page, OSTERIA)).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
   });
 
   test('closing the removal notice keeps the place removed', async ({ page }) => {
@@ -484,58 +572,37 @@ test.describe('Saved places', () => {
     await expect(card(page, OSTERIA)).toHaveCount(0);
   });
 
-  test('places from one region get no region filter', async ({ page }) => {
-    await openSaved(page);
-    await expect(categoryFilter(page, 'Tutti')).toBeVisible();
+  test('changing region shows the places saved there', async ({ page }) => {
+    await openSaved(page, { intercept: listing(page, [OSTERIA, TUSCAN_PLACE]) });
+    await expect(card(page, OSTERIA)).toBeVisible();
+    await expect(card(page, TUSCAN_PLACE)).toHaveCount(0);
 
-    await expect(regionFilters(page)).toHaveCount(0);
-  });
+    await chooseRegion(page, OTHER_REGION);
 
-  test('a region filter narrows the list and drops the region from the cards', async ({ page }) => {
-    await openSaved(page, {
-      intercept: () =>
-        onListRequest(page, (route) => route.fulfill(savedListReply([OSTERIA, TUSCAN_PLACE]))),
-    });
     await expect(otherRegionName(card(page, TUSCAN_PLACE))).toBeVisible();
-
-    await regionFilter(page, OTHER_REGION).click();
-
     await expect(card(page, OSTERIA)).toHaveCount(0);
-    await expect(card(page, TUSCAN_PLACE)).toBeVisible();
-    await expect(otherRegionName(card(page, TUSCAN_PLACE))).toHaveCount(0);
-    await regionFilter(page, OTHER_REGION).click();
-    await redraw(page);
-    await expect(regionFilter(page, OTHER_REGION)).toHaveAttribute('aria-selected', 'true');
-    await regionFilter(page, 'Tutte').click();
-    await expect(card(page, OSTERIA)).toBeVisible();
   });
 
-  test('filters that match nothing can be reset', async ({ page }) => {
-    await openSaved(page, {
-      intercept: () =>
-        onListRequest(page, (route) => route.fulfill(savedListReply([OSTERIA, TUSCAN_PLACE]))),
-    });
-    await categoryFilter(page, 'Luogo').click();
-    await regionFilter(page, HOME_REGION).click();
-    await expect(nothingMatches(page)).toBeVisible();
+  test('a region with nothing saved says how much is saved elsewhere', async ({ page }) => {
+    await openSaved(page, { intercept: listing(page, [TUSCAN_PLACE]) });
 
-    await mainContent(page).getByRole('button', { name: 'Azzera filtri' }).click();
-
-    await expect(categoryFilter(page, 'Tutti')).toHaveAttribute('aria-selected', 'true');
-    await expect(regionFilter(page, 'Tutte')).toHaveAttribute('aria-selected', 'true');
-    await expect(card(page, OSTERIA)).toBeVisible();
+    await expect(noneInRegion(page, HOME_REGION)).toBeVisible();
+    await expect(mainContent(page)).toContainText(
+      "Hai 1 luogo salvato in un'altra regione. Cambia regione per vederlo.",
+    );
+    await chooseRegion(page, OTHER_REGION);
     await expect(card(page, TUSCAN_PLACE)).toBeVisible();
   });
 
-  test('removing the last place of a filtered category offers to reset', async ({ page }) => {
+  test('removing the last place of a filtered category shows all those left', async ({ page }) => {
     await openSaved(page);
     await categoryFilter(page, 'Museo').click();
 
     await removeSavedButton(card(page, MUSEUM), MUSEUM.name).click();
 
-    await expect(nothingMatches(page)).toBeVisible();
+    await expect(categoryFilter(page, 'Tutti')).toHaveAttribute('aria-selected', 'true');
+    await expect(card(page, OSTERIA)).toBeVisible();
     await undoOrCancelButton(page).click();
-    await expect(categoryFilter(page, 'Museo')).toHaveAttribute('aria-selected', 'true');
     await expect(card(page, MUSEUM)).toBeVisible();
   });
 
@@ -578,8 +645,6 @@ test.describe('Saved places', () => {
         }),
     });
     await expect(pageError(page)).toContainText('Impossibile caricare i salvati');
-    // The page may have asked more than once by now, as the region list arrives after the start.
-    await page.waitForLoadState('networkidle');
     const attemptsOnArrival = attempts;
 
     await retryButton(page).click();
@@ -592,48 +657,20 @@ test.describe('Saved places', () => {
     await expect(pageError(page)).toHaveCount(0);
   });
 
-  test('Carica altri adds the next page', async ({ page }) => {
-    const offsets: number[] = [];
+  test('every page of the list is asked for, without a region', async ({ page }) => {
+    const queries: string[] = [];
     await openSaved(page, {
       intercept: () =>
-        onListRequest(page, (route, offset) => {
-          offsets.push(offset);
-          return route.fulfill(savedListReply([offset === 0 ? OSTERIA : MUSEUM], 2));
+        onListRequest(page, (route, query) => {
+          queries.push(query.toString());
+          const next = query.get('offset') === '0' ? OSTERIA : MUSEUM;
+          return route.fulfill(savedListReply([next], 2));
         }),
     });
 
-    await loadMoreButton(page).click();
-
     await expect(card(page, MUSEUM)).toBeVisible();
     await expect(card(page, OSTERIA)).toBeVisible();
-    await expect(loadMoreButton(page)).toHaveCount(0);
-    // The first page may have been asked for more than once, the next one only after what is shown.
-    expect(offsets.filter((offset) => offset > 0)).toEqual([1]);
-  });
-
-  test('a next page that fails can be asked for again', async ({ page }) => {
-    const answer = heldAnswer();
-    let nextPageRequests = 0;
-    await openSaved(page, {
-      intercept: () =>
-        onListRequest(page, async (route, offset) => {
-          if (offset === 0) return route.fulfill(savedListReply([OSTERIA], 2));
-          nextPageRequests++;
-          if (nextPageRequests > 1) return route.fulfill(savedListReply([MUSEUM], 2));
-          await answer.released;
-          await route.fulfill(serverRefusal());
-        }),
-    });
-
-    await loadMoreButton(page).click();
-    await expect(mainContent(page).getByText('Caricamento…')).toBeVisible();
-    await expect(loadMoreButton(page)).toHaveCount(0);
-    answer.release();
-
-    await expectNotice(page, 'Impossibile caricare altri elementi');
-    await expect(card(page, OSTERIA)).toBeVisible();
-    await loadMoreButton(page).click();
-    await expect(card(page, MUSEUM)).toBeVisible();
+    expect(queries).toEqual(['limit=100&offset=0', 'limit=100&offset=1']);
   });
 });
 

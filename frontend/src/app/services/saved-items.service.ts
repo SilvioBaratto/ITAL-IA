@@ -1,234 +1,296 @@
-import { ErrorHandler, Injectable, computed, effect, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, Subscription, tap, catchError, throwError, EMPTY } from 'rxjs';
-import { environment } from '../../environments/environment';
-import { RegionService } from './region.service';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
-  SavedItem,
-  SaveItemRequest,
-  SavedItemCategory,
+  computed,
+  effect,
+  ErrorHandler,
+  inject,
+  Injectable,
+  signal,
+  untracked,
+} from '@angular/core';
+import {
+  AsyncSubject,
+  catchError,
+  concatMap,
+  EMPTY,
+  ignoreElements,
+  map,
+  Observable,
+  of,
+  Subscription,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
+
+import { environment } from '../../environments/environment';
+import {
   PaginatedSavedItemsResponse,
+  SavedItem,
+  SavedItemCategory,
+  SaveItemRequest,
 } from '../models/saved-item.model';
+import { AuthService } from './auth.service';
 
-const DEFAULT_LIMIT = 20;
+// The most places the API hands out at once.
+const PAGE_SIZE = 100;
+// The API refuses an address beyond this length, or without its scheme and both slashes.
+const ADDRESS_MAX_LENGTH = 1000;
+const ABSOLUTE_WEB_ADDRESS = /^https?:\/\//i;
+const HTTP_NOT_FOUND = 404;
 
-// What is listed while the server has yet to store an item and give it its id.
-function unansweredItem(item: SaveItemRequest): SavedItem {
+/** What tells one saved place from another, as the server does. */
+export type SavedPlaceIdentity = Pick<SaveItemRequest, 'name' | 'region' | 'category'>;
+
+/** A place with requests that the server has not all answered. */
+interface PendingPlace {
+  /** The place as the server has it after the answers so far; undefined when it does not have it. */
+  stored: SavedItem | undefined;
+  /** How many requests have been asked about it: only the answer to the last one sets the list. */
+  asked: number;
+  /** Emits once the last of them has been answered, however it went. */
+  answered: Observable<unknown>;
+}
+
+/**
+ * Tells whether the API takes an address as one of a place's links.
+ *
+ * @param url - the address to check
+ * @returns whether it is a complete http(s) URL of at most 1000 characters
+ */
+export function isSendableAddress(url: string): boolean {
+  return url.length <= ADDRESS_MAX_LENGTH && ABSOLUTE_WEB_ADDRESS.test(url) && URL.canParse(url);
+}
+
+/**
+ * Identifies a saved place across fetching, saving and restoring it, which may change its id.
+ *
+ * @param place - the place to identify
+ */
+export function placeKey({ name, region, category }: SavedPlaceIdentity): string {
+  return `${name}:${region}:${category}`;
+}
+
+// What is listed while the server has yet to store a place and give it its id.
+function unansweredItem(request: SaveItemRequest, userId: string): SavedItem {
   return {
     id: '',
-    userId: '',
-    savedAt: '',
-    ...item,
-    address: item.address ?? null,
-    mapsUrl: item.mapsUrl ?? null,
-    website: item.website ?? null,
-    imageUrl: item.imageUrl ?? null,
+    userId,
+    savedAt: new Date().toISOString(),
+    ...request,
+    address: request.address ?? null,
+    mapsUrl: request.mapsUrl ?? null,
+    website: request.website ?? null,
+    imageUrl: request.imageUrl ?? null,
   };
 }
 
-@Injectable({
-  providedIn: 'root',
-})
+function requestToSave(item: SavedItem): SaveItemRequest {
+  return {
+    name: item.name,
+    category: item.category,
+    region: item.region,
+    description: item.description,
+    address: item.address ?? undefined,
+    mapsUrl: item.mapsUrl ?? undefined,
+    website: item.website ?? undefined,
+    imageUrl: item.imageUrl ?? undefined,
+  };
+}
+
+const newestFirst = (first: SavedItem, second: SavedItem) =>
+  new Date(second.savedAt).getTime() - new Date(first.savedAt).getTime();
+
+/**
+ * Every saved place of the signed-in user. The list changes as soon as a change is asked, while the
+ * requests about one place are sent one after another, in the order they were asked.
+ */
+@Injectable({ providedIn: 'root' })
 export class SavedItemsService {
   private readonly http = inject(HttpClient);
-  private readonly regionService = inject(RegionService);
+  private readonly authService = inject(AuthService);
   private readonly errorHandler = inject(ErrorHandler);
   private readonly endpoint = `${environment.apiUrl}saved-items`;
 
-  private readonly savedItemsMap = signal<Map<string, SavedItem>>(new Map());
-  private readonly loadingSignal = signal(false);
-  private readonly loadingMoreSignal = signal(false);
-  private readonly errorSignal = signal(false);
-  private readonly totalSignal = signal(0);
-  private readonly offsetSignal = signal(0);
-  private activeSubscription?: Subscription;
-  // Taken out of the list as last loaded: they belong back in it whatever their region, since
-  // "Carica altri" can bring places of other regions into it.
-  private readonly takenOut = new Set<string>();
+  private readonly userId = computed(() => this.authService.currentUser()?.id);
+  private readonly places = signal<ReadonlyMap<string, SavedItem>>(new Map());
+  private readonly status = signal<'loading' | 'loaded' | 'failed'>('loading');
+  // Replaced when the account changes, which drops what was still to be sent for the previous one.
+  private pending = new Map<string, PendingPlace>();
+  private listLoad?: Subscription;
 
-  readonly loading = this.loadingSignal.asReadonly();
-  readonly loadingMore = this.loadingMoreSignal.asReadonly();
-  readonly error = this.errorSignal.asReadonly();
-  readonly total = this.totalSignal.asReadonly();
-  readonly hasSavedItems = computed(() => this.savedItemsMap().size > 0);
-  readonly savedItems = computed(() => Array.from(this.savedItemsMap().values()));
-  readonly hasMore = computed(() => this.savedItemsMap().size < this.totalSignal());
+  readonly loading = computed(() => this.status() === 'loading');
+  /** Whether the list is known: until then no place can be told to be saved or not. */
+  readonly loaded = computed(() => this.status() === 'loaded');
+  readonly error = computed(() => this.status() === 'failed');
+  /** Newest first. */
+  readonly savedItems = computed(() => [...this.places().values()].sort(newestFirst));
+  readonly total = computed(() => this.places().size);
+  readonly hasSavedItems = computed(() => this.total() > 0);
 
   constructor() {
-    effect(() => this.reload());
+    effect(() => {
+      this.userId();
+      untracked(() => {
+        this.pending = new Map();
+        this.reload();
+      });
+    });
   }
 
   /**
-   * Loads the first page of the selected region from scratch, abandoning a load still in flight.
-   * `loading` and `error` follow the request; a failure is also reported to the `ErrorHandler`.
+   * Loads the whole list from scratch, abandoning a load still in flight. `loading`, `loaded` and
+   * `error` follow it; a failure is also reported to the `ErrorHandler`. With nobody signed in the
+   * list stays empty and nothing is asked.
    */
   reload(): void {
-    const region = this.regionService.selectedRegion();
-    this.activeSubscription?.unsubscribe();
-    this.loadingSignal.set(true);
-    this.errorSignal.set(false);
-    this.totalSignal.set(0);
-    this.offsetSignal.set(0);
-    this.takenOut.clear();
+    this.listLoad?.unsubscribe();
+    this.places.set(new Map());
+    this.status.set('loading');
+    if (!this.userId()) return;
 
-    this.activeSubscription = this.loadSavedItems(region.id).subscribe({
+    this.listLoad = this.fetchAfter([]).subscribe({
+      next: (items) => {
+        this.places.set(new Map(items.map((item) => [placeKey(item), item])));
+        this.status.set('loaded');
+      },
       error: (error: unknown) => {
         this.errorHandler.handleError(error);
-        this.errorSignal.set(true);
-        this.loadingSignal.set(false);
+        this.status.set('failed');
       },
     });
   }
 
-  isSaved(name: string, region: string, category: string): boolean {
-    return this.savedItemsMap().has(this.buildKey(name, region, category));
+  /**
+   * @param name - the place's name, exactly
+   * @param region - the id of its region
+   * @returns the listed place, under whichever category it was saved, or undefined
+   */
+  find(name: string, region: string): SavedItem | undefined {
+    return this.savedItems().find((item) => item.name === name && item.region === region);
   }
 
   /**
-   * Saves an item and lists it at once; a refusal takes the list back to how it was.
+   * Saves a place, listing it at once. A refusal takes the list back to what the server has.
    *
-   * @param item - what to save
-   * @returns the item as the server stored it
+   * @param request - what to save
+   * @returns completes once the server has stored it; the request is sent without a subscriber too
    */
-  save(item: SaveItemRequest): Observable<SavedItem> {
-    return this.store(item, () => true);
+  save(request: SaveItemRequest): Observable<void> {
+    const unanswered = unansweredItem(request, this.userId() ?? '');
+    return this.ask(placeKey(request), unanswered, () => this.post(request));
   }
 
   /**
-   * Saves a removed item again. It returns to the list only if that is still the list it was removed
-   * from, or one of the item's own region.
+   * Saves a removed place again, as it was and where it was in the list. It does nothing for a place
+   * removed by another account than the signed-in one.
    *
-   * @param item - what was removed
-   * @returns the item as the server stored it
+   * @param item - the place as it was before its removal
+   * @returns completes once the server has stored it
    */
-  restore(item: SaveItemRequest): Observable<SavedItem> {
-    const key = this.buildKey(item.name, item.region, item.category);
-    return this.store(item, () => this.belongsBack(key, item.region));
+  restore(item: SavedItem): Observable<void> {
+    if (item.userId !== this.userId()) return EMPTY;
+    return this.ask(placeKey(item), item, () => this.post(requestToSave(item), item.savedAt));
   }
 
   /**
-   * Removes a listed item at once; a refusal puts it back, unless another region's list has been
-   * loaded since. It completes without a request for an item that is not listed.
+   * Removes a listed place at once; a refusal puts it back. A place the server no longer has counts
+   * as removed.
+   *
+   * @returns completes once the server has removed it, or at once for a place that is not listed
    */
-  unsave(name: string, region: string, category: string): Observable<void> {
-    const key = this.buildKey(name, region, category);
-    const previousItem = this.savedItemsMap().get(key);
-    if (!previousItem?.id) {
-      return EMPTY;
-    }
-
-    this.removeFromMap(key);
-    this.takenOut.add(key);
-    this.totalSignal.update((t) => Math.max(0, t - 1));
-
-    return this.http.delete<void>(`${this.endpoint}/${previousItem.id}`).pipe(
-      catchError((err) => {
-        if (this.belongsBack(key, region)) {
-          this.addToMap(key, previousItem);
-          this.totalSignal.update((t) => t + 1);
-        }
-        return throwError(() => err);
-      }),
-    );
+  unsave(name: string, region: string, category: SavedItemCategory): Observable<void> {
+    const key = placeKey({ name, region, category });
+    if (!this.places().has(key)) return EMPTY;
+    return this.ask(key, undefined, (stored) => this.delete(stored));
   }
 
-  /** Loads the first page, replacing the map entirely. Called on initial mount and region change. */
-  loadSavedItems(
-    region?: string,
-    category?: SavedItemCategory,
-  ): Observable<PaginatedSavedItemsResponse> {
-    const params: Record<string, string> = {
-      limit: String(DEFAULT_LIMIT),
-      offset: '0',
+  private pendingPlace(key: string): PendingPlace {
+    const place = this.pending.get(key) ?? {
+      stored: this.places().get(key),
+      asked: 0,
+      answered: of(null),
     };
-    if (region) params['region'] = region;
-    if (category) params['category'] = category;
-
-    return this.http.get<PaginatedSavedItemsResponse>(this.endpoint, { params }).pipe(
-      tap((response) => {
-        const map = new Map<string, SavedItem>();
-        for (const item of response.data) {
-          map.set(this.buildKey(item.name, item.region, item.category), item);
-        }
-        this.savedItemsMap.set(map);
-        this.totalSignal.set(response.total);
-        this.offsetSignal.set(response.data.length);
-        this.loadingSignal.set(false);
-      }),
-    );
+    this.pending.set(key, place);
+    return place;
   }
 
-  /** Loads the next page and merges items into the existing map. Triggered by "Load more". */
-  loadMore(region?: string, category?: SavedItemCategory): Observable<PaginatedSavedItemsResponse> {
-    const params: Record<string, string> = {
-      limit: String(DEFAULT_LIMIT),
-      offset: String(this.offsetSignal()),
+  // Only the answer to a place's last request sets the list, and none does after an account change.
+  private settle(
+    requests: Map<string, PendingPlace>,
+    key: string,
+    place: PendingPlace,
+    turn: number,
+  ): void {
+    if (turn !== place.asked || requests !== this.pending) return;
+    requests.delete(key);
+    this.list(key, place.stored);
+  }
+
+  private ask(
+    key: string,
+    optimistic: SavedItem | undefined,
+    send: (stored: SavedItem | undefined) => Observable<SavedItem | undefined>,
+  ): Observable<void> {
+    const requests = this.pending;
+    const place = this.pendingPlace(key);
+    const turn = ++place.asked;
+    const previous = place.answered;
+    // Both replay their end to whoever subscribes after it.
+    const answered = new AsyncSubject<null>();
+    const outcome = new AsyncSubject<void>();
+    place.answered = answered;
+    this.list(key, optimistic);
+
+    const onAnswered = () => {
+      this.settle(requests, key, place, turn);
+      answered.next(null);
+      answered.complete();
     };
-    if (region) params['region'] = region;
-    if (category) params['category'] = category;
+    previous
+      .pipe(
+        concatMap(() => (requests === this.pending ? send(place.stored) : EMPTY)),
+        tap({ next: (stored) => (place.stored = stored), error: onAnswered, complete: onAnswered }),
+        ignoreElements(),
+      )
+      .subscribe(outcome);
+    return outcome;
+  }
 
-    this.loadingMoreSignal.set(true);
+  private post(request: SaveItemRequest, keptSavedAt?: SavedItem['savedAt']) {
+    return this.http
+      .post<SavedItem>(this.endpoint, request)
+      .pipe(map((saved) => (keptSavedAt ? { ...saved, savedAt: keptSavedAt } : saved)));
+  }
 
+  private delete(stored: SavedItem | undefined): Observable<undefined> {
+    // The save it was to reverse failed, so there is nothing on the server.
+    if (!stored) return of(undefined);
+    return this.http.delete<unknown>(`${this.endpoint}/${stored.id}`).pipe(
+      // Already gone, removed on another device for instance, which is what was asked.
+      catchError((error: HttpErrorResponse) =>
+        error.status === HTTP_NOT_FOUND ? of(null) : throwError(() => error),
+      ),
+      map(() => undefined),
+    );
+  }
+
+  private fetchAfter(fetched: SavedItem[]): Observable<SavedItem[]> {
+    const params = { limit: PAGE_SIZE, offset: fetched.length };
     return this.http.get<PaginatedSavedItemsResponse>(this.endpoint, { params }).pipe(
-      tap((response) => {
-        for (const item of response.data) {
-          this.addToMap(this.buildKey(item.name, item.region, item.category), item);
-        }
-        this.totalSignal.set(response.total);
-        this.offsetSignal.update((prev) => prev + response.data.length);
-        this.loadingMoreSignal.set(false);
-      }),
-      catchError((err) => {
-        this.loadingMoreSignal.set(false);
-        return throwError(() => err);
+      switchMap(({ data, total }) => {
+        const all = [...fetched, ...data];
+        // An empty page ends it too: a removal elsewhere meanwhile puts `total` out of reach.
+        return data.length && all.length < total ? this.fetchAfter(all) : of(all);
       }),
     );
   }
 
-  private store(item: SaveItemRequest, belongsInList: () => boolean): Observable<SavedItem> {
-    const key = this.buildKey(item.name, item.region, item.category);
-    const previousItem = this.savedItemsMap().get(key);
-    if (belongsInList()) this.addToMap(key, unansweredItem(item));
-
-    // Asked again with each answer: another region's list may have been loaded meanwhile.
-    return this.http.post<SavedItem>(this.endpoint, item).pipe(
-      tap((saved) => {
-        if (!belongsInList()) return;
-        this.addToMap(key, saved);
-        this.totalSignal.update((t) => t + 1);
-      }),
-      catchError((err) => {
-        if (belongsInList()) this.putBack(key, previousItem);
-        return throwError(() => err);
-      }),
-    );
-  }
-
-  private belongsBack(key: string, region: string): boolean {
-    return this.takenOut.has(key) || region === this.regionService.selectedRegion().id;
-  }
-
-  private putBack(key: string, previousItem: SavedItem | undefined): void {
-    if (previousItem) this.addToMap(key, previousItem);
-    else this.removeFromMap(key);
-  }
-
-  private buildKey(name: string, region: string, category: string): string {
-    return `${name}:${region}:${category}`;
-  }
-
-  private addToMap(key: string, item: SavedItem): void {
-    this.savedItemsMap.update((prev) => {
-      const next = new Map(prev);
-      next.set(key, item);
-      return next;
-    });
-  }
-
-  private removeFromMap(key: string): void {
-    this.savedItemsMap.update((prev) => {
-      const next = new Map(prev);
-      next.delete(key);
+  private list(key: string, item: SavedItem | undefined): void {
+    this.places.update((places) => {
+      const next = new Map(places);
+      if (item) next.set(key, item);
+      else next.delete(key);
       return next;
     });
   }

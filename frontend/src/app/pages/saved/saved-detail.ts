@@ -1,5 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal,
+  ViewEncapsulation,
+} from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -59,14 +65,22 @@ export type SavedDetailResult = 'removed' | undefined;
       </div>
 
       <div class="saved-detail-body scroll-pane">
-        @if (item.imageUrl) {
-          <img class="saved-detail-image" [src]="item.imageUrl" [alt]="item.name" />
+        @if (item.imageUrl && !imageFailed()) {
+          <img
+            class="saved-detail-image"
+            [src]="item.imageUrl"
+            [alt]="item.name"
+            (error)="imageFailed.set(true)"
+          />
         }
 
-        <section class="saved-detail-block">
-          <h3>Descrizione</h3>
-          <p>{{ item.description }}</p>
-        </section>
+        <!-- A place saved without a description carries its name in its stead. -->
+        @if (item.description !== item.name) {
+          <section class="saved-detail-block">
+            <h3>Descrizione</h3>
+            <p>{{ item.description }}</p>
+          </section>
+        }
 
         @if (item.address) {
           <section class="saved-detail-block">
@@ -86,7 +100,7 @@ export type SavedDetailResult = 'removed' | undefined;
               target="_blank"
               rel="noopener noreferrer"
               [href]="item.mapsUrl"
-              [attr.aria-label]="'Apri ' + item.name + ' su Maps'"
+              [attr.aria-label]="'Maps, apri ' + item.name"
             >
               <svg matButtonIcon [lucideIcon]="icons.map" aria-hidden="true"></svg>
               Maps
@@ -139,6 +153,7 @@ export class SavedDetailComponent {
     inject<SavedDetailData>(MAT_BOTTOM_SHEET_DATA)
   ).item;
   protected readonly regionName = inject(RegionService).nameOf(this.item.region);
+  protected readonly imageFailed = signal(false);
   private isClosing = false;
 
   protected close(result?: SavedDetailResult): void {

@@ -27,6 +27,7 @@ import { ThemeMenuComponent } from './theme-menu';
       <button
         type="button"
         class="top-bar-region"
+        aria-haspopup="dialog"
         [attr.aria-label]="controls.regionButtonLabel()"
         (click)="controls.chooseRegion()"
       >
@@ -62,6 +63,7 @@ import { ThemeMenuComponent } from './theme-menu';
           class="account-menu-item"
           [class.is-located]="location.hasPosition"
           [disabled]="location.loading"
+          [attr.aria-label]="location.accessibleName"
           (click)="controls.locate()"
         >
           <svg

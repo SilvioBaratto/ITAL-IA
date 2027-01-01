@@ -36,6 +36,7 @@
     [panelWidth]="panelWidth"
     [displayWith]="nameOf"
     (optionSelected)="pick($event)"
+    (closed)="restoreTyped()"
   >
     @for (comune of results(); track comune.id) {
       <mat-option [value]="comune" (pointerdown)="pointedAt = true">
@@ -47,7 +48,7 @@
     }
     <!-- An empty list would close the panel, which looks like the search having failed. -->
     @if (results().length === 0 && query().trim()) {
-      <mat-option disabled>Nessun comune trovato</mat-option>
+      <mat-option disabled>{{ nothingToOffer() }}</mat-option>
     }
     @if (crossRegionHint(); as hint) {
       <mat-option [value]="hint" (pointerdown)="pointedAt = true">

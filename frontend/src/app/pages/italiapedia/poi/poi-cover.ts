@@ -12,8 +12,9 @@ import { SkeletonComponent } from '../../../shared/skeleton/skeleton';
         @if (loading()) {
           <app-skeleton height="100%" radius="0" />
         }
+        <!-- The largest paint of its page, so fetched first and never left for later. -->
         <img
-          loading="lazy"
+          fetchpriority="high"
           [class.is-loading]="loading()"
           [src]="src()"
           [alt]="name()"

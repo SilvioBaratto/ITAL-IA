@@ -24,7 +24,9 @@ import { ChatBookmarkButtonComponent } from './chat-bookmark-button';
                 target="_blank"
                 rel="noopener"
                 [href]="image.url"
-                [attr.aria-label]="image.alt ? null : 'Apri immagine'"
+                [attr.aria-label]="
+                  image.alt.trim() ? 'Apri immagine: ' + image.alt : 'Apri immagine'
+                "
               >
                 <img
                   loading="lazy"

@@ -138,6 +138,24 @@ describe('ToastService', () => {
     expect(undo).not.toHaveBeenCalled();
   });
 
+  describe('confirm()', () => {
+    it('shows the message when nothing is on offer', () => {
+      service.confirm('Posizione aggiornata');
+
+      expect(open.mock.calls[0][1]?.data).toMatchObject({ message: 'Posizione aggiornata' });
+    });
+
+    it('leaves an "Annulla" on screen and only reads the message out', () => {
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      service.show('A rimosso', vi.fn(), 'until-closed');
+
+      service.confirm('Posizione aggiornata');
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith('Posizione aggiornata');
+    });
+  });
+
   describe('showFailure()', () => {
     // Material wraps the bar in a label of its own, buttons included.
     const message = async () =>
@@ -199,6 +217,98 @@ describe('ToastService', () => {
 
       expect(await message()).toBe('Impossibile caricare');
       expect(findButton(await onlyNotice(), 'Annulla')).toBeUndefined();
+    });
+
+    it('offers "Riprova" when it is given a retry', async () => {
+      const retry = vi.fn();
+
+      service.showFailure('Impossibile ripristinare A', undefined, retry);
+      await clickButton('Riprova');
+
+      expect(retry).toHaveBeenCalledOnce();
+      await noNoticeLeft();
+    });
+
+    it('still offers the retry after another failure', async () => {
+      const retry = vi.fn();
+      service.showFailure('Impossibile ripristinare A', undefined, retry);
+      await onlyNotice();
+
+      service.showFailure('Impossibile salvare B');
+
+      expect(await message()).toBe('Impossibile salvare B. Impossibile ripristinare A.');
+      await clickButton('Riprova');
+      expect(retry).toHaveBeenCalledOnce();
+    });
+
+    it('shows a newer "Annulla" again once the retry has been asked for', async () => {
+      const retry = vi.fn();
+      const undoB = vi.fn();
+      service.show('B rimosso', undoB, 'until-closed');
+      await onlyNotice();
+
+      service.showFailure('Impossibile ripristinare A', undefined, retry);
+      expect(await message()).toBe('Impossibile ripristinare A');
+      await clickButton('Riprova');
+
+      await vi.waitFor(async () => expect(await message()).toBe('B rimosso'));
+      await clickButton('Annulla');
+      expect(retry).toHaveBeenCalledOnce();
+      expect(undoB).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('focus', () => {
+    let page: HTMLElement;
+
+    beforeEach(() => {
+      page = document.createElement('div');
+      page.innerHTML = '<main id="main-content" tabindex="-1"><button>Prima</button></main>';
+      document.body.append(page);
+    });
+
+    afterEach(() => page.remove());
+
+    async function focusInNotice(name: string): Promise<HTMLButtonElement> {
+      const button = findButton(await onlyNotice(), name)!;
+      button.focus();
+      return button;
+    }
+
+    it.each(['Annulla', 'Chiudi notifica'])(
+      'goes back where it came from after "%s"',
+      async (name) => {
+        const origin = page.querySelector('button')!;
+        origin.focus();
+        service.show('Rimosso', vi.fn(), 'until-closed');
+
+        (await focusInNotice(name)).click();
+
+        expect(document.activeElement).toBe(origin);
+      },
+    );
+
+    it('goes to the page content when where it came from has left', async () => {
+      const origin = page.querySelector('button')!;
+      origin.focus();
+      service.show('Rimosso', vi.fn(), 'until-closed');
+      const annulla = await focusInNotice('Annulla');
+      origin.remove();
+
+      annulla.click();
+
+      expect(document.activeElement?.id).toBe('main-content');
+    });
+
+    it('is left alone when it was not in the notice', async () => {
+      const origin = page.querySelector('button')!;
+      service.show('Rimosso', vi.fn(), 'until-closed');
+      const annulla = findButton(await onlyNotice(), 'Annulla')!;
+      origin.focus();
+
+      annulla.click();
+
+      expect(document.activeElement).toBe(origin);
     });
   });
 });

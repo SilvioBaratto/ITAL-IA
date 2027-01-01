@@ -60,4 +60,18 @@ describe('followUpSuggestions', () => {
 
     expect(promptsOf(WINE)).toEqual(expect.arrayContaining(suggestions));
   });
+
+  it('matches a word however it is punctuated', () => {
+    const suggestions = followUpSuggestions('A Grado, le spiagge?', [SEA, WINE], lastChoice);
+
+    expect(promptsOf(SEA)).toEqual(expect.arrayContaining(suggestions));
+  });
+
+  it('does not count what an apostrophe leaves of an article as a match', () => {
+    const elided = category('elided', "Dell'anno e dell'estate?");
+
+    const suggestions = followUpSuggestions("dell'anno dell'altro", [elided, WINE], lastChoice);
+
+    expect(promptsOf(WINE)).toEqual(expect.arrayContaining(suggestions));
+  });
 });

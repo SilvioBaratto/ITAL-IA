@@ -1,9 +1,20 @@
-import { ChangeDetectionStrategy, Component, ErrorHandler, inject, input } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  viewChild,
+} from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { LucideDynamicIcon } from '@lucide/angular';
 
 import { GeolocationService } from '../../services/geolocation.service';
 import { icons } from '../../shared/icons';
+import { NavigationControlsService } from '../../shared/navigation/navigation-controls.service';
 
 /**
  * What a question will be asked with: the region and the user's position, which can be shared from
@@ -13,7 +24,7 @@ import { icons } from '../../shared/icons';
   selector: 'app-chat-context-chips',
   imports: [MatButton, LucideDynamicIcon],
   template: `
-    <span class="chip">
+    <span class="chip" #regionChip tabindex="-1">
       <svg [lucideIcon]="icons.mapPin" aria-hidden="true"></svg>
       {{ regionName() }}
     </span>
@@ -27,7 +38,7 @@ import { icons } from '../../shared/icons';
 
     @if (geolocation.isAvailable() && !geolocation.isDenied()) {
       @if (geolocation.hasPosition()) {
-        <span class="chip is-success">
+        <span class="chip is-success" #positionChip tabindex="-1">
           <svg [lucideIcon]="icons.locate" aria-hidden="true"></svg>
           {{ geolocation.displayLocation() }}
         </span>
@@ -36,6 +47,7 @@ import { icons } from '../../shared/icons';
           matButton="outlined"
           type="button"
           [disabled]="geolocation.loading()"
+          disabledInteractive
           (click)="locate()"
         >
           <svg
@@ -55,16 +67,27 @@ import { icons } from '../../shared/icons';
 export class ChatContextChipsComponent {
   protected readonly icons = icons;
   protected readonly geolocation = inject(GeolocationService);
-  private readonly errorHandler = inject(ErrorHandler);
+  protected readonly controls = inject(NavigationControlsService);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+
+  private readonly regionChip = viewChild.required<ElementRef<HTMLElement>>('regionChip');
+  private readonly positionChip = viewChild<ElementRef<HTMLElement>>('positionChip');
 
   readonly regionName = input.required<string>();
   /** Whether the region has a knowledge base of its own to answer from. */
   readonly hasKb = input.required<boolean>();
 
-  protected locate(): void {
-    // Nothing more to show: a refusal takes the button away, and a timeout leaves it to try again.
-    this.geolocation
-      .getCurrentPosition()
-      .catch((error: unknown) => this.errorHandler.handleError(error));
+  // A position or a refusal removes the pressed button, which would leave the focus nowhere.
+  protected async locate(): Promise<void> {
+    await this.controls.locate();
+    afterNextRender(
+      () => {
+        // Focus that is somewhere was taken there while the position was on its way.
+        if (this.document.activeElement !== this.document.body) return;
+        (this.positionChip() ?? this.regionChip()).nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }

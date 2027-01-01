@@ -6,7 +6,7 @@ import {
   signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Observable, Subject } from 'rxjs';
+import { Observable, Subject, TimeoutError } from 'rxjs';
 
 import { StreamChunk } from '../../models/chat.model';
 import { ExploreCategory } from '../../models/explore.model';
@@ -30,6 +30,9 @@ const PROMPTS: ExploreCategory[] = [
 ];
 const FALLBACK = 'Qualcosa è andato storto. Riprova';
 const NO_ANSWER = 'Nessuna risposta dal server';
+const TIMED_OUT = 'La risposta non è arrivata in tempo. Riprova';
+const STOPPED = 'Risposta interrotta';
+const STALL_MS = 90_000;
 const LINK = { text: 'Strada', url: 'https://example.com' };
 // What the API takes, written out here so that a changed constant in the app does not pass unseen.
 const QUESTION_LIMIT = 2000;
@@ -128,7 +131,7 @@ describe('ChatConversationService', () => {
 
     expect(streamMessage).toHaveBeenCalledWith(
       'Quali vini?',
-      ['user: Quali vini?'],
+      [],
       FRIULI.name,
       { latitude: 45, longitude: 13, accuracy: 10 },
       'Trieste',
@@ -141,7 +144,7 @@ describe('ChatConversationService', () => {
     expect(streamMessage.mock.lastCall!.slice(3)).toEqual([undefined, undefined]);
   });
 
-  it('sends the last twenty messages that say something, the question included', () => {
+  it('sends the last twenty messages that say something, the question left to the API', () => {
     for (let exchange = 1; exchange <= 11; exchange++) {
       service.send(`domanda ${exchange}`);
       answer(`risposta ${exchange}`);
@@ -153,9 +156,9 @@ describe('ChatConversationService', () => {
 
     expect(sentHistory()).toHaveLength(20);
     expect(sentHistory().slice(-3)).toEqual([
+      'user: domanda 11',
       'assistant: risposta 11',
       'user: solo collegamenti',
-      'user: ultima',
     ]);
   });
 
@@ -185,7 +188,7 @@ describe('ChatConversationService', () => {
     stream().chunks.complete();
 
     expect(lastMessage()).toMatchObject({ content: 'Ecco', isStreaming: false });
-    expect(lastMessage().isError).toBeUndefined();
+    expect(lastMessage().failure).toBeUndefined();
     expect(lastMessage().suggestions).toHaveLength(3);
     expect(service.isAnswering()).toBe(false);
     expect(service.announcement()).toContain("Risposta dell'assistente: Ecco");
@@ -200,7 +203,7 @@ describe('ChatConversationService', () => {
 
     stream().chunks.complete();
 
-    expect(lastMessage()).toMatchObject({ content: NO_ANSWER, isError: true, isStreaming: false });
+    expect(lastMessage()).toMatchObject({ content: '', failure: NO_ANSWER, isStreaming: false });
     expect(handleError).toHaveBeenCalledOnce();
     expect(service.isAnswering()).toBe(false);
     service.retry(lastMessage().id);
@@ -212,7 +215,7 @@ describe('ChatConversationService', () => {
 
     answerWith({ links: [LINK] });
 
-    expect(lastMessage().isError).toBeUndefined();
+    expect(lastMessage().failure).toBeUndefined();
     expect(lastMessage().isStreaming).toBe(false);
   });
 
@@ -254,6 +257,22 @@ describe('ChatConversationService', () => {
 
     expect(service.announcement()).toBe("Risposta dell'assistente: Il Friulano");
     expect(service.isAnswering()).toBe(false);
+  });
+
+  it('announces the words of the answer, not its markdown, addresses or citation numbers', () => {
+    service.send('Quali vini?');
+
+    answer('## Vini\n\n- **Friulano** [1]\n- [Ribolla](https://a.example/ribolla)');
+
+    expect(service.announcement()).toBe("Risposta dell'assistente: Vini Friulano Ribolla");
+  });
+
+  it('says that an answer without words is ready', () => {
+    service.send('Quali vini?');
+
+    answerWith({ links: [LINK] });
+
+    expect(service.announcement()).toBe('Risposta pronta');
   });
 
   it('shortens a long answer in the announcement', () => {
@@ -299,9 +318,104 @@ describe('ChatConversationService', () => {
 
     stream().chunks.error(failure);
 
-    expect(lastMessage()).toMatchObject({ content: shown, isError: true, isStreaming: false });
+    expect(lastMessage()).toMatchObject({ content: '', failure: shown, isStreaming: false });
     expect(handleError).toHaveBeenCalledWith(failure);
     expect(service.isAnswering()).toBe(false);
+  });
+
+  it('keeps what had arrived of an answer when its stream fails', () => {
+    service.send('Quali vini?');
+    stream().chunks.next({
+      type: 'partial',
+      data: { text: 'Il Friulano', links: [LINK] },
+      done: false,
+    });
+
+    stream().chunks.error(new Error('HTTP 500'));
+
+    expect(lastMessage()).toMatchObject({
+      content: 'Il Friulano',
+      failure: FALLBACK,
+      isStreaming: false,
+    });
+    expect(lastMessage().richContent?.links).toEqual([LINK]);
+  });
+
+  it('tells the model what had arrived of a failed answer, never what the user was told', () => {
+    service.send('prima');
+    stream().chunks.error(new Error('HTTP 500'));
+    service.send('seconda');
+    stream().chunks.next({ type: 'partial', data: { text: 'Il Friulano' }, done: false });
+    stream().chunks.error(new Error('HTTP 500'));
+
+    service.send('terza');
+
+    expect(sentHistory()).toEqual(['user: prima', 'user: seconda', 'assistant: Il Friulano']);
+  });
+
+  describe('when the stream stays silent', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('gives up on it, aborts the request and offers to ask again', () => {
+      service.send('Quali vini?');
+
+      vi.advanceTimersByTime(STALL_MS);
+
+      expect(lastMessage()).toMatchObject({ failure: TIMED_OUT, isStreaming: false });
+      expect(service.isAnswering()).toBe(false);
+      expect(stream().aborted).toBe(true);
+      expect(handleError).toHaveBeenCalledExactlyOnceWith(expect.any(TimeoutError));
+    });
+
+    it('waits anew after each part of the answer', () => {
+      service.send('Quali vini?');
+      vi.advanceTimersByTime(STALL_MS - 1);
+      stream().chunks.next({ type: 'partial', data: { text: 'Il' }, done: false });
+
+      vi.advanceTimersByTime(STALL_MS - 1);
+
+      expect(service.isAnswering()).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(lastMessage()).toMatchObject({ content: 'Il', failure: TIMED_OUT });
+    });
+  });
+
+  it('stops an answer, keeping what had arrived of it', () => {
+    service.send('Quali vini?');
+    stream().chunks.next({ type: 'partial', data: { text: 'Il Friulano' }, done: false });
+
+    service.stop();
+
+    expect(lastMessage()).toMatchObject({ content: 'Il Friulano', isStreaming: false });
+    expect(lastMessage().failure).toBeUndefined();
+    expect(service.isAnswering()).toBe(false);
+    expect(service.announcement()).toBe(STOPPED);
+    expect(stream().aborted).toBe(true);
+    expect(handleError).not.toHaveBeenCalled();
+  });
+
+  it('offers to ask again when an answer is stopped before any of it arrived', () => {
+    service.send('Quali vini?');
+
+    service.stop();
+
+    expect(lastMessage()).toMatchObject({ content: '', failure: STOPPED, isStreaming: false });
+    expect(stream().aborted).toBe(true);
+    service.retry(lastMessage().id);
+    expect(streamMessage).toHaveBeenCalledTimes(2);
+    expect(messages()).toHaveLength(2);
+  });
+
+  it('stops nothing while no answer is on its way', () => {
+    service.send('Quali vini?');
+    answer('Ecco');
+
+    service.stop();
+
+    expect(lastMessage()).toMatchObject({ content: 'Ecco' });
+    expect(lastMessage().failure).toBeUndefined();
+    expect(service.announcement()).toBe("Risposta dell'assistente: Ecco");
   });
 
   it('asks a failed question again, in place of the failed exchange', () => {
@@ -311,7 +425,7 @@ describe('ChatConversationService', () => {
     service.retry(lastMessage().id);
 
     expect(contents()).toEqual(['Quali vini?', '']);
-    expect(sentHistory()).toEqual(['user: Quali vini?']);
+    expect(sentHistory()).toEqual([]);
   });
 
   it('asks again the question whose failure was chosen, not the latest one', () => {
@@ -322,7 +436,8 @@ describe('ChatConversationService', () => {
 
     service.retry(messages()[1].id);
 
-    expect(contents()).toEqual(['seconda', FALLBACK, 'prima', '']);
+    expect(contents()).toEqual(['seconda', '', 'prima', '']);
+    expect(messages()[1].failure).toBe(FALLBACK);
   });
 
   it('retries nothing while an answer is on its way', () => {
@@ -433,10 +548,9 @@ describe('ChatConversationService', () => {
     expect(bytes).toBeLessThanOrEqual(HISTORY_BYTES);
     // As much of the latest talk as fits, with no gap in it.
     expect(bytes).toBeGreaterThan(HISTORY_BYTES / 2);
-    expect(history.slice(-3)).toEqual([
+    expect(history.slice(-2)).toEqual([
       'user: domanda 10',
       `assistant: ${wide}`.slice(0, ENTRY_LIMIT),
-      'user: ultima',
     ]);
   });
 });

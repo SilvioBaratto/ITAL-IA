@@ -12,6 +12,8 @@ import { ChatAnswerTextComponent } from './chat-answer-text';
   selector: 'app-chat-answer',
   imports: [ChatAnswerMediaComponent, ChatAnswerTextComponent, LucideDynamicIcon],
   template: `
+    <span class="sr-only">Risposta:</span>
+
     @if (message().content) {
       <app-chat-answer-text [content]="message().content" [messageId]="message().id" />
     }

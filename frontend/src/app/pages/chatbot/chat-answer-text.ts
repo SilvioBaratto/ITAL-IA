@@ -34,6 +34,9 @@ export class ChatAnswerTextComponent {
     if (!source) return;
 
     source.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    // A highlight alone tells a keyboard or screen-reader user nothing. The scroll is already on
+    // its way, and focusing would cut it short.
+    source.querySelector('a')?.focus({ preventScroll: true });
     source.classList.add('citation-target-active');
     setTimeout(() => source.classList.remove('citation-target-active'), CITATION_HIGHLIGHT_MS);
   }

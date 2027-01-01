@@ -8,7 +8,6 @@ import {
   LANDING_PATH,
   log,
   optionNamed,
-  OTHER_REGION_ID,
   PLACE_PATH,
   REGION_PATH,
   SAVED_PATH,
@@ -38,22 +37,16 @@ const ROW_PAGES = [
   { name: 'Italiapedia', path: LANDING_PATH, rows: REGION_ROWS, count: 4 },
   { name: 'a region', path: REGION_PATH, rows: `${PLACE_ROWS}, ${REGION_ROWS}`, count: 2 },
   { name: 'a place', path: PLACE_PATH, rows: PLACE_ROWS, count: 1 },
-  { name: 'the saved places', path: SAVED_PATH, rows: SAVED_FILTER_ROWS, count: 2 },
+  { name: 'the saved places', path: SAVED_PATH, rows: SAVED_FILTER_ROWS, count: 1 },
 ];
-const ELSEWHERE: [region: string, category: SavedItemCategory][] = [
-  [OTHER_REGION_ID, 'WINE'],
-  ['lazio', 'EVENT'],
-  ['veneto', 'EXPERIENCE'],
-  ['sicilia', 'PLACE'],
-];
-/** Enough regions and categories for both rows of filters to overflow. */
+const OTHER_CATEGORIES: SavedItemCategory[] = ['WINE', 'EVENT', 'EXPERIENCE', 'PLACE'];
+/** Enough categories for the row of filters to overflow. */
 const SPREAD_ITEMS: SavedItem[] = [
   ...SAVED_ITEMS,
-  ...ELSEWHERE.map(([region, category]) => ({
+  ...OTHER_CATEGORIES.map((category) => ({
     ...SAVED_MUSEUM,
-    id: `saved-${region}`,
-    name: `Tappa in ${region}`,
-    region,
+    id: `saved-${category}`,
+    name: `Tappa ${category}`,
     category,
   })),
 ];
@@ -126,13 +119,23 @@ test.describe('with a mouse', () => {
 
   test('a row that fits shows no bar', async ({ page }) => {
     await openNarrow(page, SAVED_PATH);
-    await expect(savedFilters(page)).toHaveCount(2);
+    await expect(savedFilters(page)).toHaveCount(1);
 
     await page.setViewportSize({ width: DESKTOP_WIDTH, height: VIEWPORT_HEIGHT });
 
-    for (const filters of await savedFilters(page).all()) {
-      expect(await measureScroller(filters)).toMatchObject({ overflows: false, bar: 0 });
-    }
+    const filters = savedFilters(page);
+    expect(await measureScroller(filters)).toMatchObject({ overflows: false, bar: 0 });
+    await filters.hover();
+    await expect(filters).not.toHaveCSS('cursor', 'grab');
+  });
+
+  test('a row that overflows offers to be grabbed', async ({ page }) => {
+    await openNarrow(page, SAVED_PATH);
+    const filters = savedFilters(page).first();
+
+    await filters.hover();
+
+    await expect(filters).toHaveCSS('cursor', 'grab');
   });
 
   test('dragging the bar scrolls the row the way the thumb moves', async ({ page }) => {
@@ -151,14 +154,12 @@ test.describe('with a mouse', () => {
 
   test('the wheel scrolls the saved filters that overflow', async ({ page }) => {
     await openNarrow(page, SAVED_PATH);
-    await expect(savedFilters(page)).toHaveCount(2);
+    const filters = savedFilters(page);
 
-    for (const filters of await savedFilters(page).all()) {
-      await filters.hover();
-      await page.mouse.wheel(0, WHEEL_STEP);
+    await filters.hover();
+    await page.mouse.wheel(0, WHEEL_STEP);
 
-      await expect.poll(scrolledSideways(filters)).toBeGreaterThan(0);
-    }
+    await expect.poll(scrolledSideways(filters)).toBeGreaterThan(0);
   });
 
   test('a row that stops overflowing after a drag still takes clicks', async ({ page }) => {

@@ -109,13 +109,57 @@ describe('MarkdownPipe', () => {
     expect(root.querySelector('button')).toBeNull();
   });
 
-  it('leaves a marker inside an image description, and the image, intact', () => {
-    const root = render('![foto [2]](https://a.example/x.png)');
-    const image = root.querySelector('img');
+  it('leaves out an image, with the marker in its description', () => {
+    const root = render('prima ![foto [2]](https://a.example/x.png) dopo');
 
-    expect(image?.getAttribute('alt')).toBe('foto [2]');
-    expect(image?.getAttribute('src')).toBe('https://a.example/x.png');
-    expect(root.querySelector('button')).toBeNull();
+    expect(root.querySelector('img, button')).toBeNull();
+    expect(root.textContent?.replace(/\s+/g, ' ').trim()).toBe('prima dopo');
+  });
+
+  it.each([
+    ['a picture', '<picture><source srcset="https://evil.example/a"><img src="x"></picture>'],
+    ['a video that starts by itself', '<video autoplay src="https://evil.example/v"></video>'],
+    ['audio', '<audio autoplay><source src="https://evil.example/a"></audio>'],
+    ['a subtitle track', '<video><track src="https://evil.example/t"></video>'],
+    [
+      'a table background',
+      '<table background="https://evil.example/q"><tr><td>a</td></tr></table>',
+    ],
+  ])('lets nothing load by itself: %s', (_, markdown) => {
+    const root = render(markdown);
+
+    expect(
+      root.querySelector('img, picture, source, video, audio, track, [background]'),
+    ).toBeNull();
+  });
+
+  it.each([
+    ['markdown', '[sito](https://a.example)'],
+    ['an address on its own', 'https://a.example'],
+    ['raw HTML with a target of its own', '<a href="https://a.example" target="_self">sito</a>'],
+  ])('opens a link written as %s in a new tab', (_, markdown) => {
+    const link = render(markdown).querySelector('a');
+
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link?.getAttribute('href')).toBe('https://a.example');
+  });
+
+  it('renders each heading one level down, the lowest staying where it is', () => {
+    const root = render('# a\n\n## b\n\n#### c\n\n###### d\n\n<h1 align="center">e</h1>');
+
+    expect(
+      Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6'), (heading) => [
+        heading.localName,
+        heading.textContent,
+      ]),
+    ).toEqual([
+      ['h2', 'a'],
+      ['h3', 'b'],
+      ['h5', 'c'],
+      ['h6', 'd'],
+      ['h2', 'e'],
+    ]);
   });
 
   describe('with hostile model output', () => {
@@ -140,7 +184,8 @@ describe('MarkdownPipe', () => {
         '<img src="x" onerror="alert(1)">\n\n<div onclick="alert(1)">a</div>\n\n<a href="https://a.example" onmouseover="alert(1)">b</a>',
       );
 
-      expect(root.querySelector('img')).not.toBeNull();
+      expect(root.querySelector('img')).toBeNull();
+      expect(root.querySelectorAll('div, a')).toHaveLength(2);
       expect(eventHandlersIn(root)).toEqual([]);
     });
 

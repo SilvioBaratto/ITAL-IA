@@ -1,5 +1,7 @@
 <!-- Focus is moved in code: `<base href="/">` turns a fragment link into a load of the root. -->
-<a class="skip-link" href="#main-content" (click)="skipToContent($event)"> Vai al contenuto </a>
+<a class="skip-link" href="#{{ mainContentId }}" (click)="skipToContent($event)">
+  Vai al contenuto
+</a>
 
 <mat-sidenav-container class="shell" autosize>
   <!-- `disableClose`: Escape would otherwise close the navigation, with nothing to reopen it. -->
@@ -21,7 +23,7 @@
 
     <main
       #mainContent
-      id="main-content"
+      [id]="mainContentId"
       class="shell-main scroll-pane"
       tabindex="-1"
       cdkScrollable

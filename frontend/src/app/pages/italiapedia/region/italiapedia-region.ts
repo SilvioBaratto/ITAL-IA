@@ -11,7 +11,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButton } from '@angular/material/button';
-import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { Comune } from '../../../models/comune.model';
@@ -28,6 +27,7 @@ import { RegionCardComponent } from '../../../shared/region-card/region-card';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton';
 import { isPoiCategory } from '../../../shared/utils/category-badge';
 import { HorizontalScrollDirective } from '../../../shared/utils/horizontal-scroll.directive';
+import { RememberScrollDirective } from '../remember-scroll';
 import { CategoryChipsComponent } from './category-chips';
 import { CARD_SKELETON_HEIGHT, CategorySectionComponent } from './category-section';
 import {
@@ -56,9 +56,9 @@ const filterNamed = (name: string | null): CategoryFilter =>
   templateUrl: './italiapedia-region.html',
   styleUrl: './italiapedia-region.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'scroll-pane' },
-  // So that overlays opened from the page, such as the comune list, follow its scroll.
-  hostDirectives: [CdkScrollable],
+  host: { class: 'scroll-pane', tabindex: '-1' },
+  // `CdkScrollable` so that overlays opened from the page, such as the comune list, follow its scroll.
+  hostDirectives: [CdkScrollable, RememberScrollDirective],
   providers: [RegionComuneFilter],
   imports: [
     BreadcrumbComponent,
@@ -77,7 +77,6 @@ const filterNamed = (name: string | null): CategoryFilter =>
 export class ItaliapediaRegionComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly titleService = inject(Title);
   private readonly italiapediaService = inject(ItaliapediaService);
   private readonly regionService = inject(RegionService);
   private readonly scrollable = inject(CdkScrollable);
@@ -158,7 +157,8 @@ export class ItaliapediaRegionComponent implements OnInit {
   protected readonly announcement = computed(() => {
     if (this.statsLoading() || this.statsFailed()) return '';
     const chosen = this.chips().find(({ filter }) => filter === this.activeFilter());
-    return `${chosen?.count ?? 0} risultati`;
+    const count = chosen?.count ?? 0;
+    return `${count} ${count === 1 ? 'risultato' : 'risultati'}`;
   });
 
   constructor() {
@@ -169,18 +169,29 @@ export class ItaliapediaRegionComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const region = this.region();
-    if (!region) {
-      void this.router.navigate([LANDING_PATH]);
+    if (!this.region()) {
+      // Replaced, or Back would return to the unknown address and be sent on again.
+      void this.router.navigate([LANDING_PATH], { replaceUrl: true });
       return;
     }
-    this.titleService.setTitle(`${region.name} — Italiapedia`);
     this.comuneFilter.load();
     this.loadNumbers();
   }
 
-  protected loadNumbers(): void {
-    this.italiapediaService.fetchStats(this.regionId, this.selectedComuneId());
+  // Each of these removes the button that was pressed, which would leave the focus on `body`.
+  protected retryNumbers(): void {
+    this.loadNumbers();
+    this.focusChosenChip();
+  }
+
+  protected retryComuni(): void {
+    this.comuneFilter.load();
+    this.focusChosenChip();
+  }
+
+  protected dismissSuggestion(): void {
+    this.comuneFilter.dismissSuggestion();
+    this.focusChosenChip();
   }
 
   protected setFilter(filter: CategoryFilter): void {
@@ -246,6 +257,10 @@ export class ItaliapediaRegionComponent implements OnInit {
     this.categoryChips().focus(this.activeFilter());
   }
 
+  private loadNumbers(): void {
+    this.italiapediaService.fetchStats(this.regionId, this.selectedComuneId());
+  }
+
   private selectedComuneId(): string | null {
     return this.comuneFilter.selected()?.id ?? null;
   }
@@ -265,7 +280,7 @@ export class ItaliapediaRegionComponent implements OnInit {
     const comuneId = this.selectedComuneId();
     if (chosen !== ALL_FILTER) {
       // Untracked, here and below: what a load reads on its way must not re-run this effect.
-      untracked(() => this.italiapediaService.loadCategoryPage(this.regionId, comuneId, chosen, 0));
+      untracked(() => this.loadMissingList(chosen));
       return;
     }
     const counted = this.stats();
@@ -276,15 +291,23 @@ export class ItaliapediaRegionComponent implements OnInit {
     });
   }
 
+  // A list already loaded stays as it is, so that coming back finds all the pages it had.
+  private loadMissingList(category: PoiCategory): void {
+    const state = this.pageState(category, 'paginated');
+    if (!state || (state.failed && state.items.length === 0)) this.loadPage(category, 0);
+  }
+
   private writeAddress(): void {
     const chosen = this.activeFilter();
-    const comune = this.comuneFilter.selected();
+    // The name the address came with stays in it until it can be looked up.
+    const comuneName =
+      this.comuneFilter.selected()?.name.toLowerCase() ?? this.comuneFilter.wantedName();
     untracked(() => {
       void this.router.navigate([], {
         relativeTo: this.route,
         queryParams: {
           [CATEGORY_PARAM]: chosen === ALL_FILTER ? null : chosen,
-          [COMUNE_PARAM]: comune?.name.toLowerCase() ?? null,
+          [COMUNE_PARAM]: comuneName,
         },
         queryParamsHandling: 'merge',
         replaceUrl: true,
